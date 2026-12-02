@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { api } from './api'
 import { showLocale } from './locale'
 import { freshUser, login } from './low-data'
 
@@ -7,13 +8,12 @@ const sven = '100000000000000001'
 test.use({ viewport: { width: 390, height: 844 } })
 
 async function japanId(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const response = await fetch('/api/trips', { credentials: 'include' })
-    const body = (await response.json()) as {
-      trips: { id: string; name: string }[]
-    }
-    return body.trips.find((trip) => trip.name === 'Japan 2026')!.id
-  })
+  const body = await api<{ trips: { id: string; name: string }[] }>(
+    page,
+    'GET',
+    '/api/trips',
+  )
+  return body.trips.find((trip) => trip.name === 'Japan 2026')!.id
 }
 
 test('T-42-18 the storage meter shows an empty track at 0 MB', async ({

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { waitForMap } from './map'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
@@ -114,23 +115,9 @@ test('T-09-09 an empty search offers Reset back to 6 spots', async ({
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  // The request context shares the page's cookies but not its navigation
-  // state: an in-page fetch dies with "Load failed" on WebKit mid-navigation.
-  const response = await page.request.patch('/api/me', {
-    data: { locale },
-    headers: { origin: new URL(page.url()).origin },
-  })
-  if (!response.ok()) throw new Error(await response.text())
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }

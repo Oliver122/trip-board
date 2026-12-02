@@ -1,3 +1,4 @@
+import { api, testLogin } from './api'
 import { answerConfirm } from './confirm'
 import { expect, test, type Page } from './fixtures'
 import { waitForMap } from './map'
@@ -185,36 +186,22 @@ function titleField(page: Page) {
 
 async function openTrip(page: Page, discordId: string, name: string) {
   await login(page, discordId)
-  const trip = await page.evaluate(async (tripName) => {
-    const post = async (path: string, body: unknown) => {
-      const response = await fetch(`/api${path}`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string }
-    }
-    const created = await post('/trips', {
-      name: tripName,
+  const created = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
       timezone: 'Asia/Tokyo',
       region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  for (const [title, lng, lat] of [
+    ['First spot', 135.54, 34.84],
+    ['Second spot', 135.5, 34.82],
+  ] as const) {
+    await api(page, 'POST', `/api/trips/${created.id}/spots`, {
+      data: { title, lat, lng, baseCategory: 'maybe', address: 'Japan' },
     })
-    for (const [title, lng, lat] of [
-      ['First spot', 135.54, 34.84],
-      ['Second spot', 135.5, 34.82],
-    ] as const) {
-      await post(`/trips/${created.id}/spots`, {
-        title,
-        lat,
-        lng,
-        baseCategory: 'maybe',
-        address: 'Japan',
-      })
-    }
-    return created.id
-  }, name)
+  }
+  const trip = created.id
   await page.goto(`/trips/${trip}`)
   await waitForMap(page)
   // Zoomed in so the two pins do not sit on top of each other.
@@ -231,28 +218,15 @@ async function openTrip(page: Page, discordId: string, name: string) {
 }
 
 async function listSpots(page: Page, trip: string) {
-  return page.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/spots`, {
-      credentials: 'include',
-    })
-    const body = (await response.json()) as {
-      spots: Array<{ id: string; title: string; lng: number }>
-    }
-    return body.spots
-  }, trip) as Promise<Array<Listed & { lng: number }>>
+  const body = await api<{
+    spots: Array<{ id: string; title: string; lng: number }>
+  }>(page, 'GET', `/api/trips/${trip}/spots`)
+  return body.spots as Array<Listed & { lng: number }>
 }
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function mockGeocode(page: Page) {

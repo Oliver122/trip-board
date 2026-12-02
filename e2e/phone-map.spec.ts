@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures'
+import { api as send, apiResponse, testLogin } from './api'
 import { waitForMapLoaded } from './map'
 import { settle } from './settle'
 
@@ -20,31 +21,13 @@ type ProbeWindow = Window & { __tripboardMap?: MapProbe }
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function api<T>(page: Page, path: string, body?: unknown): Promise<T> {
-  return page.evaluate(
-    async ({ path, body }) => {
-      const response = await fetch(path, {
-        method: body === undefined ? 'GET' : 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as unknown
-    },
-    { path, body },
-  ) as Promise<T>
+  return send<T>(page, body === undefined ? 'GET' : 'POST', path, {
+    data: body,
+  })
 }
 
 async function createTrip(page: Page, name: string) {
@@ -73,12 +56,7 @@ async function createSpot(
 }
 
 async function deleteTrip(page: Page, tripId: string) {
-  await page.evaluate(async (id) => {
-    await fetch(`/api/trips/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-  }, tripId)
+  await apiResponse(page, 'DELETE', `/api/trips/${tripId}`)
 }
 
 async function visible(page: Page, point: Point) {

@@ -3,6 +3,7 @@ import { mkdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { api, testLogin } from './api'
 import { expectNoSeriousViolations } from './a11y'
 
 // 5180 belongs to the flag-off server. This origin must match WEB_ORIGIN.
@@ -140,22 +141,8 @@ test.describe('German admin pages', () => {
 
 async function loginAsGerman(page: Page) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const patch = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'de' }),
-    })
-    if (!patch.ok) throw new Error(await patch.text())
-  }, '100000000000000001')
+  await testLogin(page, '100000000000000001')
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'de' } })
 }
 
 async function signIn(page: Page, locale: 'en' | 'de') {
@@ -201,15 +188,7 @@ async function signIn(page: Page, locale: 'en' | 'de') {
   await expect(page).toHaveURL(/\/admin\/?$/)
   // The profile locale outranks the toggle, and other specs flip Sven's, so
   // pin it for both languages instead of trusting what the account holds.
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
   await page.reload()
   await expect(
     page.getByRole('heading', { name: copy.dashboard }),

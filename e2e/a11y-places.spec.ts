@@ -1,4 +1,5 @@
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { expect, test, type Page } from './fixtures'
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -36,39 +37,17 @@ for (const scheme of ['light', 'dark'] as const) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  return trip.id
 }

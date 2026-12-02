@@ -1,3 +1,4 @@
+import { api as request } from './api'
 import { expectNoSeriousViolations } from './a11y'
 import { expect, test, type Page } from './fixtures'
 import { showLocale } from './locale'
@@ -18,28 +19,11 @@ async function login(page: Page, discordId: string) {
 
 async function api<T = unknown>(
   page: Page,
-  method: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
-  return page.evaluate(
-    async (input) => {
-      const response = await fetch(`/api${input.path}`, {
-        method: input.method,
-        credentials: 'include',
-        headers:
-          input.body === undefined
-            ? {}
-            : { 'content-type': 'application/json' },
-        body: input.body === undefined ? undefined : JSON.stringify(input.body),
-      })
-      if (!response.ok) {
-        throw new Error(`${input.method} ${input.path} ${response.status}`)
-      }
-      return response.status === 204 ? null : await response.json()
-    },
-    { method, path, body },
-  ) as Promise<T>
+  return request<T>(page, method, `/api${path}`, { data: body })
 }
 
 async function createTrip(page: Page): Promise<string> {

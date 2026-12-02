@@ -1,3 +1,4 @@
+import { api, testLogin } from './api'
 import { answerConfirm } from './confirm'
 import { expect, test, type Page } from './fixtures'
 import { showLocale } from './locale'
@@ -221,31 +222,11 @@ async function expectButtonsFit(
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function postJson<T>(page: Page, path: string, body: unknown) {
-  return page.evaluate(
-    async ({ path: url, body: payload }) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as T
-    },
-    { path, body },
-  )
+  return api<T>(page, 'POST', path, { data: body })
 }
 
 let counter = 0
@@ -270,13 +251,7 @@ async function createTripWithVisitorInvite(page: Page) {
 }
 
 async function joinTrip(page: Page, code: string) {
-  await page.evaluate(async (invite) => {
-    const response = await fetch(`/api/join/${invite}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  await api(page, 'POST', `/api/join/${code}`)
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 
 const sven = '100000000000000001'
 const aiko = '100000000000000002'
@@ -48,42 +49,25 @@ test.describe('Aiko quota', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     try {
       await login(page, sven)
-      await page.evaluate(async (userId) => {
-        const headers = { 'content-type': 'application/json' }
-        const reset = await fetch(`/api/admin/users/${userId}/quota`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers,
-          body: JSON.stringify({ reset: true }),
-        })
-        if (!reset.ok) throw new Error(await reset.text())
-        const settings = await fetch('/api/admin/settings', {
-          method: 'PATCH',
-          credentials: 'include',
-          headers,
-          body: JSON.stringify({ defaultMaxBytes: 200 * 1024 * 1024 }),
-        })
-        if (!settings.ok) throw new Error(await settings.text())
-        const pending = await fetch(
-          '/api/admin/quota-requests?status=pending',
-          {
-            credentials: 'include',
-          },
+      await api(page, 'PATCH', `/api/admin/users/${aikoId}/quota`, {
+        data: { reset: true },
+      })
+      await api(page, 'PATCH', '/api/admin/settings', {
+        data: { defaultMaxBytes: 200 * 1024 * 1024 },
+      })
+      const pending = await api<{ requests: { id: string }[] }>(
+        page,
+        'GET',
+        '/api/admin/quota-requests?status=pending',
+      )
+      for (const request of pending.requests) {
+        await api(
+          page,
+          'POST',
+          `/api/admin/quota-requests/${request.id}/reject`,
+          { data: { note: 'reset' } },
         )
-        const body = (await pending.json()) as { requests: { id: string }[] }
-        for (const request of body.requests) {
-          const rejected = await fetch(
-            `/api/admin/quota-requests/${request.id}/reject`,
-            {
-              method: 'POST',
-              credentials: 'include',
-              headers,
-              body: JSON.stringify({ note: 'reset' }),
-            },
-          )
-          if (!rejected.ok) throw new Error(await rejected.text())
-        }
-      }, aikoId)
+      }
       await login(page, aiko)
       await page.goto('/account')
       await page.getByRole('button', { name: 'Request more storage' }).click()
@@ -171,40 +155,16 @@ async function openAiko(page: Page) {
 
 async function restoreAiko(page: Page) {
   await login(page, sven)
-  await page.evaluate(async (userId) => {
-    const headers = { 'content-type': 'application/json' }
-    const reset = await fetch(`/api/admin/users/${userId}/quota`, {
-      method: 'PATCH',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify({ reset: true }),
-    })
-    if (!reset.ok) throw new Error(await reset.text())
-    const settings = await fetch('/api/admin/settings', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify({ defaultMaxBytes: 209715200 }),
-    })
-    if (!settings.ok) throw new Error(await settings.text())
-  }, aikoId)
+  await api(page, 'PATCH', `/api/admin/users/${aikoId}/quota`, {
+    data: { reset: true },
+  })
+  await api(page, 'PATCH', '/api/admin/settings', {
+    data: { defaultMaxBytes: 209715200 },
+  })
 }
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }

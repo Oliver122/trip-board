@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
+import { api, apiResponse, testLogin } from './api'
 import { focusByKeyboard } from './keyboard'
 
 const xss = '<img src=x onerror=alert(1)>'
@@ -77,27 +78,24 @@ test('T-15-06 a markup title stays literal text in the list, panel, CSV, and PDF
   ).toHaveValue(xss)
   await expect(page.locator('img[src="x"]')).toHaveCount(0)
 
-  const csv = await page.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/export?format=csv`, {
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.text()
-  }, tripId)
+  const csvResponse = await apiResponse(
+    page,
+    'GET',
+    `/api/trips/${tripId}/export?format=csv`,
+  )
+  if (!csvResponse.ok()) throw new Error(await csvResponse.text())
+  const csv = await csvResponse.text()
   expect(csv).toContain(xss)
   expect(csv).not.toContain(`'${xss}`)
 
-  const pdfBase64 = await page.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/export?format=pdf`, {
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    let binary = ''
-    for (const byte of bytes) binary += String.fromCharCode(byte)
-    return btoa(binary)
-  }, tripId)
-  expect(pdfPlainText(Buffer.from(pdfBase64, 'base64'))).toContain(xss)
+  const pdfResponse = await apiResponse(
+    page,
+    'GET',
+    `/api/trips/${tripId}/export?format=pdf`,
+  )
+  if (!pdfResponse.ok()) throw new Error(await pdfResponse.text())
+  const pdf = await pdfResponse.body()
+  expect(pdfPlainText(pdf)).toContain(xss)
 })
 
 test('T-15-10 keyboard creates a spot, adds it to a bucket, and exports CSV', async ({
@@ -220,56 +218,30 @@ function escapeRegExp(value: string) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  return trip.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  await page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.01,
-          lng: 135.76,
-          baseCategory: 'maybe',
-          address: 'Kyoto',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
+  await api(page, 'POST', `/api/trips/${tripId}/spots`, {
+    data: {
+      title,
+      lat: 35.01,
+      lng: 135.76,
+      baseCategory: 'maybe',
+      address: 'Kyoto',
     },
-    { tripId, title },
-  )
+  })
 }
 
 async function mockGeocode(page: Page) {

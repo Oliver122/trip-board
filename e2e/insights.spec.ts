@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoSeriousViolations } from './a11y'
+import { api, apiResponse, testLogin } from './api'
 
 const sven = '100000000000000001'
 const aiko = '100000000000000002'
@@ -53,43 +54,23 @@ test('T-17-13 the feed holds new activity until it is opened', async ({
   const planner = await browser.newContext()
   const other = await planner.newPage()
   await login(other, aiko)
-  const tripId = await other.evaluate(async (name) => {
-    const trip = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!trip.ok) throw new Error(await trip.text())
-    return ((await trip.json()) as { id: string }).id
-  }, tripName)
+  const trip = await api<{ id: string }>(other, 'POST', '/api/trips', {
+    data: {
+      name: tripName,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  const tripId = trip.id
   // Other specs add activity all the time, so watch this trip's feed only.
   await page.goto(`/admin/activity?trip=${tripId}`)
   await expect(page.getByText('Live, updates every 15 seconds')).toBeVisible()
   await expect(page.getByText(`Aiko created ${tripName}`)).toBeVisible()
-  const created = await other.evaluate(
-    async ({ spotTitle, id }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.68,
-          lng: 139.76,
-          baseCategory: 'must_go',
-        }),
-      })
-      return response.status
-    },
-    { spotTitle: title, id: tripId },
-  )
+  const created = (
+    await apiResponse(other, 'POST', `/api/trips/${tripId}/spots`, {
+      data: { title, lat: 35.68, lng: 139.76, baseCategory: 'must_go' },
+    })
+  ).status()
   expect(created).toBe(201)
   await expect(page.getByRole('button', { name: /\d+ new/ })).toBeVisible({
     timeout: 20_000,
@@ -125,19 +106,6 @@ test('T-17-15 dashboard and storage pass axe and charts have a table', async ({
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }

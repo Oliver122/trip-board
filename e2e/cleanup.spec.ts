@@ -1,7 +1,8 @@
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { answerConfirm } from './confirm'
 import { expect, test, type Page } from './fixtures'
-import type { APIResponse, Route } from '@playwright/test'
+import type { Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // T-27-08: this whole file must pass 10 repeats on Chromium and next to the full suite.
@@ -308,18 +309,9 @@ test('T-26-10 a save over someone else still opens the conflict dialog and use m
   await page.getByTestId(`card-${spotId}`).click()
   const title = page.getByRole('textbox', { name: 'Title', exact: true })
   await title.fill('Sven title')
-  await guest.evaluate(
-    async ({ id, value }) => {
-      const response = await fetch(`/api/spots/${id}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: value }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-    },
-    { id: spotId, value: 'Aiko title' },
-  )
+  await api(guest, 'PATCH', `/api/spots/${spotId}`, {
+    data: { title: 'Aiko title' },
+  })
   await page.getByRole('button', { name: 'Save' }).click()
   const conflict = page.getByTestId('conflict-dialog')
   await expect(conflict).toContainText(`u${guestId}`)
@@ -558,100 +550,54 @@ function freshDiscordId() {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  // The request context shares the page's cookies but not its navigation
-  // state: an in-page fetch dies with "Load failed" on WebKit when the page
-  // navigates meanwhile.
-  await ok(
-    page.request.post('/api/test/login', {
-      data: { discordId },
-      headers: originOf(page),
-    }),
-  )
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await ok(
-    page.request.patch('/api/me', {
-      data: { locale },
-      headers: originOf(page),
-    }),
-  )
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  const response = await ok(
-    page.request.post('/api/trips', {
-      headers: originOf(page),
-      data: {
-        name,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
       },
-    }),
-  )
-  return ((await response.json()) as { id: string }).id
-}
-
-// The API refuses writes without the app's Origin (CSRF), which the request
-// context does not send by itself. Every test loads a page first.
-function originOf(page: Page) {
-  return { origin: new URL(page.url()).origin }
-}
-
-async function ok(pending: Promise<APIResponse>) {
-  const response = await pending
-  if (!response.ok()) throw new Error(await response.text())
-  return response
+    },
+  })
+  return body.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.68,
-          lng: 139.76,
-          baseCategory: 'maybe',
-          address: 'Tokyo',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title,
+        lat: 35.68,
+        lng: 139.76,
+        baseCategory: 'maybe',
+        address: 'Tokyo',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function invite(page: Page, tripId: string, role: 'planner' | 'visitor') {
-  return page.evaluate(
-    async ({ tripId: id, role: inviteRole }) => {
-      const response = await fetch(`/api/trips/${id}/invites`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ role: inviteRole }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { code: string }
-      return body.code
-    },
-    { tripId, role },
+  const body = await api<{ code: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/invites`,
+    { data: { role } },
   )
+  return body.code
 }
 
 async function join(page: Page, code: string) {
-  await page.evaluate(async (joinCode) => {
-    const response = await fetch(`/api/join/${joinCode}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  await api(page, 'POST', `/api/join/${code}`)
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { api, testLogin } from './api'
 
 const sven = '100000000000000001'
 
@@ -46,19 +47,6 @@ test('T-17-14 a low capacity shows the warning on every admin page', async ({
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }
