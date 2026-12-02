@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, apiResponse, testLogin } from './api'
 

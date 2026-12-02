@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, hardenNavigation, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, testLogin } from './api'
 import { waitForMapLoaded } from './map'
@@ -277,6 +277,7 @@ test('T-46-08 a plan without visit dates shows the hint and a move by another me
   const context = await browser.newContext()
   try {
     const guest = await context.newPage()
+    hardenNavigation(guest)
     await guest.setViewportSize({ width: 1280, height: 800 })
     await login(guest, sven)
     await setLocale(guest, 'en')

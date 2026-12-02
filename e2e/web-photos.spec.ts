@@ -1,5 +1,5 @@
 import { api, apiResponse, testLogin } from './api'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { dispatchPaste } from './clipboard'
 
 const planner = '100000000000000002'

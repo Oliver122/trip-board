@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { api, apiResponse, testLogin } from './api'
 import { focusByKeyboard } from './keyboard'
 

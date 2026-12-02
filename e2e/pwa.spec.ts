@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 
 // T-33-08 runs against a production build served by `vite preview`; the
 // preview shares the dev server's /api proxy and the browser's cookies.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { api, testLogin } from './api'
 
 const sven = '100000000000000001'

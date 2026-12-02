@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { showLocale } from './locale'
 import { freshUser, login } from './low-data'
 

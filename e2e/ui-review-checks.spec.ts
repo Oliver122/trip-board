@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { runChecks, type CheckName } from './ui-review/checks'
 
 async function check(page: Page, html: string, width: 1280 | 768 | 390) {

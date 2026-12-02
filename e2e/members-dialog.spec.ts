@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './fixtures'
 import { api } from './api'
 import { freshUser, login } from './low-data'
 import { showLocale } from './locale'
