@@ -28,12 +28,10 @@ async function appMounted(page: Page): Promise<boolean> {
 
 function note(what: string, cause: string) {
   try {
-    base
-      .info()
-      .annotations.push({
-        type: 'navigation-retry',
-        description: `${what}: ${cause}`,
-      })
+    base.info().annotations.push({
+      type: 'navigation-retry',
+      description: `${what}: ${cause}`,
+    })
   } catch {
     // outside a test (global setup): nothing to annotate
   }
