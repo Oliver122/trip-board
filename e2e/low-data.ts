@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { api, apiResponse, testLogin } from './api'
 
 export const planner = '100000000000000002'
 export const png = Buffer.from(
@@ -13,15 +14,7 @@ export function freshUser() {
 
 export async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 const created = new WeakMap<Page, string[]>()
@@ -31,66 +24,43 @@ export async function deleteCreatedTrips(page: Page) {
   const ids = created.get(page) ?? []
   created.delete(page)
   if (ids.length === 0) return
-  await page.evaluate(async (list) => {
-    for (const id of list) {
-      await fetch(`/api/trips/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      })
-    }
-  }, ids)
+  for (const id of ids) await apiResponse(page, 'DELETE', `/api/trips/${id}`)
 }
 
 /** A trip with "Kinkaku-ji" and three uploaded photos. Returns the trip and spot ids. */
 export async function tripWithPhotos(page: Page, name: string, photos = 3) {
-  const made = await page.evaluate(
-    async ({ name: tripName, photos: count, file }) => {
-      const json = { 'content-type': 'application/json' }
-      const trip = (await (
-        await fetch('/api/trips', {
-          method: 'POST',
-          credentials: 'include',
-          headers: json,
-          body: JSON.stringify({
-            name: tripName,
-            timezone: 'Asia/Tokyo',
-            region: {
-              bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-            },
-          }),
-        })
-      ).json()) as { id: string }
-      const spot = (await (
-        await fetch(`/api/trips/${trip.id}/spots`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: json,
-          body: JSON.stringify({
-            title: 'Kinkaku-ji',
-            lat: 35.0394,
-            lng: 135.7292,
-            baseCategory: 'maybe',
-          }),
-        })
-      ).json()) as { id: string }
-      for (let index = 0; index < count; index += 1) {
-        const bytes = Uint8Array.from(atob(file), (char) => char.charCodeAt(0))
-        const body = new FormData()
-        body.append(
-          'file',
-          new File([bytes], `photo-${index}.png`, { type: 'image/png' }),
-        )
-        const response = await fetch(`/api/spots/${spot.id}/images`, {
-          method: 'POST',
-          credentials: 'include',
-          body,
-        })
-        if (!response.ok) throw new Error(await response.text())
-      }
-      return { tripId: trip.id, spotId: spot.id }
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
     },
-    { name, photos, file: png },
+  })
+  const spot = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${trip.id}/spots`,
+    {
+      data: {
+        title: 'Kinkaku-ji',
+        lat: 35.0394,
+        lng: 135.7292,
+        baseCategory: 'maybe',
+      },
+    },
   )
+  for (let index = 0; index < photos; index += 1) {
+    await api(page, 'POST', `/api/spots/${spot.id}/images`, {
+      multipart: {
+        file: {
+          name: `photo-${index}.png`,
+          mimeType: 'image/png',
+          buffer: Buffer.from(png, 'base64'),
+        },
+      },
+    })
+  }
+  const made = { tripId: trip.id, spotId: spot.id }
   created.set(page, [...(created.get(page) ?? []), made.tripId])
   return made
 }

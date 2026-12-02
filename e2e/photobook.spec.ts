@@ -1,3 +1,4 @@
+import { apiResponse } from './api'
 import { expectNoSeriousViolations } from './a11y'
 import { expect, test } from './fixtures'
 import { waitForMap, waitForMapLoaded } from './map'
@@ -365,12 +366,7 @@ test('T-47-09 aiko places the unplaced photo with a map click and drags a marker
     // the seeded photo goes back to unplaced only through a new seed; a
     // stand-in photo is removed
     if (target !== photo.unplaced) {
-      await page.evaluate(async (id) => {
-        await fetch(`/api/images/${id}`, {
-          method: 'DELETE',
-          credentials: 'include',
-        })
-      }, target)
+      await apiResponse(page, 'DELETE', `/api/images/${target}`)
     }
   }
 })
@@ -460,11 +456,6 @@ test('T-47-12 axe finds no serious issues on the book, the upload review and pla
       await page.keyboard.press('Escape')
     }
   } finally {
-    await page.evaluate(async (id) => {
-      await fetch(`/api/images/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      })
-    }, spare)
+    await apiResponse(page, 'DELETE', `/api/images/${spare}`)
   }
 })

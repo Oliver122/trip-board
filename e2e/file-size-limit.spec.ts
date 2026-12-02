@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
+import { api, apiResponse, testLogin } from './api'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { showLocale } from './locale'
 import { waitForMap } from './map'
@@ -123,32 +124,15 @@ test.describe('Per-user file size limit admin fields', () => {
     try {
       await loginEnglish(page, aiko)
       if (tripId) {
-        await page.evaluate(async (id) => {
-          await fetch(`/api/trips/${id}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          })
-        }, tripId)
+        await apiResponse(page, 'DELETE', `/api/trips/${tripId}`)
       }
       await loginEnglish(page, sven)
-      await page.evaluate(
-        async ({ userId, bytes }) => {
-          const headers = { 'content-type': 'application/json' }
-          await fetch(`/api/admin/users/${userId}/quota`, {
-            method: 'PATCH',
-            credentials: 'include',
-            headers,
-            body: JSON.stringify({ reset: true }),
-          })
-          await fetch('/api/admin/settings', {
-            method: 'PATCH',
-            credentials: 'include',
-            headers,
-            body: JSON.stringify({ defaultMaxFileBytes: bytes }),
-          })
-        },
-        { userId: aikoId, bytes: 10 * MiB },
-      )
+      await apiResponse(page, 'PATCH', `/api/admin/users/${aikoId}/quota`, {
+        data: { reset: true },
+      })
+      await apiResponse(page, 'PATCH', '/api/admin/settings', {
+        data: { defaultMaxFileBytes: 10 * MiB },
+      })
     } finally {
       await page.close()
     }
@@ -290,50 +274,29 @@ function chunk(type: string, data: Buffer): Buffer {
 }
 
 async function createTripWithSpot(page: Page) {
-  return page.evaluate(async () => {
-    const post = async (url: string, body: unknown) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string }
-    }
-    const trip = await post('/api/trips', {
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
       name: 'File size limit',
       timezone: 'Asia/Tokyo',
       region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
-    })
-    await post(`/api/trips/${trip.id}/spots`, {
+    },
+  })
+  await api(page, 'POST', `/api/trips/${trip.id}/spots`, {
+    data: {
       title: 'Temple',
       lat: 35.01,
       lng: 135.76,
       baseCategory: 'maybe',
       address: 'Kyoto',
-    })
-    return trip.id
+    },
   })
+  return trip.id
 }
 
 async function loginEnglish(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  await apiResponse(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }
 
 async function dropFiles(
@@ -367,57 +330,27 @@ async function dropFiles(
 }
 
 async function deleteTrip(page: Page, tripId: string) {
-  await page.evaluate(async (id) => {
-    await fetch(`/api/trips/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-  }, tripId)
+  await apiResponse(page, 'DELETE', `/api/trips/${tripId}`)
 }
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  return trip.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {

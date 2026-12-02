@@ -1,5 +1,6 @@
 import { expectNoSeriousViolations } from './a11y'
 import { expect, test, type Page } from './fixtures'
+import { api as request, testLogin } from './api'
 import { waitForMap } from './map'
 
 type Kind = { id: string; name: string | null; preset: string | null }
@@ -247,26 +248,11 @@ test('T-29-23 the filter popover passes axe in light and dark mode', async ({
 
 async function api<T = unknown>(
   page: Page,
-  method: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
-  return page.evaluate(
-    async ({ method: verb, path: url, body: payload }) => {
-      const response = await fetch(url, {
-        method: verb,
-        credentials: 'include',
-        headers:
-          payload === undefined ? {} : { 'content-type': 'application/json' },
-        body: payload === undefined ? undefined : JSON.stringify(payload),
-      })
-      if (!response.ok)
-        throw new Error(`${verb} ${url}: ${await response.text()}`)
-      if (response.status === 204) return null
-      return (await response.json()) as unknown
-    },
-    { method, path, body },
-  ) as Promise<T>
+  return request<T>(page, method, path, { data: body })
 }
 
 async function createSpot(
@@ -293,13 +279,5 @@ async function createSpot(
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }

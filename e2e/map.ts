@@ -78,3 +78,13 @@ function failIfNoWebgl(page: Page) {
   if (!cause) return
   throw new Error(`MapLibre failed to create a WebGL context: ${cause}`)
 }
+
+/** Wait until the map has stopped moving (a drag's inertia or an ease has ended). */
+export function waitForMapStill(page: Page) {
+  return waitFor(page, () => {
+    const map = (
+      window as unknown as { __tripboardMap?: { isMoving: () => boolean } }
+    ).__tripboardMap
+    return map ? !map.isMoving() : false
+  })
+}

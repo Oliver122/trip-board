@@ -1,33 +1,19 @@
 import { expectNoSeriousViolations } from './a11y'
 import { expect, test, type Page } from './fixtures'
+import { api as send } from './api'
 import { showLocale } from './locale'
 
 const sven = '100000000000000001'
 
+type Method = Parameters<typeof send>[1]
+
 async function api<T = unknown>(
   page: Page,
-  method: string,
+  method: Method,
   path: string,
   body?: unknown,
 ): Promise<T> {
-  return page.evaluate(
-    async (input) => {
-      const response = await fetch(`/api${input.path}`, {
-        method: input.method,
-        credentials: 'include',
-        headers:
-          input.body === undefined
-            ? {}
-            : { 'content-type': 'application/json' },
-        body: input.body === undefined ? undefined : JSON.stringify(input.body),
-      })
-      if (!response.ok) {
-        throw new Error(`${input.method} ${input.path} ${response.status}`)
-      }
-      return response.status === 204 ? null : await response.json()
-    },
-    { method, path, body },
-  ) as Promise<T>
+  return send<T>(page, method, `/api${path}`, { data: body })
 }
 
 async function createTrip(page: Page) {

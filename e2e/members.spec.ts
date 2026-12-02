@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 
 test('T-13-11 a logged-out visitor joins from a copied invite and sees a read-only board', async ({
   page,
@@ -171,35 +172,20 @@ function freshDiscordId() {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function createJapan(page: Page) {
-  return page.evaluate(async () => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Japan 2026',
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name: 'Japan 2026',
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
+      },
+    },
   })
+  return trip.id
 }
 
 async function shot(page: Page, name: string) {

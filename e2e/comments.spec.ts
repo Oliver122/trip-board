@@ -1,3 +1,4 @@
+import { api, testLogin } from './api'
 import { expectNoSeriousViolations } from './a11y'
 import { answerConfirm } from './confirm'
 import { expect, test, type BrowserContext, type Page } from './fixtures'
@@ -16,32 +17,22 @@ const svenId = '100000000000000001'
 
 test.beforeAll(async ({ browser }) => {
   const sven = await newSession(browser, svenId)
-  const created = await sven.page.evaluate(async (name) => {
-    const post = async (path: string, body: unknown) => {
-      const response = await fetch(path, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string; code: string }
-    }
-    const trip = await post('/api/trips', {
-      name,
-      timezone: 'Asia/Tokyo',
-      region: {
-        bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
-      },
-    })
-    const planner = await post(`/api/trips/${trip.id}/invites`, {
-      role: 'planner',
-    })
-    const visitor = await post(`/api/trips/${trip.id}/invites`, {
-      role: 'visitor',
-    })
-    return { id: trip.id, planner: planner.code, visitor: visitor.code }
-  }, tripName)
+  const post = (path: string, data: unknown) =>
+    api<{ id: string; code: string }>(sven.page, 'POST', path, { data })
+  const trip = await post('/api/trips', {
+    name: tripName,
+    timezone: 'Asia/Tokyo',
+    region: {
+      bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
+    },
+  })
+  const planner = await post(`/api/trips/${trip.id}/invites`, {
+    role: 'planner',
+  })
+  const visitor = await post(`/api/trips/${trip.id}/invites`, {
+    role: 'visitor',
+  })
+  const created = { id: trip.id, planner: planner.code, visitor: visitor.code }
   await sven.context.close()
   tripId = created.id
 
@@ -51,13 +42,7 @@ test.beforeAll(async ({ browser }) => {
     [tomId, created.visitor],
   ] as const) {
     const member = await newSession(browser, discordId)
-    await member.page.evaluate(async (invite) => {
-      const response = await fetch(`/api/join/${invite}`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      if (!response.ok) throw new Error(await response.text())
-    }, code)
+    await api(member.page, 'POST', `/api/join/${code}`)
     await member.context.close()
   }
 })
@@ -391,15 +376,7 @@ function uniqueTitle(prefix: string): string {
 
 async function signIn(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function newSession(
@@ -415,13 +392,7 @@ async function newSession(
 
 async function markEverythingRead(page: Page) {
   await page.goto(`/trips/${tripId}`)
-  await page.evaluate(async (tripId) => {
-    const response = await fetch(`/api/trips/${tripId}/news/read`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, tripId)
+  await api(page, 'POST', `/api/trips/${tripId}/news/read`)
 }
 
 async function closeAll(...sessions: { context: BrowserContext }[]) {
@@ -429,27 +400,22 @@ async function closeAll(...sessions: { context: BrowserContext }[]) {
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          // Spread the pins so the map does not cluster them.
-          lat: 34 + Math.random() * 2,
-          lng: 131 + Math.random() * 6,
-          baseCategory: 'maybe',
-          address: 'Kyoto',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title,
+        // Spread the pins so the map does not cluster them.
+        lat: 34 + Math.random() * 2,
+        lng: 131 + Math.random() * 6,
+        baseCategory: 'maybe',
+        address: 'Kyoto',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function openSpot(page: Page, title: string) {

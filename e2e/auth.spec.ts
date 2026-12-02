@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoSeriousViolations } from './a11y'
+import { api } from './api'
 
 // T-02-09
 test('logged-out trips page returns after test login', async ({ page }) => {
@@ -16,16 +17,12 @@ test('logged-out trips page returns after test login', async ({ page }) => {
   await shot(page, 'login-768')
   await expectNoSeriousViolations(page)
 
-  const body = await page.evaluate(async () => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: '100000000000000099' }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return (await response.json()) as { username: string }
-  })
+  const body = await api<{ username: string }>(
+    page,
+    'POST',
+    '/api/test/login',
+    { data: { discordId: '100000000000000099' } },
+  )
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/trips')

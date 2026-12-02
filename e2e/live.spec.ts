@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures'
+import { api, apiResponse, testLogin } from './api'
 import { waitForMapLoaded } from './map'
 
 const sven = '100000000000000001'
@@ -79,18 +80,9 @@ test('T-19-10 saving over someone else opens a conflict and use mine wins', asyn
   await guest.goto(`/trips/${tripId}`)
   await owner.getByTestId(`card-${spotId}`).click()
   await titleField(owner).fill('Sven title')
-  await guest.evaluate(
-    async ({ id, title }) => {
-      const response = await fetch(`/api/spots/${id}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-    },
-    { id: spotId, title: 'Aiko title' },
-  )
+  await api(guest, 'PATCH', `/api/spots/${spotId}`, {
+    data: { title: 'Aiko title' },
+  })
   await expect(owner.getByTestId('live-banner')).toContainText('Aiko')
   await owner.getByRole('button', { name: 'Save' }).click()
   await expect(owner.getByTestId('conflict-dialog')).toContainText('Aiko')
@@ -112,13 +104,9 @@ test('T-19-11 deleting an open spot closes it with a toast', async ({
   await owner.goto(`/trips/${tripId}`)
   await owner.getByTestId(`card-${spotId}`).click()
   await expect(owner.getByRole('dialog', { name: 'Edit spot' })).toBeVisible()
-  const removed = await guest.evaluate(async (id) => {
-    const response = await fetch(`/api/spots/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-    return response.status
-  }, spotId)
+  const removed = (
+    await apiResponse(guest, 'DELETE', `/api/spots/${spotId}`)
+  ).status()
   expect(removed).toBe(204)
   await expect(owner.getByRole('dialog', { name: 'Edit spot' })).toHaveCount(0)
   await expect(owner.getByTestId('toast')).toHaveText('Deleted by Aiko')
@@ -177,24 +165,13 @@ async function pair(
 }
 
 async function share(owner: Page, guest: Page, tripId: string) {
-  const code = await owner.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/invites`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ role: 'planner' }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { code: string }
-    return body.code
-  }, tripId)
-  await guest.evaluate(async (invite) => {
-    const response = await fetch(`/api/join/${encodeURIComponent(invite)}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  const body = await api<{ code: string }>(
+    owner,
+    'POST',
+    `/api/trips/${tripId}/invites`,
+    { data: { role: 'planner' } },
+  )
+  await api(guest, 'POST', `/api/join/${encodeURIComponent(body.code)}`)
 }
 
 function titleField(page: Page) {
@@ -207,47 +184,24 @@ function visitTitles(page: Page) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
+      },
+    },
+  })
+  return body.id
 }
 
 async function createSpot(
@@ -257,26 +211,13 @@ async function createSpot(
   lat: number,
   lng: number,
 ) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle, lat: spotLat, lng: spotLng }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: spotLat,
-          lng: spotLng,
-          baseCategory: 'maybe',
-          address: 'Tokyo',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
-    },
-    { tripId, title, lat, lng },
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    { data: { title, lat, lng, baseCategory: 'maybe', address: 'Tokyo' } },
   )
+  return body.id
 }
 
 async function createBucket(
@@ -286,30 +227,13 @@ async function createBucket(
   startDate: string,
   endDate: string,
 ) {
-  return page.evaluate(
-    async ({
-      tripId: id,
-      title: entryTitle,
-      startDate: start,
-      endDate: end,
-    }) => {
-      const response = await fetch(`/api/trips/${id}/plan`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          type: 'bucket',
-          title: entryTitle,
-          startDate: start,
-          endDate: end,
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
-    },
-    { tripId, title, startDate, endDate },
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/plan`,
+    { data: { type: 'bucket', title, startDate, endDate } },
   )
+  return body.id
 }
 
 async function addVisit(
@@ -318,20 +242,13 @@ async function addVisit(
   spotId: string,
   visitDate: string,
 ) {
-  return page.evaluate(
-    async ({ entryId: id, spotId: spot, visitDate: date }) => {
-      const response = await fetch(`/api/plan/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ spotId: spot, visitDate: date }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
-    },
-    { entryId, spotId, visitDate },
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/plan/${entryId}/spots`,
+    { data: { spotId, visitDate } },
   )
+  return body.id
 }
 
 async function mapView(page: Page) {

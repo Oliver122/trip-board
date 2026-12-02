@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { api, apiResponse, testLogin } from './api'
 import { expect, type Browser, type Page } from './fixtures'
 
 export const sven = '100000000000000001'
@@ -25,27 +26,11 @@ export const fixture = (name: string) => `${fixtures}/${name}`
 
 export async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 export async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 export function mapCentre(page: Page) {
@@ -79,52 +64,41 @@ export function jumpTo(page: Page, lng: number, lat: number, zoom = 15) {
 
 /** The photo list of the trip as the API sends it. */
 export async function photoList(page: Page, tripId = japan) {
-  return page.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/photos`, {
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return (await response.json()) as {
-      photos: {
-        id: string
-        lat: number | null
-        lng: number | null
-        spotId: string | null
-        caption: string | null
-        takenAt: string | null
-      }[]
-    }
-  }, tripId)
+  return api<{
+    photos: {
+      id: string
+      lat: number | null
+      lng: number | null
+      spotId: string | null
+      caption: string | null
+      takenAt: string | null
+    }[]
+  }>(page, 'GET', `/api/trips/${tripId}/photos`)
 }
 
 /** A trip of the signed-in user, deleted by {@link deleteTrip}. */
 export async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return ((await response.json()) as { id: string }).id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
+      },
+    },
+  })
+  return body.id
 }
 
 export async function deleteTrip(page: Page, tripId: string) {
-  await page.evaluate(async (id) => {
-    await fetch(`/api/trips/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-  }, tripId)
+  // The old in-page version never checked the status; keep that.
+  await apiResponse(page, 'DELETE', `/api/trips/${tripId}`)
 }
+
+const onePixelPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
 
 /** Uploads a photo through the API (no GPS, no date) and returns its id. */
 async function uploadPhoto(
@@ -132,27 +106,18 @@ async function uploadPhoto(
   tripId: string,
   fields: Record<string, string> = {},
 ) {
-  return page.evaluate(
-    async ({ id, extra }) => {
-      const bytes = Uint8Array.from(
-        atob(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-        ),
-        (char) => char.charCodeAt(0),
-      )
-      const body = new FormData()
-      for (const [key, value] of Object.entries(extra)) body.append(key, value)
-      body.append('file', new File([bytes], 'p.png', { type: 'image/png' }))
-      const response = await fetch(`/api/trips/${id}/photos`, {
-        method: 'POST',
-        credentials: 'include',
-        body,
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return ((await response.json()) as { id: string }).id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/photos`,
+    {
+      multipart: {
+        ...fields,
+        file: { name: 'p.png', mimeType: 'image/png', buffer: onePixelPng },
+      },
     },
-    { id: tripId, extra: fields },
   )
+  return body.id
 }
 
 /** Tags the map and its canvas, so {@link sameMap} can tell a remount. */

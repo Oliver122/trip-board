@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { api } from './api'
 import {
   deleteCreatedTrips,
   freshUser,
@@ -24,32 +25,22 @@ async function openBoard(page: Page, name: string, query = '', photos = 3) {
 }
 
 async function addPlan(page: Page, tripId: string, spotId: string) {
-  await page.evaluate(
-    async ({ trip, spot }) => {
-      const json = { 'content-type': 'application/json' }
-      const bucket = (await (
-        await fetch(`/api/trips/${trip}/plan`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: json,
-          body: JSON.stringify({
-            type: 'bucket',
-            title: 'Kyoto days',
-            startDate: '2026-04-10',
-            endDate: '2026-04-12',
-          }),
-        })
-      ).json()) as { id: string }
-      const response = await fetch(`/api/plan/${bucket.id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: json,
-        body: JSON.stringify({ spotId: spot, visitDate: '2026-04-10' }),
-      })
-      if (!response.ok) throw new Error(await response.text())
+  const bucket = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/plan`,
+    {
+      data: {
+        type: 'bucket',
+        title: 'Kyoto days',
+        startDate: '2026-04-10',
+        endDate: '2026-04-12',
+      },
     },
-    { trip: tripId, spot: spotId },
   )
+  await api(page, 'POST', `/api/plan/${bucket.id}/spots`, {
+    data: { spotId, visitDate: '2026-04-10' },
+  })
 }
 
 test(
@@ -386,27 +377,17 @@ test('T-38-12 a visitor sees Open in Google Maps at 1280 px and dragging the pin
   const { tripId } = await openBoard(page, 'Maps link visitor', '', 0)
 
   // Tom joins as a visitor through an invite the planner made.
-  const code = await page.evaluate(async (id) => {
-    const response = await fetch(`/api/trips/${id}/invites`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ role: 'visitor' }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return ((await response.json()) as { code: string }).code
-  }, tripId)
+  const { code } = await api<{ code: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/invites`,
+    { data: { role: 'visitor' } },
+  )
   const context = await browser.newContext({ locale: 'en-US' })
   const tom = await context.newPage()
   await tom.setViewportSize({ width: 1280, height: 800 })
   await login(tom, '100000000000000003')
-  await tom.evaluate(async (invite) => {
-    const response = await fetch(`/api/join/${invite}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  await api(tom, 'POST', `/api/join/${code}`)
   await tom.goto(`/trips/${tripId}`)
   await tom
     .getByTestId('spot-list')
