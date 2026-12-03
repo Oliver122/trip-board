@@ -250,6 +250,7 @@ test('T-46-06 day cards sit apart, focus a day on click, hide with the switch an
 
 test('T-46-08 a plan without visit dates shows the hint and a move by another member redraws the pins in place', async ({
   browser,
+  browserName,
   page,
 }) => {
   test.setTimeout(90_000)
@@ -277,7 +278,7 @@ test('T-46-08 a plan without visit dates shows the hint and a move by another me
   const context = await browser.newContext()
   try {
     const guest = await context.newPage()
-    hardenNavigation(guest)
+    hardenNavigation(guest, browserName)
     await guest.setViewportSize({ width: 1280, height: 800 })
     await login(guest, sven)
     await setLocale(guest, 'en')

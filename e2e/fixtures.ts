@@ -7,6 +7,10 @@ import { watchWebgl } from './map'
 // and with failOnFlakyTests (R-48-02) each one turns a PR red. So goto and
 // reload retry once in exactly those two cases, and record a
 // `navigation-retry` annotation so the report still shows every retry.
+// The engine error comes with a restart of WebKit's network process, which
+// holds the context's cookies in memory, so the session from testLogin is
+// gone afterwards and the retried load lands on /login (T-18-07). On WebKit
+// the cookies are copied before each navigation and put back before a retry.
 const engineError = /WebKit encountered an internal error/
 
 async function appMounted(page: Page): Promise<boolean> {
@@ -39,37 +43,34 @@ function note(what: string, cause: string) {
 }
 
 /** Retries page.goto / page.reload once on a WebKit engine error or a blank app root. */
-export function hardenNavigation(page: Page) {
+export function hardenNavigation(page: Page, browserName: string) {
   const goto = page.goto.bind(page)
   const reload = page.reload.bind(page)
-  page.goto = async (url, options) => {
+  const webkit = browserName === 'webkit'
+
+  async function retrying<T>(what: string, navigate: () => Promise<T>) {
+    const cookies = webkit ? await page.context().cookies() : []
     try {
-      const response = await goto(url, options)
+      const response = await navigate()
       if (await appMounted(page)) return response
-      note(`goto ${url}`, 'blank page')
+      note(what, 'blank page')
     } catch (error) {
       if (!engineError.test(String(error))) throw error
-      note(`goto ${url}`, String(error).split('\n')[0])
+      note(what, String(error).split('\n')[0])
     }
-    return goto(url, options)
+    if (cookies.length > 0) await page.context().addCookies(cookies)
+    return navigate()
   }
-  page.reload = async (options) => {
-    try {
-      const response = await reload(options)
-      if (await appMounted(page)) return response
-      note('reload', 'blank page')
-    } catch (error) {
-      if (!engineError.test(String(error))) throw error
-      note('reload', String(error).split('\n')[0])
-    }
-    return reload(options)
-  }
+
+  page.goto = (url, options) =>
+    retrying(`goto ${url}`, () => goto(url, options))
+  page.reload = (options) => retrying('reload', () => reload(options))
 }
 
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page, browserName }, use) => {
     watchWebgl(page)
-    hardenNavigation(page)
+    hardenNavigation(page, browserName)
     await use(page)
   },
 })
