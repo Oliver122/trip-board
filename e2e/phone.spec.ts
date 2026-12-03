@@ -100,7 +100,9 @@ test(
     await expect(canvas).toBeVisible()
 
     await bar.getByRole('link', { name: 'List' }).click()
-    await expect(page).toHaveURL(/\?view=list$/)
+    // The board writes its camera into the hash once the map settles, and the
+    // tab link keeps it, so the URL may end in `#zoom/lat/lng`.
+    await expect(page).toHaveURL(/\?view=list(#[^?]*)?$/)
     const list = page.getByTestId('spot-list')
     await expect(list).toBeVisible()
     await expect(canvas).toBeHidden()
