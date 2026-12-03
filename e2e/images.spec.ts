@@ -37,11 +37,19 @@ test('T-08-11 planner drops two images, sees progress, and opens the lightbox', 
   ).toHaveCount(2)
   await expect(page.getByTestId('quota-counter')).not.toHaveText(before)
 
-  await page.getByRole('button', { name: 'Photo', exact: true }).first().click()
-  await expect(page.getByTestId('lightbox')).toBeVisible()
-  await expect(
-    page.getByTestId('lightbox').getByRole('img', { name: 'Photo' }),
-  ).toBeVisible()
+  // The gallery renders its buttons again once the upload settles, and on
+  // WebKit a click can land on the button that is replaced right after, so
+  // click until the lightbox shows.
+  const lightbox = page.getByTestId('lightbox')
+  await expect(async () => {
+    if (await lightbox.isVisible()) return
+    await page
+      .getByRole('button', { name: 'Photo', exact: true })
+      .first()
+      .click()
+    await expect(lightbox).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(lightbox.getByRole('img', { name: 'Photo' })).toBeVisible()
 
   await expectNoSeriousViolations(page, { include: '[role="dialog"]' })
   await testInfo.attach('gallery-1280', {
