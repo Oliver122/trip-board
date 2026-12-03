@@ -9,7 +9,7 @@ import { watchWebgl } from './map'
 // `navigation-retry` annotation so the report still shows every retry.
 // The engine error comes with a restart of WebKit's network process, which
 // holds the context's cookies in memory, so the session from testLogin is
-// gone afterwards and the retried load lands on /login (T-18-07). On WebKit
+// gone afterwards and the retried load lands on /login. On WebKit
 // the cookies are copied before each navigation and put back before a retry.
 const engineError = /WebKit encountered an internal error/
 
