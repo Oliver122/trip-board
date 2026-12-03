@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { freshUser } from './low-data'
-import { waitForMapLoaded } from './map'
+import { api, apiResponse, testLogin } from './api'
+import { waitForMapLoaded, waitForMapStill } from './map'
 import { settle } from './settle'
 
 const longAddress =
@@ -8,31 +9,11 @@ const longAddress =
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
-async function post<T>(page: Page, path: string, body: unknown): Promise<T> {
-  return page.evaluate(
-    async ({ path, body }) => {
-      const response = await fetch(path, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as unknown
-    },
-    { path, body },
-  ) as Promise<T>
+function post<T>(page: Page, path: string, body: unknown): Promise<T> {
+  return api<T>(page, 'POST', path, { data: body })
 }
 
 async function createTrip(page: Page, name: string) {
@@ -69,12 +50,7 @@ async function plan(page: Page, tripId: string, spotId: string) {
 }
 
 async function deleteTrip(page: Page, tripId: string) {
-  await page.evaluate(async (id) => {
-    await fetch(`/api/trips/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-  }, tripId)
+  await apiResponse(page, 'DELETE', `/api/trips/${tripId}`)
 }
 
 test.describe('spot panel on the phone', () => {
@@ -138,12 +114,9 @@ test.describe('spot panel on the phone', () => {
       await expect(panel.getByTestId('spot-delete-confirm')).toBeVisible()
       await panel.getByRole('button', { name: 'Delete', exact: true }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      const left = await page.evaluate(async (id) => {
-        const response = await fetch(`/api/spots/${id}`, {
-          credentials: 'include',
-        })
-        return response.status
-      }, spotId)
+      const left = (
+        await apiResponse(page, 'GET', `/api/spots/${spotId}`)
+      ).status()
       expect(left).toBe(404)
     } finally {
       await deleteTrip(page, tripId)
@@ -188,6 +161,7 @@ test.describe('spot panel on the phone', () => {
         { steps: 8 },
       )
       await page.mouse.up()
+      await waitForMapStill(page)
       await settle(page)
       const centre = await page.evaluate(() => {
         const map = (

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { api, testLogin } from './api'
 import { expect, test, type Page } from './fixtures'
 
 // T-32-07: the selected symbol's ring is visible against the card in both themes.
@@ -8,34 +9,20 @@ function freshDiscordId() {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function createTrip(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: `Selection ${Date.now()}`,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return ((await response.json()) as { id: string }).id
+  const trip = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name: `Selection ${Date.now()}`,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
+      },
+    },
   })
+  return trip.id
 }
 
 type Rgb = [number, number, number]

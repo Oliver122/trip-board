@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { api as request } from './api'
 import { expect, test, type Page } from './fixtures'
 import { showLocale } from './locale'
 import { waitForMapLoaded } from './map'
@@ -14,28 +15,11 @@ const atlasPattern = '**/textures/kind-symbols.png*'
 
 async function api<T = unknown>(
   page: Page,
-  method: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
-  return page.evaluate(
-    async (input) => {
-      const response = await fetch(`/api${input.path}`, {
-        method: input.method,
-        credentials: 'include',
-        headers:
-          input.body === undefined
-            ? {}
-            : { 'content-type': 'application/json' },
-        body: input.body === undefined ? undefined : JSON.stringify(input.body),
-      })
-      if (!response.ok) {
-        throw new Error(`${input.method} ${input.path} ${response.status}`)
-      }
-      return response.status === 204 ? null : await response.json()
-    },
-    { method, path, body },
-  ) as Promise<T>
+  return request<T>(page, method, `/api${path}`, { data: body })
 }
 
 /** A fresh trip (it starts with Food, symbol `food` = cell 5) with one Food spot. */

@@ -1,4 +1,5 @@
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { expect, test, type Browser, type Page } from './fixtures'
 
 const svenId = '100000000000000001'
@@ -240,27 +241,11 @@ async function mockGeocode(page: Page) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 // A trip of its own per test: imports add spots, which would skew the seeded
@@ -269,39 +254,33 @@ async function setLocale(page: Page, locale: 'en' | 'de') {
 // and Fushimi Inari is already on it so the CSV has a duplicate row.
 async function newTrip(browser: Browser, plannerId = aikoId): Promise<string> {
   const sven = await newSession(browser, svenId)
-  const created = await sven.page.evaluate(async (title) => {
-    const post = async (path: string, body: unknown) => {
-      const response = await fetch(path, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string; code: string }
-    }
-    const trip = await post('/api/trips', {
-      name: 'Import e2e',
-      timezone: 'Asia/Tokyo',
-      region: {
-        bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
-      },
-    })
-    await post(`/api/trips/${trip.id}/spots`, {
-      title,
-      lat: 34.967,
-      lng: 135.772,
-      baseCategory: 'maybe',
-      address: 'Kyoto',
-    })
-    const planner = await post(`/api/trips/${trip.id}/invites`, {
-      role: 'planner',
-    })
-    const visitor = await post(`/api/trips/${trip.id}/invites`, {
-      role: 'visitor',
-    })
-    return { id: trip.id, planner: planner.code, visitor: visitor.code }
-  }, fushimiInari)
+  const post = (path: string, data: unknown) =>
+    api<{ id: string; code: string }>(sven.page, 'POST', path, { data })
+  const trip = await post('/api/trips', {
+    name: 'Import e2e',
+    timezone: 'Asia/Tokyo',
+    region: {
+      bbox: { minLng: 122.94, minLat: 24.4, maxLng: 145.82, maxLat: 45.55 },
+    },
+  })
+  await post(`/api/trips/${trip.id}/spots`, {
+    title: fushimiInari,
+    lat: 34.967,
+    lng: 135.772,
+    baseCategory: 'maybe',
+    address: 'Kyoto',
+  })
+  const planner = await post(`/api/trips/${trip.id}/invites`, {
+    role: 'planner',
+  })
+  const visitor = await post(`/api/trips/${trip.id}/invites`, {
+    role: 'visitor',
+  })
+  const created = {
+    id: trip.id,
+    planner: planner.code,
+    visitor: visitor.code,
+  }
   await sven.context.close()
 
   for (const [discordId, code] of [
@@ -309,13 +288,7 @@ async function newTrip(browser: Browser, plannerId = aikoId): Promise<string> {
     [tomId, created.visitor],
   ] as const) {
     const member = await newSession(browser, discordId)
-    await member.page.evaluate(async (invite) => {
-      const response = await fetch(`/api/join/${invite}`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      if (!response.ok) throw new Error(await response.text())
-    }, code)
+    await api(member.page, 'POST', `/api/join/${code}`)
     await member.context.close()
   }
   return created.id

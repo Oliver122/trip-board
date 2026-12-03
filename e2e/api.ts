@@ -1,0 +1,110 @@
+import type { APIResponse, Page } from '@playwright/test'
+import { test } from '@playwright/test'
+
+// Test setup talks to the API through the page's request context, not a
+// fetch() inside the page. The request context shares the browser context's
+// cookies (a login here signs the page in), but not the page's navigation:
+// on WebKit in CI an in-page fetch dies with "Load failed" or never settles
+// when the page navigates or reloads meanwhile, and the flaky gate (R-48-02)
+// turns that into a red job. Keep an in-page fetch only where the test is
+// about the browser itself (page.route mocks, service worker, offline,
+// counted requests).
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
+type Options = {
+  /** JSON body. */
+  data?: unknown
+  /** Multipart body (file uploads): field name -> string or file. */
+  multipart?: Record<
+    string,
+    string | { name: string; mimeType: string; buffer: Buffer }
+  >
+}
+
+const fallbackOrigin = `http://127.0.0.1:${process.env.WEB_PORT || 5180}`
+
+/** The API refuses writes without the app's Origin (CSRF); the request context sends none by itself. */
+function origin(page: Page): string {
+  const url = page.url()
+  return /^https?:/.test(url) ? new URL(url).origin : fallbackOrigin
+}
+
+type Cookie = Awaited<
+  ReturnType<ReturnType<Page['context']>['cookies']>
+>[number]
+
+// WebKit in CI sometimes restarts its network process, which holds the
+// context's cookies in memory, so the session from testLogin is gone and the
+// next request answers 401 (R-48-02). testLogin keeps the session cookie, and
+// a 401 while that cookie is missing from the context puts it back and sends
+// the request once more, with a `session-restore` annotation. A 401 with the
+// cookie still in place is the app's answer and stays a failure.
+const sessions = new WeakMap<Page, Cookie>()
+
+async function restoreSession(page: Page): Promise<boolean> {
+  const session = sessions.get(page)
+  if (!session) return false
+  const cookies = await page.context().cookies()
+  if (cookies.some((c) => c.name === session.name && c.value === session.value))
+    return false
+  await page.context().addCookies([session])
+  try {
+    test.info().annotations.push({
+      type: 'session-restore',
+      description: 'the session cookie was gone from the browser context',
+    })
+  } catch {
+    // outside a test: nothing to annotate
+  }
+  console.warn(
+    'session-restore: the session cookie was gone from the browser context',
+  )
+  return true
+}
+
+/** Sends the request and returns the raw response, whatever its status. */
+export async function apiResponse(
+  page: Page,
+  method: Method,
+  path: string,
+  options: Options = {},
+): Promise<APIResponse> {
+  const send = () =>
+    page.request.fetch(path, {
+      method,
+      headers: { origin: origin(page) },
+      ...(options.data !== undefined ? { data: options.data } : {}),
+      ...(options.multipart ? { multipart: options.multipart } : {}),
+    })
+  const response = await send()
+  if (response.status() === 401 && (await restoreSession(page))) return send()
+  return response
+}
+
+/** Sends the request, throws on a non-2xx status, returns the JSON body (or null for an empty one). */
+export async function api<T = unknown>(
+  page: Page,
+  method: Method,
+  path: string,
+  options: Options = {},
+): Promise<T> {
+  const response = await apiResponse(page, method, path, options)
+  if (!response.ok()) {
+    throw new Error(
+      `${method} ${path} ${response.status()}: ${await response.text()}`,
+    )
+  }
+  const text = await response.text()
+  return (text ? JSON.parse(text) : null) as T
+}
+
+/** Signs the page's browser context in as the user with this Discord id (NODE_ENV=test only). */
+export async function testLogin(page: Page, discordId: string): Promise<void> {
+  sessions.delete(page)
+  await api(page, 'POST', '/api/test/login', { data: { discordId } })
+  const session = (await page.context().cookies()).find(
+    (c) => c.name === 'tb_session',
+  )
+  if (session) sessions.set(page, session)
+}

@@ -1,15 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
+import { apiResponse } from './api'
 
 // T-00-04
 test('placeholder page can reach the api health check', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Trip Board' })).toBeVisible()
 
-  const result = await page.evaluate(async () => {
-    const response = await fetch('/api/health')
-    const body = (await response.json()) as { status: string; db: string }
-    return { status: response.status, body }
-  })
+  const response = await apiResponse(page, 'GET', '/api/health')
+  const result = {
+    status: response.status(),
+    body: (await response.json()) as { status: string; db: string },
+  }
 
   expect(result.body.status).toBe('ok')
   expect(['ok', 'down']).toContain(result.body.db)

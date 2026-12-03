@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
+import { api, testLogin } from './api'
 
 // T-42-13: schedule rows with one indent and a ⋯ menu at 390 and 1280
 
@@ -74,44 +75,16 @@ async function left(locator: Locator) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 /** POSTs JSON as the signed-in user and returns the parsed body. */
 function post(page: Page, url: string, payload: unknown) {
-  return page.evaluate(
-    async ({ url: target, payload: body }) => {
-      const response = await fetch(target, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string }
-    },
-    { url, payload },
-  )
+  return api<{ id: string }>(page, 'POST', url, { data: payload })
 }
 
 async function createTrip(page: Page, name: string) {

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
+import { api } from './api'
 import { showLocale } from './locale'
 import { freshUser, login } from './low-data'
 
@@ -18,20 +19,14 @@ async function signIn(page: Page) {
 }
 
 async function makeTrip(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Japan 2026',
-        timezone: 'Asia/Tokyo',
-        region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return ((await response.json()) as { id: string }).id
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name: 'Japan 2026',
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
   })
+  return body.id
 }
 
 for (const width of [390, 768, 360]) {
@@ -94,16 +89,14 @@ test.describe('T-42-07 trip card and settings', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test.afterEach(async ({ page }) => {
-    await page.evaluate(async () => {
-      const response = await fetch('/api/trips', { credentials: 'include' })
-      const body = (await response.json()) as { trips: { id: string }[] }
-      for (const trip of body.trips) {
-        await fetch(`/api/trips/${trip.id}`, {
-          method: 'DELETE',
-          credentials: 'include',
-        })
-      }
-    })
+    const body = await api<{ trips: { id: string }[] }>(
+      page,
+      'GET',
+      '/api/trips',
+    )
+    for (const trip of body.trips) {
+      await api(page, 'DELETE', `/api/trips/${trip.id}`)
+    }
   })
 
   test('T-42-07 the card has a 44 px actions menu with Trip settings', async ({

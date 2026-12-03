@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { waitForMap } from './map'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
@@ -525,92 +526,59 @@ function visitTitles(page: Page) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 139.4, minLat: 35.4, maxLng: 139.9, maxLat: 35.8 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 139.4, minLat: 35.4, maxLng: 139.9, maxLat: 35.8 },
+      },
+    },
+  })
+  return body.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.68,
-          lng: 139.76,
-          baseCategory: 'maybe',
-          address: 'Tokyo',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title,
+        lat: 35.68,
+        lng: 139.76,
+        baseCategory: 'maybe',
+        address: 'Tokyo',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function createBucket(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: entryTitle }) => {
-      const response = await fetch(`/api/trips/${id}/plan`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          type: 'bucket',
-          title: entryTitle,
-          startDate: '2026-04-12',
-          endDate: '2026-04-16',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/plan`,
+    {
+      data: {
+        type: 'bucket',
+        title,
+        startDate: '2026-04-12',
+        endDate: '2026-04-16',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function addVisit(
@@ -619,20 +587,13 @@ async function addVisit(
   spotId: string,
   visitDate: string,
 ) {
-  return page.evaluate(
-    async ({ entryId: id, spotId: spot, visitDate: date }) => {
-      const response = await fetch(`/api/plan/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ spotId: spot, visitDate: date }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
-    },
-    { entryId, spotId, visitDate },
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/plan/${entryId}/spots`,
+    { data: { spotId, visitDate } },
   )
+  return body.id
 }
 
 async function mockGeocode(page: Page) {

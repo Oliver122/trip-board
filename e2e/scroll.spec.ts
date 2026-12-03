@@ -1,39 +1,20 @@
 import type { Browser } from '@playwright/test'
 import { expect, test, type Page } from './fixtures'
+import { api as request, testLogin } from './api'
 import { waitForMap } from './map'
 
 async function api(
   page: Page,
-  method: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   url: string,
   body?: unknown,
 ): Promise<{ id: string }> {
-  return page.evaluate(
-    async ({ method: m, url: u, body: b }) => {
-      const response = await fetch(u, {
-        method: m,
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: b === undefined ? undefined : JSON.stringify(b),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string }
-    },
-    { method, url, body },
-  )
+  return request<{ id: string }>(page, method, url, { data: body })
 }
 
 async function login(page: Page, discordId = '100000000000000002') {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function createTrip(page: Page, name: string) {
@@ -153,20 +134,16 @@ async function seedComments(
   tripId: string,
   spotId: string,
 ) {
-  const codes = await page.evaluate(async (id) => {
-    const out: string[] = []
-    for (let index = 0; index < 2; index += 1) {
-      const response = await fetch(`/api/trips/${id}/invites`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ role: 'planner' }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      out.push(((await response.json()) as { code: string }).code)
-    }
-    return out
-  }, tripId)
+  const codes: string[] = []
+  for (let index = 0; index < 2; index += 1) {
+    const body = await request<{ code: string }>(
+      page,
+      'POST',
+      `/api/trips/${tripId}/invites`,
+      { data: { role: 'planner' } },
+    )
+    codes.push(body.code)
+  }
   const remark = 'A long remark about this place. '.repeat(8)
   const post = async (author: Page, from: number, to: number) => {
     for (let index = from; index < to; index += 1) {
@@ -184,13 +161,7 @@ async function seedComments(
     const context = await browser.newContext()
     const member = await context.newPage()
     await login(member, discordId)
-    await member.evaluate(async (invite) => {
-      const response = await fetch(`/api/join/${invite}`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      if (!response.ok) throw new Error(await response.text())
-    }, code)
+    await request(member, 'POST', `/api/join/${code}`)
     await post(member, from, to)
     await context.close()
   }

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { answerConfirm } from './confirm'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
@@ -87,70 +88,42 @@ test('T-12-07 overlapping stays warn in both panels', async ({ page }) => {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: {
+        bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
+      },
+    },
+  })
+  return body.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.69,
-          lng: 139.7,
-          baseCategory: 'maybe',
-          address: 'Tokyo',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title,
+        lat: 35.69,
+        lng: 139.7,
+        baseCategory: 'maybe',
+        address: 'Tokyo',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function createHome(
@@ -164,27 +137,22 @@ async function createHome(
     lng?: number
   },
 ) {
-  return page.evaluate(
-    async ({ tripId: id, spot: input }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: input.title,
-          lat: input.lat ?? 35.69,
-          lng: input.lng ?? 139.7,
-          baseCategory: 'home',
-          stayFrom: input.stayFrom,
-          stayTo: input.stayTo,
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title: spot.title,
+        lat: spot.lat ?? 35.69,
+        lng: spot.lng ?? 139.7,
+        baseCategory: 'home',
+        stayFrom: spot.stayFrom,
+        stayTo: spot.stayTo,
+      },
     },
-    { tripId, spot },
   )
+  return body.id
 }
 
 async function shot(page: Page, name: string) {

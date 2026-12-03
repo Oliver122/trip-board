@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { settle } from './settle'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
@@ -72,20 +73,12 @@ test('T-15-09 axe finds no serious issues on the main pages in both themes', asy
   await expectNoSeriousViolations(page, 'dark')
   await page.keyboard.press('Escape')
 
-  const code = await page.evaluate(async () => {
-    const response = await fetch(
-      '/api/trips/10000000-0000-0000-0000-000000000001/invites',
-      {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ role: 'visitor' }),
-      },
-    )
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { code: string }
-    return body.code
-  })
+  const { code } = await api<{ code: string }>(
+    page,
+    'POST',
+    '/api/trips/10000000-0000-0000-0000-000000000001/invites',
+    { data: { role: 'visitor' } },
+  )
   await page.goto(`/join/${code}`)
   await expect(page.getByRole('button', { name: 'Join trip' })).toBeVisible()
   await expectNoSeriousViolations(page, 'dark')
@@ -107,38 +100,28 @@ test('T-31-11 axe finds no serious issues with the delete confirmations open in 
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await login(page, '100000000000000001')
-  const tripId = await page.evaluate(async () => {
-    const post = async (path: string, body: unknown) => {
-      const response = await fetch(path, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return (await response.json()) as { id: string }
-    }
-    const trip = await post('/api/trips', {
-      name: `Delete a11y ${Date.now().toString(36)}`,
-      timezone: 'Asia/Tokyo',
-      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
-    })
-    const spot = await post(`/api/trips/${trip.id}/spots`, {
-      title: 'Axe spot',
-      lat: 35.01,
-      lng: 135.76,
-      baseCategory: 'maybe',
-      address: 'Kyoto',
-    })
-    await post(`/api/spots/${spot.id}/comments`, { body: 'A comment' })
-    await post(`/api/trips/${trip.id}/plan`, {
-      type: 'bucket',
-      title: 'Axe bucket',
-      startDate: '2026-04-12',
-      endDate: '2026-04-16',
-    })
-    return trip.id
+  const post = (path: string, data: unknown) =>
+    api<{ id: string }>(page, 'POST', path, { data })
+  const trip = await post('/api/trips', {
+    name: `Delete a11y ${Date.now().toString(36)}`,
+    timezone: 'Asia/Tokyo',
+    region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
   })
+  const spot = await post(`/api/trips/${trip.id}/spots`, {
+    title: 'Axe spot',
+    lat: 35.01,
+    lng: 135.76,
+    baseCategory: 'maybe',
+    address: 'Kyoto',
+  })
+  await post(`/api/spots/${spot.id}/comments`, { body: 'A comment' })
+  await post(`/api/trips/${trip.id}/plan`, {
+    type: 'bucket',
+    title: 'Axe bucket',
+    startDate: '2026-04-12',
+    endDate: '2026-04-16',
+  })
+  const tripId = trip.id
 
   for (const theme of ['Dark', 'Light'] as const) {
     await page.goto(`/trips/${tripId}`)
@@ -184,41 +167,31 @@ for (const scheme of ['light', 'dark'] as const) {
     }, scheme)
     // Own trip and user: other specs flip Sven's locale while this runs.
     await login(page, '100000000000000002')
-    const trip = await page.evaluate(async (mode) => {
-      const post = async (path: string, body: unknown) => {
-        const response = await fetch(path, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        if (!response.ok) throw new Error(await response.text())
-        return (await response.json()) as { id: string }
-      }
-      const created = await post('/api/trips', {
-        name: `Phone a11y ${mode} ${Date.now().toString(36)}`,
-        timezone: 'Asia/Tokyo',
-        region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
-      })
-      const spot = await post(`/api/trips/${created.id}/spots`, {
-        title: 'Shibuya Sky',
-        lat: 35.658,
-        lng: 139.702,
-        baseCategory: 'maybe',
-        address: 'Tokyo',
-      })
-      const entry = await post(`/api/trips/${created.id}/plan`, {
-        type: 'bucket',
-        title: 'Tokyo',
-        startDate: '2026-04-12',
-        endDate: '2026-04-16',
-      })
-      await post(`/api/plan/${entry.id}/spots`, {
-        spotId: spot.id,
-        visitDate: '2026-04-13',
-      })
-      return `/trips/${created.id}`
-    }, scheme)
+    const post = (path: string, data: unknown) =>
+      api<{ id: string }>(page, 'POST', path, { data })
+    const created = await post('/api/trips', {
+      name: `Phone a11y ${scheme} ${Date.now().toString(36)}`,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    })
+    const spot = await post(`/api/trips/${created.id}/spots`, {
+      title: 'Shibuya Sky',
+      lat: 35.658,
+      lng: 139.702,
+      baseCategory: 'maybe',
+      address: 'Tokyo',
+    })
+    const entry = await post(`/api/trips/${created.id}/plan`, {
+      type: 'bucket',
+      title: 'Tokyo',
+      startDate: '2026-04-12',
+      endDate: '2026-04-16',
+    })
+    await post(`/api/plan/${entry.id}/spots`, {
+      spotId: spot.id,
+      visitDate: '2026-04-13',
+    })
+    const trip = `/trips/${created.id}`
 
     await page.goto('/trips')
     await expect(page.getByText(`Phone a11y ${scheme}`).first()).toBeVisible({
@@ -291,22 +264,9 @@ test('T-43-13 axe finds no serious issues on Extend storage and the admin Settin
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    // The profile locale outranks the toggle and other specs flip it, so pin it.
-    await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  }, discordId)
+  await testLogin(page, discordId)
+  // The profile locale outranks the toggle and other specs flip it, so pin it.
+  await api(page, 'PATCH', '/api/me', { data: { locale: 'en' } })
 }
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -1,3 +1,4 @@
+import { api, testLogin } from './api'
 import { expectNoSeriousViolations } from './a11y'
 import { answerConfirm } from './confirm'
 import { expect, test, type Page } from './fixtures'
@@ -187,20 +188,19 @@ async function drop(page: Page, data: Record<string, string>) {
 }
 
 async function spotImages(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ id, wanted }) => {
-      const list = (await (
-        await fetch(`/api/trips/${id}/spots`, { credentials: 'include' })
-      ).json()) as { spots: { id: string; title: string }[] }
-      const spot = list.spots.find((entry) => entry.title === wanted)
-      if (!spot) return []
-      const body = (await (
-        await fetch(`/api/spots/${spot.id}/images`, { credentials: 'include' })
-      ).json()) as { images: { sourceUrl: string | null }[] }
-      return body.images
-    },
-    { id: tripId, wanted: title },
+  const list = await api<{ spots: { id: string; title: string }[] }>(
+    page,
+    'GET',
+    `/api/trips/${tripId}/spots`,
   )
+  const spot = list.spots.find((entry) => entry.title === title)
+  if (!spot) return []
+  const body = await api<{ images: { sourceUrl: string | null }[] }>(
+    page,
+    'GET',
+    `/api/spots/${spot.id}/images`,
+  )
+  return body.images
 }
 
 async function fakeResolver(page: Page) {
@@ -220,47 +220,22 @@ async function fakeResolver(page: Page) {
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  return body.id
 }
 
 async function mockGeocode(page: Page) {

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
+import { api } from './api'
 import { showLocale } from './locale'
 import { login } from './low-data'
 
@@ -19,13 +20,12 @@ async function openList(page: Page, theme: 'light' | 'dark') {
     }
   }, theme)
   await login(page, sven)
-  const id = await page.evaluate(async () => {
-    const response = await fetch('/api/trips', { credentials: 'include' })
-    const body = (await response.json()) as {
-      trips: { id: string; name: string }[]
-    }
-    return body.trips.find((trip) => trip.name === 'Japan 2026')!.id
-  })
+  const body = await api<{ trips: { id: string; name: string }[] }>(
+    page,
+    'GET',
+    '/api/trips',
+  )
+  const id = body.trips.find((trip) => trip.name === 'Japan 2026')!.id
   await page.goto(`/trips/${id}?view=list`)
   await expect(page.getByTestId('spot-list')).toBeVisible()
 }

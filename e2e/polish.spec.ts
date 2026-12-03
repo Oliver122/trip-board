@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
+import { api, testLogin } from './api'
 import { expectHover } from './hover'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
@@ -123,13 +124,7 @@ test('T-20-09 an error toast is red and a delete notice stays neutral', async ({
   const aikoPage = await guest.newPage()
   await login(aikoPage, aiko)
   await setLocale(aikoPage, 'en')
-  await aikoPage.evaluate(async (joinCode) => {
-    const response = await fetch(`/api/join/${joinCode}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  await join(aikoPage, code)
   const spotId = await createSpot(page, tripId, 'Shared shrine')
   await page.goto(`/trips/${tripId}`)
   await page.getByTestId(`card-${spotId}`).click()
@@ -158,13 +153,7 @@ test('T-20-09 an error toast is red and a delete notice stays neutral', async ({
   await expect(errorToast).toHaveCount(0)
 
   await page.unroute('**/api/spots/**')
-  await aikoPage.evaluate(async (id) => {
-    const response = await fetch(`/api/spots/${id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, spotId)
+  await api(aikoPage, 'DELETE', `/api/spots/${spotId}`)
   const info = page.getByTestId('toast')
   await expect(info).toHaveText('Deleted by Aiko', { timeout: 5000 })
   await expect(info).toHaveAttribute('data-kind', 'info')
@@ -292,16 +281,7 @@ test('T-20-14 a removed member disappears from the other header', async ({
     aikoPage.getByRole('heading', { name: 'Things to do' }),
   ).toBeVisible()
   await expect(aikoPage.getByRole('banner').getByTitle('Tom')).toBeVisible()
-  await page.evaluate(
-    async ({ tripId: id, userId }) => {
-      const response = await fetch(`/api/trips/${id}/members/${userId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      })
-      if (!response.ok) throw new Error(await response.text())
-    },
-    { tripId, userId: tomId },
-  )
+  await api(page, 'DELETE', `/api/trips/${tripId}/members/${tomId}`)
   await expect(aikoPage.getByRole('banner').getByTitle('Tom')).toHaveCount(0, {
     timeout: 2000,
   })
@@ -408,97 +388,54 @@ async function token(
 
 async function login(page: Page, discordId: string) {
   await page.goto('/login')
-  await page.evaluate(async (id) => {
-    const response = await fetch('/api/test/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ discordId: id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, discordId)
+  await testLogin(page, discordId)
 }
 
 async function setLocale(page: Page, locale: 'en' | 'de') {
-  await page.evaluate(async (next) => {
-    const response = await fetch('/api/me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: next }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, locale)
+  await api(page, 'PATCH', '/api/me', { data: { locale } })
 }
 
 async function createTrip(page: Page, name: string) {
-  return page.evaluate(async (tripName) => {
-    const response = await fetch('/api/trips', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: tripName,
-        timezone: 'Asia/Tokyo',
-        region: {
-          bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const body = (await response.json()) as { id: string }
-    return body.id
-  }, name)
+  const body = await api<{ id: string }>(page, 'POST', '/api/trips', {
+    data: {
+      name,
+      timezone: 'Asia/Tokyo',
+      region: { bbox: { minLng: 135, minLat: 34, maxLng: 140, maxLat: 36 } },
+    },
+  })
+  return body.id
 }
 
 async function createSpot(page: Page, tripId: string, title: string) {
-  return page.evaluate(
-    async ({ tripId: id, title: spotTitle }) => {
-      const response = await fetch(`/api/trips/${id}/spots`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: spotTitle,
-          lat: 35.68,
-          lng: 139.76,
-          baseCategory: 'maybe',
-          address: 'Tokyo',
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { id: string }
-      return body.id
+  const body = await api<{ id: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/spots`,
+    {
+      data: {
+        title,
+        lat: 35.68,
+        lng: 139.76,
+        baseCategory: 'maybe',
+        address: 'Tokyo',
+      },
     },
-    { tripId, title },
   )
+  return body.id
 }
 
 async function invite(page: Page, tripId: string, role: 'planner' | 'visitor') {
-  return page.evaluate(
-    async ({ tripId: id, role: inviteRole }) => {
-      const response = await fetch(`/api/trips/${id}/invites`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ role: inviteRole }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const body = (await response.json()) as { code: string }
-      return body.code
-    },
-    { tripId, role },
+  const body = await api<{ code: string }>(
+    page,
+    'POST',
+    `/api/trips/${tripId}/invites`,
+    { data: { role } },
   )
+  return body.code
 }
 
 async function join(page: Page, code: string) {
-  await page.evaluate(async (joinCode) => {
-    const response = await fetch(`/api/join/${joinCode}`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await response.text())
-  }, code)
+  await api(page, 'POST', `/api/join/${code}`)
 }
 
 async function mockGeocode(page: Page) {

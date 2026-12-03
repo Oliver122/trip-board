@@ -16,6 +16,7 @@ test(
     if (!baseURL) throw new Error('baseURL missing')
     const previewUrl = await startPreview()
     try {
+      // Node-side fetch, not in page: it needs the raw set-cookie header
       const login = await fetch(`${baseURL}/api/test/login`, {
         method: 'POST',
         headers: {
@@ -93,6 +94,7 @@ async function startPreview(): Promise<string> {
   )
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
+      // Node-side fetch, not in page: polls the preview server
       const response = await fetch(url)
       if (response.status === 200) return url
     } catch {
