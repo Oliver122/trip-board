@@ -15,6 +15,7 @@ import {
   oauthCookie,
   readCookie,
   readOAuthState,
+  secureCookies,
   sessionCookie,
   signOAuthState,
 } from './cookies.js'
@@ -65,7 +66,7 @@ export function registerAuthRoutes(
   options: AuthRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/auth/discord', async (request, reply) => {
     const query = startQuery.safeParse(request.query)

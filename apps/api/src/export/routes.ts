@@ -7,6 +7,7 @@ import { deny } from '../http/validate.js'
 import { buildExport, type ExportFormat } from './store.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type ExportRouteOptions = {
   pool: Pool
@@ -19,7 +20,7 @@ export function registerExportRoutes(
   options: ExportRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips/:id/export', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

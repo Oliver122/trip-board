@@ -36,7 +36,9 @@ try {
       await scratch.drop()
     }
   } else {
-    console.error('Usage: tsx src/db/cli.ts <migrate|seed|check|metrics>')
+    console.error(
+      'Usage: cli <migrate|seed|check|metrics> (pnpm db:<command>, or node apps/api/dist/cli.mjs <command>)',
+    )
     process.exitCode = 1
   }
 } catch (error) {

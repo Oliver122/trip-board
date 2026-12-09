@@ -19,6 +19,7 @@ import {
   type GeocodeService,
 } from './store.js'
 import { sendError } from '../http/errors.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type GeocodeRouteOptions = {
   pool: Pool
@@ -95,7 +96,7 @@ export function registerGeocodeRoutes(
   options: GeocodeRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
   const service =
     options.service ??
     createGeocodeService(
