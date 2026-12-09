@@ -24,6 +24,7 @@ import {
 } from './store.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
+import { secureCookies } from '../auth/cookies.js'
 
 const importBodyLimit = 2 * 1024 * 1024
 
@@ -52,7 +53,7 @@ export function registerSpotRoutes(
   options: SpotRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips/:id/spots', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

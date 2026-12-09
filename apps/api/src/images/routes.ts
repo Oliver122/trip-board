@@ -58,6 +58,7 @@ import {
   parseWebUrl,
   type WebFetchOptions,
 } from './web-fetch.js'
+import { secureCookies } from '../auth/cookies.js'
 import { wikimediaFileTitle, wikimediaRendition } from './wikimedia.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
@@ -90,7 +91,7 @@ export async function registerImageRoutes(
   options: ImageRouteOptions,
 ): Promise<void> {
   const { pool, config, now, storage, limiter } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   await app.register(multipart, {
     limits: { fileSize: fileSizeLimits.max, files: 1 },

@@ -18,6 +18,7 @@ import {
 } from './store.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type CommentRouteOptions = {
   pool: Pool
@@ -38,7 +39,7 @@ export function registerCommentRoutes(
 ): void {
   const { pool, config, now } = options
   const limiter = options.limiter ?? new CommentLimiter()
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/spots/:id/comments', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

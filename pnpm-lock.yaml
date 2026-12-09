@@ -87,6 +87,9 @@ importers:
       csv-parse:
         specifier: ^7.0.3
         version: 7.0.3
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       ical.js:
         specifier: ^2.2.1
         version: 2.2.1

@@ -1,4 +1,15 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { AppConfig } from '../config.js'
+
+// Secure cookies need an https origin. The site is plain http://<ip> until a
+// domain exists (step 49), and a Secure cookie would never be stored there.
+export function secureCookies(
+  config: Pick<AppConfig, 'NODE_ENV' | 'WEB_ORIGIN'>,
+): boolean {
+  return (
+    config.NODE_ENV === 'production' && config.WEB_ORIGIN.startsWith('https://')
+  )
+}
 
 export const SESSION_COOKIE = 'tb_session'
 export const OAUTH_COOKIE = 'tb_oauth'

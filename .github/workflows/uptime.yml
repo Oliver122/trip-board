@@ -1,0 +1,32 @@
+name: Uptime
+
+# R-49-08: outside health check; alerts once per outage.
+# GitHub disables scheduled workflows after 60 days without repository activity.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  uptime:
+    runs-on: ubuntu-24.04
+    environment: production
+    if: github.repository == 'Oliver122/trip-board'
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: uptime
+      cancel-in-progress: false
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/uptime.mjs
+        env:
+          WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          ADMIN_DISCORD_WEBHOOK_URL: ${{ secrets.ADMIN_DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -8,12 +8,9 @@ import { RequestLimiter } from './http/limit.js'
 import { startHousekeeping } from './housekeeping/jobs.js'
 import { createS3Storage } from './images/storage.js'
 import { installProcessGuards } from './process-guards.js'
+import { repoRoot } from './db/paths.js'
 
-const rootEnv = resolve(
-  fileURLToPath(new URL('.', import.meta.url)),
-  '../../../.env',
-)
-loadDotenv({ path: rootEnv })
+loadDotenv({ path: resolve(repoRoot, '.env') })
 
 export async function start() {
   const config = loadConfig(process.env)

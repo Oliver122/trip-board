@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently --kill-others -n web,api -c cyan,magenta \"pnpm --filter @tripboard/web dev\" \"pnpm --filter @tripboard/api dev\"",
     "build": "pnpm -r --if-present build",
+    "start": "NODE_ENV=production node apps/api/dist/server.mjs",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r --if-present typecheck",
