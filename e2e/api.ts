@@ -34,9 +34,8 @@ type Cookie = Awaited<
   ReturnType<ReturnType<Page['context']>['cookies']>
 >[number]
 
-// WebKit in CI sometimes loses the context's cookies, with or without an engine
-// error (the cause is not known), so the session from testLogin is gone and the
-// next request answers 401 (R-48-02). testLogin keeps the session cookie, and
+// WebKit in CI sometimes loses the context's cookies (see fixtures.ts for the
+// likely cause), so the session from testLogin is gone and the next request answers 401 (R-48-02). testLogin keeps the session cookie, and
 // a 401 while the context has no session cookie puts it back and sends the
 // request once more, with a `session-restore` annotation. A 401 with a session
 // cookie in place is the app's answer and stays a failure. The navigation

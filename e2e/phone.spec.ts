@@ -114,7 +114,10 @@ test(
     await expect(list).toHaveCount(0)
     await expect(canvas).toBeVisible()
 
+    // goForward can return early on the map's own hash update, so wait for the
+    // list entry before reloading.
     await page.goForward()
+    await expect(page).toHaveURL(/\?view=list(#[^?]*)?$/)
     await page.reload()
     await expect(page.getByTestId('spot-list')).toBeVisible()
     await expect(bar.getByRole('link', { name: 'List' })).toHaveAttribute(
