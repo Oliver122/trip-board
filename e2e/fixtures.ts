@@ -1,16 +1,17 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { restoreSession } from './api'
 import { watchWebgl } from './map'
 
 // WebKit in CI sometimes fails a navigation against the Vite dev server: the
 // goto throws "WebKit encountered an internal error", or the load finishes
 // with an empty #root (a blank white page). Neither is the app's behaviour,
 // and with failOnFlakyTests (R-48-02) each one turns a PR red. So goto and
-// reload retry once in exactly those two cases, and record a
-// `navigation-retry` annotation so the report still shows every retry.
-// The engine error comes with a restart of WebKit's network process, which
-// holds the context's cookies in memory, so the session from testLogin is
-// gone afterwards and the retried load lands on /login. On WebKit
-// the cookies are copied before each navigation and put back before a retry.
+// reload retry once in those cases, and record a `navigation-retry` annotation
+// so the report still shows every retry.
+// WebKit can also lose the context's cookies, with the engine error or without
+// any error, and the page then lands on /login. So on WebKit the cookies are
+// copied before each navigation and put back before a retry, and a load that
+// ends without the testLogin session counts as failed and is retried too.
 const engineError = /WebKit encountered an internal error/
 
 async function appMounted(page: Page): Promise<boolean> {
@@ -42,29 +43,44 @@ function note(what: string, cause: string) {
   console.warn(`navigation-retry ${what}: ${cause}`)
 }
 
-/** Retries page.goto / page.reload once on a WebKit engine error or a blank app root. */
+/** Retries page.goto / page.reload once on a WebKit engine error, a blank app root or a lost session. */
 export function hardenNavigation(page: Page, browserName: string) {
   const goto = page.goto.bind(page)
   const reload = page.reload.bind(page)
   const webkit = browserName === 'webkit'
 
-  async function retrying<T>(what: string, navigate: () => Promise<T>) {
+  async function retrying<T>(
+    what: string,
+    navigate: () => Promise<T>,
+    again: () => Promise<T> = navigate,
+  ) {
+    if (webkit) await restoreSession(page)
     const cookies = webkit ? await page.context().cookies() : []
     try {
       const response = await navigate()
-      if (await appMounted(page)) return response
-      note(what, 'blank page')
+      if (!(await appMounted(page))) note(what, 'blank page')
+      else if (webkit && (await restoreSession(page)))
+        note(what, 'session cookie lost')
+      else return response
     } catch (error) {
       if (!engineError.test(String(error))) throw error
       note(what, String(error).split('\n')[0])
     }
     if (cookies.length > 0) await page.context().addCookies(cookies)
-    return navigate()
+    return again()
   }
 
   page.goto = (url, options) =>
     retrying(`goto ${url}`, () => goto(url, options))
-  page.reload = (options) => retrying('reload', () => reload(options))
+  page.reload = (options) => {
+    const url = page.url()
+    return retrying(
+      'reload',
+      () => reload(options),
+      // without its session the page has moved to /login: go back, not reload
+      () => (page.url() === url ? reload(options) : goto(url, options)),
+    )
+  }
 }
 
 export const test = base.extend({
