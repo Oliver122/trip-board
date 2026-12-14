@@ -167,18 +167,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Every browser is split over separate runners, so a slow runner or
+          # package download stays far from the 30-minute limit. Software WebGL
+          # fills both vCPUs, so Firefox runs one worker per job and gets a
+          # third shard.
           - project: chromium
             browser: chromium
-          # Software WebGL fills both vCPUs, so Firefox runs one worker per
-          # job and is split into two shards on separate runners instead.
-          - project: firefox
-            browser: firefox
             shard: 1/2
+          - project: chromium
+            browser: chromium
+            shard: 2/2
           - project: firefox
             browser: firefox
-            shard: 2/2
+            shard: 1/3
+          - project: firefox
+            browser: firefox
+            shard: 2/3
+          - project: firefox
+            browser: firefox
+            shard: 3/3
           - project: webkit
             browser: webkit
+            shard: 1/2
+          - project: webkit
+            browser: webkit
+            shard: 2/2
+          # Under a minute of tests: not split.
           - project: mobile
             browser: chromium
     services:
@@ -242,14 +256,20 @@ jobs:
       - run: pnpm db:seed
       - name: Run Playwright
         run: |
-          if [ "${{ matrix.project }}" = "firefox" ]; then
+          project="${{ matrix.project }}"
+          shard="${{ matrix.shard }}"
+          args=("--project=$project")
+          if [ -n "$shard" ]; then
+            args+=("--shard=$shard")
+            # e2e-report merges every blob into one folder: keep the names apart
+            export PLAYWRIGHT_BLOB_FILE_NAME="report-$project-${shard%/*}.zip"
+          fi
+          if [ "$project" = "firefox" ]; then
             export LIBGL_ALWAYS_SOFTWARE=1
             export GALLIUM_DRIVER=llvmpipe
-            shard="${{ matrix.shard }}"
-            export PLAYWRIGHT_BLOB_FILE_NAME="report-firefox-${shard%/*}.zip"
-            xvfb-run -a pnpm test:e2e --project=firefox --headed --workers=1 --shard=${{ matrix.shard }}
+            xvfb-run -a pnpm test:e2e "${args[@]}" --headed --workers=1
           else
-            pnpm test:e2e --project=${{ matrix.project }}
+            pnpm test:e2e "${args[@]}"
           fi
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
