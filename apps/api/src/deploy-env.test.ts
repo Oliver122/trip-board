@@ -30,6 +30,8 @@ describe('deploy env', () => {
         cwd: clean,
         env: {
           ...process.env,
+          // CI sets one with a password; this .env has none.
+          DATABASE_URL: '',
           DEV_LOGIN: '1',
           WEB_ORIGIN: 'https://trip.example.com',
         },
