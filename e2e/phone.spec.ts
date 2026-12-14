@@ -85,7 +85,8 @@ test(
     await sheet.getByRole('button', { name: 'Close' }).click()
 
     await bar.getByRole('link', { name: 'Schedule' }).click()
-    await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/schedule$`))
+    // The map writes its camera into the hash once it settles (#s/zoom/lat/lng).
+    await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/schedule(#.*)?$`))
   },
 )
 

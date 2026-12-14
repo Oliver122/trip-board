@@ -60,7 +60,7 @@ test('T-13-11 a logged-out visitor joins from a copied invite and sees a read-on
   await login(guestPage, freshDiscordId())
   await guestPage.goto(copied)
   await guestPage.getByRole('button', { name: 'Join trip' }).click()
-  await expect(guestPage).toHaveURL(new RegExp(`/trips/${tripId}$`))
+  await expect(guestPage).toHaveURL(new RegExp(`/trips/${tripId}(#.*)?$`))
   await expect(guestPage.getByText('No spots yet')).toBeVisible()
   await expect(guestPage.getByTestId('add-new')).toHaveCount(0)
   await guest.close()
@@ -112,7 +112,7 @@ test('T-28-25 a used invite disappears from the open Members dialog and its link
   await login(firstPage, freshDiscordId())
   await firstPage.goto(`/join/${code}`)
   await firstPage.getByRole('button', { name: 'Join trip' }).click()
-  await expect(firstPage).toHaveURL(new RegExp(`/trips/${tripId}$`))
+  await expect(firstPage).toHaveURL(new RegExp(`/trips/${tripId}(#.*)?$`))
 
   await expect(dialog.getByTestId('invite-card')).toHaveCount(0)
   await expect(dialog.getByText('No active invites.')).toBeVisible()
@@ -149,7 +149,7 @@ test('T-28-12 the owner makes a fresh member a board admin in the Members dialog
   await login(guestPage, freshDiscordId())
   await guestPage.goto(`/join/${code}`)
   await guestPage.getByRole('button', { name: 'Join trip' }).click()
-  await expect(guestPage).toHaveURL(new RegExp(`/trips/${tripId}$`))
+  await expect(guestPage).toHaveURL(new RegExp(`/trips/${tripId}(#.*)?$`))
 
   const member = dialog.locator('[data-testid^="member-"]').nth(1)
   await expect(member).toBeVisible()

@@ -26,7 +26,7 @@ test('T-04-08 empty state, create Japan 2026, and show it in My trips', async ({
   await expect(dialog.getByLabel('Timezone')).toHaveValue('Asia/Tokyo')
   await dialog.getByRole('button', { name: 'Create trip' }).click()
 
-  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}(#.*)?$/)
   await page.goto('/trips')
   await expect(page.getByRole('link', { name: /Japan 2026/ })).toBeVisible()
   await shot(page, 'trips-card-1280')
