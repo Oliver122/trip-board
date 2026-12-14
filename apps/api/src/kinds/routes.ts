@@ -26,6 +26,7 @@ import {
   updateKind,
   type KindFailure,
 } from './store.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type KindRouteOptions = {
   pool: Pool
@@ -73,7 +74,7 @@ export function registerKindRoutes(
   options: KindRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips/:id/kinds', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

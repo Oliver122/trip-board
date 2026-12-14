@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Pool } from 'pg'
-import { readCookie, SESSION_COOKIE } from '../auth/cookies.js'
+import { readCookie, secureCookies, SESSION_COOKIE } from '../auth/cookies.js'
 import { requireUser } from '../auth/require-user.js'
 import type { AppConfig } from '../config.js'
 import { deny } from '../http/validate.js'
@@ -19,7 +19,7 @@ export function registerLiveRoutes(
   },
 ): void {
   const { pool, config, now, hub } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips/:id/events', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

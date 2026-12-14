@@ -196,7 +196,8 @@ The dashboard reads `GET /admin/stats` and `GET /admin/metrics`, and shows how m
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`               | Starts the Vite web app and the Fastify API together                                                                                                                                                                                                          |
 | `pnpm dev:local`         | Same ports as `pnpm dev`, with `DEV_LOGIN=1`, so the login page can sign in as Sven, Aiko, or Tom without Discord                                                                                                                                             |
-| `pnpm build`             | Typechecks the API and shared package, and builds the web app                                                                                                                                                                                                 |
+| `pnpm build`             | Builds the web app to `apps/web/dist` and bundles the API with esbuild to `apps/api/dist/server.mjs` and `cli.mjs`                                                                                                                                            |
+| `pnpm start`             | Runs the production API (`NODE_ENV=production node apps/api/dist/server.mjs`). No Vite, no tsx, no watcher                                                                                                                                                    |
 | `pnpm lint`              | ESLint and Prettier                                                                                                                                                                                                                                           |
 | `pnpm typecheck`         | `tsc --noEmit` in each package                                                                                                                                                                                                                                |
 | `pnpm deadcode`          | knip: unused files, exports and dependencies; CI fails on any                                                                                                                                                                                                 |
@@ -248,6 +249,18 @@ Set these on **Settings → Environments → production**. Optional keys that ar
 | `NOMINATIM_BASE_URL`, `NOMINATIM_USER_AGENT` | variable | no           | Use a user agent with a contact address                                                                            |
 | `COMMONS_BASE_URL`                           | variable | no           | Wikimedia Commons API for photo suggestions; defaults to `https://commons.wikimedia.org`                           |
 | `WEB_PORT`, `API_PORT`                       | variable | no           | Keep `WEB_PORT` at `5180`; nginx and the server health check expect it                                             |
+
+### Production server
+
+The deploy builds on the runner (or the laptop) and ships `apps/web/dist` and `apps/api/dist` in the archive. The server installs production dependencies only. It runs `node apps/api/dist/server.mjs` as the system user `tripboard` under a hardened systemd unit (`trip-board.service`, `Restart=always`). The code under `DEPLOY_PATH` belongs to root and is read-only for `tripboard`.
+
+nginx serves `apps/web/dist` and proxies `/api/` to the API. Bots that ask for `/join/<code>` get the API's link preview. Dev-server paths such as `/@vite/client` and `/src/main.tsx` answer 404, and the deploy check fails if any of them does not. `pnpm dev` and `pnpm dev:local` are unchanged and are for local work only.
+
+Logs: `journalctl -u trip-board` (kept on disk for 30 days) and `/var/log/nginx` (rotated daily, kept 30 days).
+
+The **Uptime** workflow (`.github/workflows/uptime.yml`) checks `${WEB_ORIGIN}/api/health` every 15 minutes. After three failed tries it fails the run and posts once to the admin Discord webhook, with the status, the time and the commit from `/REVISION`. It posts again only after a green run. Two things to know: GitHub disables scheduled workflows after 60 days without repository activity, and a protection rule with required reviewers on `production` would block this workflow.
+
+The break-in that led to this setup is written up in [`docs/INCIDENT-2026-12-03.md`](docs/INCIDENT-2026-12-03.md).
 
 `pnpm push` from a laptop still works with a local `deploy.env` (copy `deploy.env.example`). It needs a clean working tree: uncommitted changes to tracked files stop it before it connects, and untracked files are ignored and never uploaded. It uploads the checked-out commit and writes its id to `REVISION` in the deploy path on the server. Do not set `DEV_LOGIN` for a deploy. The script never copies that key, and it stops before restart when the server `.env` already has `DEV_LOGIN=1`.
 

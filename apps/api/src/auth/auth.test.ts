@@ -424,7 +424,7 @@ describe('discord auth', () => {
     const prodConfig = loadConfig({
       DATABASE_URL: db.url,
       NODE_ENV: 'production',
-      WEB_ORIGIN,
+      WEB_ORIGIN: 'https://trip.example.com',
       DISCORD_CLIENT_ID: 'client-123',
       DISCORD_CLIENT_SECRET: 'secret-456',
       AUTH_SECRET: 'test-auth-secret-value',

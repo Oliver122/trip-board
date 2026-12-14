@@ -20,6 +20,7 @@ import {
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
 import { deny, parseBody } from '../http/validate.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type TripRouteOptions = {
   pool: Pool
@@ -41,7 +42,7 @@ export function registerTripRoutes(
   options: TripRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

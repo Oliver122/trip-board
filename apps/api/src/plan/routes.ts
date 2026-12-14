@@ -29,6 +29,7 @@ import {
 } from './store.js'
 import { sendError } from '../http/errors.js'
 import { idParams, idLinkParams, parseParams } from '../http/params.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type PlanRouteOptions = {
   pool: Pool
@@ -58,7 +59,7 @@ export function registerPlanRoutes(
   options: PlanRouteOptions,
 ): void {
   const { pool, config, now } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
 
   app.get('/trips/:id/plan', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)

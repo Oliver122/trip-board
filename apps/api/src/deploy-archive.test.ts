@@ -77,11 +77,20 @@ async function makeRepo(withDeploy = false): Promise<string> {
       join(dir, 'scripts/deploy.sh'),
     )
   }
-  await writeFile(join(dir, '.gitignore'), '.env\nnode_modules\n')
+  await writeFile(join(dir, '.gitignore'), '.env\nnode_modules\ndist\n')
+  await writeDist(dir)
   await writeFile(join(dir, 'app.txt'), 'one\n')
   await git(dir, 'add', '-A')
   await git(dir, 'commit', '-q', '-m', 'Initial commit')
   return dir
+}
+
+// Built output: git-ignored and untracked, added to the archive (R-49-02).
+async function writeDist(dir: string): Promise<void> {
+  await mkdir(join(dir, 'apps/web/dist'), { recursive: true })
+  await mkdir(join(dir, 'apps/api/dist'), { recursive: true })
+  await writeFile(join(dir, 'apps/web/dist/index.html'), '<html></html>\n')
+  await writeFile(join(dir, 'apps/api/dist/server.mjs'), 'export {}\n')
 }
 
 const archiveScript = (dir: string) => join(dir, 'scripts/deploy-archive.sh')
@@ -140,7 +149,12 @@ describe('deploy archive', () => {
 
       const committed = (await git(dir, 'ls-files')).split('\n')
       expect(await entries(dir, result.stdout)).toEqual(
-        [...committed, 'REVISION'].sort(),
+        [
+          ...committed,
+          'REVISION',
+          'apps/api/dist/server.mjs',
+          'apps/web/dist/index.html',
+        ].sort(),
       )
 
       const file = join(dir, '..', `${dir.split('/').pop()}-rev.tar`)
@@ -162,6 +176,19 @@ describe('deploy archive', () => {
 
       const short = await git(dir, 'log', '-1', '--format=%h')
       expect(result.stderr).toContain(`Deploying ${short} Initial commit`)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('T-49-02 refuses to archive when the build output is missing', async () => {
+    const dir = await makeRepo()
+    try {
+      await rm(join(dir, 'apps/web/dist/index.html'))
+      const result = await run('bash', [archiveScript(dir)], dir)
+      expect(result.code).toBe(1)
+      expect(result.stdout.length).toBe(0)
+      expect(result.stderr).toContain('Missing apps/web/dist/index.html')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

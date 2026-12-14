@@ -177,7 +177,7 @@ test('T-32-03 the old kinds link lands on the settings section for the owner and
   await expect(
     page.getByRole('heading', { name: 'Things to do' }),
   ).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`/trips/${japan}$`))
+  await expect(page).toHaveURL(new RegExp(`/trips/${japan}(#.*)?$`))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId('kinds-section')).toHaveCount(0)
   await expect(page.getByTestId('board-menu')).toHaveCount(0)

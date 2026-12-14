@@ -100,6 +100,31 @@ jobs:
     if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
     needs: pr-verified
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tripboard
+          POSTGRES_PASSWORD: tripboard
+          POSTGRES_DB: tripboard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tripboard -d tripboard"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://tripboard:tripboard@localhost:5432/tripboard
+      API_PORT: '4080'
+      WEB_ORIGIN: http://127.0.0.1:5180
+      DISCORD_CLIENT_ID: ci-client
+      DISCORD_CLIENT_SECRET: ci-secret
+      AUTH_SECRET: ci-auth-secret-value
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_BUCKET: tripboard
+      S3_ACCESS_KEY: tripboard
+      S3_SECRET_KEY: tripboard-secret
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -114,6 +139,24 @@ jobs:
       - name: Check the texture manifest matches the atlas
         run: git diff --exit-code apps/web/src/kinds/texture-manifest.json
       - run: pnpm check:bundle
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=tripboard \
+            -e MINIO_ROOT_PASSWORD=tripboard-secret \
+            cgr.dev/chainguard/minio:latest server /data --console-address :9001
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:9000/minio/health/live; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MinIO did not become healthy." >&2
+          exit 1
+      - name: Migrate with the built CLI
+        run: node apps/api/dist/cli.mjs migrate
+      - name: Start the production build and check /health
+        run: NODE_ENV=production bash scripts/ci-start-check.sh
 
   e2e:
     if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
@@ -306,6 +349,12 @@ jobs:
       API_PORT: ${{ vars.API_PORT }}
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Write deploy.env
         run: bash scripts/write-deploy-env.sh
       - name: Deploy

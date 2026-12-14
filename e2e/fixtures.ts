@@ -1,17 +1,33 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { restoreSession } from './api'
 import { watchWebgl } from './map'
 
 // WebKit in CI sometimes fails a navigation against the Vite dev server: the
 // goto throws "WebKit encountered an internal error", or the load finishes
 // with an empty #root (a blank white page). Neither is the app's behaviour,
 // and with failOnFlakyTests (R-48-02) each one turns a PR red. So goto and
-// reload retry once in exactly those two cases, and record a
-// `navigation-retry` annotation so the report still shows every retry.
-// The engine error comes with a restart of WebKit's network process, which
-// holds the context's cookies in memory, so the session from testLogin is
-// gone afterwards and the retried load lands on /login. On WebKit
-// the cookies are copied before each navigation and put back before a retry.
+// reload retry once in those cases, and record a `navigation-retry` annotation
+// so the report still shows every retry.
+// The common cause looks like a crash of WebKit's network process. Killing it
+// by hand (pkill WPENetworkProcess) empties the context's cookies, so the page
+// lands on /login, and drops Vite's socket, so Vite's client reloads the page
+// and cuts off a goto that has just started. So on WebKit the cookies are
+// copied before each navigation and put back before a retry, and two more cases
+// are retried: a load that ends without the testLogin session, and a goto
+// interrupted by a reload of the page it was leaving or opening.
 const engineError = /WebKit encountered an internal error/
+
+// A reload of the page being left or of the page being opened; a navigation to
+// anywhere else is the app's doing and stays an error.
+function cutOffByReload(error: unknown, from: string): boolean {
+  const text = String(error)
+  if (text.includes('Frame load interrupted')) return true
+  const match =
+    /Navigation to "([^"]+)" is interrupted by another navigation to "([^"]+)"/.exec(
+      text,
+    )
+  return match !== null && (match[2] === from || match[2] === match[1])
+}
 
 async function appMounted(page: Page): Promise<boolean> {
   try {
@@ -42,29 +58,51 @@ function note(what: string, cause: string) {
   console.warn(`navigation-retry ${what}: ${cause}`)
 }
 
-/** Retries page.goto / page.reload once on a WebKit engine error or a blank app root. */
+/** Retries page.goto / page.reload once when WebKit or the dev server broke the load (see above). */
 export function hardenNavigation(page: Page, browserName: string) {
   const goto = page.goto.bind(page)
   const reload = page.reload.bind(page)
   const webkit = browserName === 'webkit'
 
-  async function retrying<T>(what: string, navigate: () => Promise<T>) {
+  async function retrying<T>(
+    what: string,
+    navigate: () => Promise<T>,
+    again: () => Promise<T> = navigate,
+  ) {
+    if (webkit) await restoreSession(page)
+    const from = page.url()
     const cookies = webkit ? await page.context().cookies() : []
     try {
       const response = await navigate()
-      if (await appMounted(page)) return response
-      note(what, 'blank page')
+      if (!(await appMounted(page))) note(what, 'blank page')
+      else if (webkit && (await restoreSession(page)))
+        note(what, 'session cookie lost')
+      else return response
     } catch (error) {
-      if (!engineError.test(String(error))) throw error
+      const reloaded = webkit && cutOffByReload(error, from)
+      if (!reloaded && !engineError.test(String(error))) throw error
       note(what, String(error).split('\n')[0])
     }
+    // let Vite's own reload finish first, or it cuts off the retry as well
+    if (webkit) {
+      await page.waitForTimeout(500)
+      await page.waitForLoadState().catch(() => undefined)
+    }
     if (cookies.length > 0) await page.context().addCookies(cookies)
-    return navigate()
+    return again()
   }
 
   page.goto = (url, options) =>
     retrying(`goto ${url}`, () => goto(url, options))
-  page.reload = (options) => retrying('reload', () => reload(options))
+  page.reload = (options) => {
+    const url = page.url()
+    return retrying(
+      'reload',
+      () => reload(options),
+      // without its session the page has moved to /login: go back, not reload
+      () => (page.url() === url ? reload(options) : goto(url, options)),
+    )
+  }
 }
 
 export const test = base.extend({

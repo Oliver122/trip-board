@@ -17,6 +17,7 @@ import { requireTripRole } from '../trips/roles.js'
 import { PlaceLinkLimiter } from './limit.js'
 import { locatePlace } from './locate.js'
 import { isShortLink, LinkResolveError, resolveShortLink } from './resolve.js'
+import { secureCookies } from '../auth/cookies.js'
 
 type PlaceRouteOptions = {
   pool: Pool
@@ -34,7 +35,7 @@ export function registerPlaceRoutes(
   options: PlaceRouteOptions,
 ): void {
   const { pool, config, now, geocode } = options
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
   const limiter = new PlaceLinkLimiter()
 
   app.post('/trips/:id/places/from-link', async (request, reply) => {

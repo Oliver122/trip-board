@@ -79,3 +79,35 @@ test('T-48-03 Playwright fails flaky tests and forbids .only in CI (R-48-02)', (
   assert.match(cfg, /forbidOnly: !!process\.env\.CI/)
   assert.match(cfg, /failOnFlakyTests: !!process\.env\.CI/)
 })
+
+test('T-49-01 build job migrates with the built CLI and checks the production start', () => {
+  const j = job('build')
+  assert.match(j, /image: postgres:16/)
+  assert.match(j, /name: Start MinIO/)
+  assert.ok(
+    j.indexOf('run: pnpm build') < j.indexOf('dist/cli.mjs migrate'),
+    'migrate runs after the build',
+  )
+  assert.match(j, /run: node apps\/api\/dist\/cli\.mjs migrate/)
+  assert.match(j, /ci-start-check\.sh/)
+  assert.match(j, /WEB_ORIGIN: http:\/\/127\.0\.0\.1:5180/)
+  const script = fs.readFileSync(
+    fileURLToPath(new URL('./ci-start-check.sh', import.meta.url)),
+    'utf8',
+  )
+  assert.match(script, /pnpm start/)
+  assert.match(script, /\/health/)
+  assert.match(script, /vite\|tsx\|esbuild/)
+})
+
+test('T-49-01 deploy job installs dependencies before the Deploy step (R-49-01)', () => {
+  const j = job('deploy')
+  const at = (needle) => j.indexOf(needle)
+  assert.ok(at('pnpm/action-setup@v5') > -1)
+  assert.match(
+    j,
+    /actions\/setup-node@v5\n\s+with:\n\s+node-version: 22\n\s+cache: pnpm/,
+  )
+  assert.ok(at('pnpm install --frozen-lockfile') > -1)
+  assert.ok(at('pnpm install --frozen-lockfile') < at('name: Deploy\n'))
+})

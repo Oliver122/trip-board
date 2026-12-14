@@ -58,6 +58,7 @@ import {
   setKindLimitOverride,
 } from './kind-limits.js'
 import { decodeCursor, isInvalidCursor } from './page.js'
+import { secureCookies } from '../auth/cookies.js'
 import {
   approveQuotaRequest,
   createQuotaRequest,
@@ -109,7 +110,7 @@ export function registerAdminRoutes(
   const { pool, config, now } = options
   const webhookUrl = config.ADMIN_DISCORD_WEBHOOK_URL
   const hooks = options.hooks ?? {}
-  const secure = config.NODE_ENV === 'production'
+  const secure = secureCookies(config)
   const routes: AdminRoute[] = []
   indexed.set(app, routes)
   app.addHook('onRoute', (route) => {
