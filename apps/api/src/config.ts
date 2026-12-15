@@ -4,6 +4,8 @@ import { defaultApiPort } from '@tripboard/shared'
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   API_PORT: z.coerce.number().int().positive().default(defaultApiPort),
+  // R-50-01: 0.0.0.0 inside the api container, so web reaches it as api:4080.
+  API_HOST: z.string().min(1).default('127.0.0.1'),
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),

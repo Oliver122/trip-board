@@ -315,9 +315,134 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
+  # R-50-03..R-50-05: build both images, scan, smoke test, and on main push
+  # them to GHCR. Runs on a verified push to main too (static is skipped then),
+  # because the deploy pulls the images of this commit.
+  image:
+    if: ${{ !cancelled() && (needs.static.result == 'success' || (needs.static.result == 'skipped' && needs.pr-verified.outputs.verified == 'true')) }}
+    needs: [pr-verified, static]
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      API_IMAGE: ghcr.io/oliver122/trip-board-api
+      WEB_IMAGE: ghcr.io/oliver122/trip-board-web
+      # Pull requests build the merge commit; nothing is pushed from there.
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Hash the Compose file and take the date
+        id: compose
+        run: |
+          echo "sha256=$(sha256sum deploy/compose.yaml | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: api
+          load: true
+          push: false
+          tags: ${{ env.API_IMAGE }}:${{ github.sha }}
+          build-args: |
+            REVISION=${{ github.sha }}
+            COMPOSE_SHA256=${{ steps.compose.outputs.sha256 }}
+            OS_UPDATES=${{ steps.compose.outputs.date }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
+          load: true
+          push: false
+          tags: ${{ env.WEB_IMAGE }}:${{ github.sha }}
+          build-args: |
+            REVISION=${{ github.sha }}
+            COMPOSE_SHA256=${{ steps.compose.outputs.sha256 }}
+            OS_UPDATES=${{ steps.compose.outputs.date }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+      # R-50-04: the report lists every HIGH and CRITICAL finding, fixed or not.
+      - name: Scan the api image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.API_IMAGE }}:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+          output: trivy-api.txt
+      - name: Scan the web image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+          output: trivy-web.txt
+          skip-setup-trivy: true
+      - name: Write the findings to the job summary
+        if: ${{ !cancelled() }}
+        run: |
+          for name in api web; do
+            {
+              echo "### Trivy: $name image (HIGH and CRITICAL, including unfixed)"
+              echo
+              echo '```'
+              cat "trivy-$name.txt" 2>/dev/null || echo 'No report: the scan did not run.'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+      # The gate: only findings that have a fixed version fail the job.
+      - name: Gate the api image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.API_IMAGE }}:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+      - name: Gate the web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+      - name: Smoke test the images
+        run: bash scripts/image-smoke.sh
+      # Only after the scan and the smoke test passed, and only on main.
+      - name: Log in to GHCR
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push the images
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
+        run: |
+          for image in "$API_IMAGE" "$WEB_IMAGE"; do
+            # A :<sha> tag is never overwritten: a re-run keeps the first push.
+            if docker manifest inspect "$image:$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "$image:$GITHUB_SHA already exists, not pushed again."
+              continue
+            fi
+            docker push "$image:$GITHUB_SHA"
+            docker tag "$image:$GITHUB_SHA" "$image:main"
+            docker push "$image:main"
+          done
+
   ci-passed:
     if: always()
-    needs: [pr-verified, static, build, e2e, e2e-report]
+    needs: [pr-verified, static, image, build, e2e, e2e-report]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -354,39 +479,31 @@ jobs:
     env:
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
       DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
       DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
       DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
       AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
+      GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
       ADMIN_DISCORD_IDS: ${{ vars.ADMIN_DISCORD_IDS }}
       ADMIN_DISCORD_WEBHOOK_URL: ${{ secrets.ADMIN_DISCORD_WEBHOOK_URL }}
-      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      NOMINATIM_BASE_URL: ${{ vars.NOMINATIM_BASE_URL }}
+      NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
+      COMMONS_BASE_URL: ${{ vars.COMMONS_BASE_URL }}
       S3_BUCKET: ${{ vars.S3_BUCKET }}
       S3_REGION: ${{ vars.S3_REGION }}
       S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-      S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-      NOMINATIM_BASE_URL: ${{ vars.NOMINATIM_BASE_URL }}
-      NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
-      WEB_PORT: ${{ vars.WEB_PORT }}
-      API_PORT: ${{ vars.API_PORT }}
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Write deploy.env
+      - name: Write the server .env
         run: bash scripts/write-deploy-env.sh
       - name: Deploy
-        run: DEPLOY_ENV="$RUNNER_TEMP/deploy.env" bash scripts/deploy.sh
+        run: bash scripts/deploy.sh "$GITHUB_SHA"
       - name: Check the public health endpoint
         run: bash scripts/deploy-health.sh
       - name: Remove deploy credentials
         if: always()
-        run: rm -f "$RUNNER_TEMP/deploy.env" "$RUNNER_TEMP/deploy_key"
+        run: rm -f "$RUNNER_TEMP/server.env" "$RUNNER_TEMP/deploy_key"

@@ -54,7 +54,7 @@ Register `{WEB_ORIGIN}/api/auth/discord/callback` as the redirect URI on the Dis
 
 Open `http://127.0.0.1:5180/login`. Under “Continue with Discord”, **Dev login** lists the users from `pnpm db:seed`: **Sven (admin)**, **Aiko**, and **Tom**. A click signs in with the same 30-day session as Discord and follows `next`. The header shows a **Dev login** badge so a screenshot is not mistaken for production.
 
-`DEV_LOGIN` is `0` or `1`, and the default is `0` (see `.env.example`). The API refuses to start when the flag is `1` and `NODE_ENV` is `production`, or when the hostname of `WEB_ORIGIN` is not `127.0.0.1`, `localhost`, or `[::1]`. A public origin cannot enable the shortcut, even under `pnpm dev`. `scripts/deploy.sh` never writes `DEV_LOGIN` into the server `.env`, and it stops before restart if that file already contains `DEV_LOGIN=1`.
+`DEV_LOGIN` is `0` or `1`, and the default is `0` (see `.env.example`). The API refuses to start when the flag is `1` and `NODE_ENV` is `production`, or when the hostname of `WEB_ORIGIN` is not `127.0.0.1`, `localhost`, or `[::1]`. A public origin cannot enable the shortcut, even under `pnpm dev`. The production Compose file never passes `DEV_LOGIN` to a container, and `scripts/write-deploy-env.sh` never writes it into the server `.env`.
 
 ## Map
 
@@ -212,11 +212,11 @@ The dashboard reads `GET /admin/stats` and `GET /admin/metrics`, and shows how m
 | `pnpm db:seed`           | Loads the Japan 2026 seed (3 users, 1 trip, 6 spots, 90 days of activity and metrics). Safe to run again                                                                                                                                                      |
 | `pnpm db:check`          | Migrates a temporary database and runs `docs/database/checks.sql` (42 `ok` lines)                                                                                                                                                                             |
 | `pnpm db:metrics`        | Backfills missing `metrics_daily` rows through yesterday (UTC)                                                                                                                                                                                                |
-| `pnpm push`              | Runs `scripts/deploy.sh` with the local `deploy.env` (see CI/CD and deployment)                                                                                                                                                                               |
+| `pnpm push`              | Runs `scripts/deploy.sh` for the checked-out commit with the local `deploy.env` (see CI/CD and deployment). The images of that commit must already be on GHCR                                                                                                 |
 
 ## CI/CD and deployment
 
-[Step 21](requirements/21-ci-cd.md) defines the pipeline in `.github/workflows/ci.yml`. Every pull request runs `static` (migrate, `db:check`, lint, typecheck, `pnpm deadcode`, unit and API tests), `build` (`pnpm build`, `pnpm check:bundle`), and Playwright once per project: `chromium`, `firefox`, `webkit` (the Safari engine), and `mobile`; CI fails a Playwright test that only passes on retry. A green Playwright run does not prove the build: e2e runs against the Vite dev server and `tsx`, which neither type-check nor bundle, so `build` is a separate required job.
+[Step 21](requirements/21-ci-cd.md) defines the pipeline in `.github/workflows/ci.yml`. Every pull request runs `static` (migrate, `db:check`, lint, typecheck, `pnpm deadcode`, unit and API tests), `build` (`pnpm build`, `pnpm check:bundle`), `image` (builds the two container images, scans them with Trivy and starts them with the production Compose file as a smoke test), and Playwright once per project: `chromium`, `firefox`, `webkit` (the Safari engine), and `mobile`; CI fails a Playwright test that only passes on retry. A green Playwright run does not prove the build: e2e runs against the Vite dev server and `tsx`, which neither type-check nor bundle, so `build` is a separate required job.
 
 The `e2e-report` job merges all browsers into one HTML report, uploaded as the `playwright-report` artifact for 14 days, also when tests fail. Download it from the run page, unzip it, and open it with `pnpm exec playwright show-report <folder>`. To run one browser locally, run `pnpm exec playwright install firefox`, then `pnpm test:e2e --project=firefox`. To reproduce a CI failure, use `pnpm test:e2e:docker` (for example `pnpm test:e2e:docker e2e/cleanup.spec.ts --project=firefox`). It needs only Docker, keeps clear of the dev stack, and ignores the local `.env`.
 
@@ -226,43 +226,51 @@ The `e2e-report` job merges all browsers into one HTML report, uploaded as the `
 
 To run everything on `main` anyway, start the **CI** workflow by hand (**Actions → CI → Run workflow**, branch `main`): `pr-verified` is skipped, every job runs, and `deploy` follows. In CI, Playwright runs with two workers (`using 2 workers` in each e2e log; locally it keeps its default), and failed tests are retried once. Chromium runs as two shards on separate runners and WebKit as four. Firefox runs as three with one worker each, because its software WebGL fills both vCPUs. `mobile` is short and stays one job.
 
-A push to `main` (a merge) runs the full checks only when `pr-verified` is false (or when the workflow is started by hand), and then `deploy`, which calls `scripts/deploy.sh` with the GitHub environment `production`. Deploys run one at a time. To roll back, re-run the `deploy` job of an earlier green run on `main`; database migrations are not reverted. Pull request checks need no secrets.
+A push to `main` (a merge) runs the full checks only when `pr-verified` is false (or when the workflow is started by hand). The `image` job runs on every push to `main` and pushes `ghcr.io/oliver122/trip-board-api:<sha>` and `ghcr.io/oliver122/trip-board-web:<sha>` (and a moving `:main` tag for people; the deploy never uses it). Then `deploy` calls `scripts/deploy.sh` with the GitHub environment `production`. It sends two files, `deploy/compose.yaml` and the server `.env`, and the server pulls the images of that commit. Deploys run one at a time. To roll back, re-run the `deploy` job of an earlier green run on `main`: it starts that run's images. Database migrations are not reverted. Pull request checks need no secrets.
 
-Set these on **Settings → Environments → production**. Optional keys that are left unset keep the value already in the server’s `.env`.
+Set these on **Settings → Environments → production**. The deploy replaces the server `.env` as a whole, so every required value must be set on every deploy, and an optional key you leave unset falls back to the default in `deploy/compose.yaml`.
 
-| Name                                         | Kind     | Required     | Notes                                                                                                              |
-| -------------------------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `DEPLOY_HOST`                                | variable | yes          | Server hostname or IP                                                                                              |
-| `DEPLOY_USER`                                | variable | yes          | `root`, or a user with password-less root rights. The script installs packages and writes systemd and nginx config |
-| `DEPLOY_PATH`                                | variable | yes          | e.g. `/opt/trip-board`                                                                                             |
-| `WEB_ORIGIN`                                 | variable | yes          | Public origin; the job checks `${WEB_ORIGIN}/api/health` after deploying                                           |
-| `DEPLOY_SSH_PRIVATE_KEY`                     | secret   | yes          | A key just for CI, without passphrase; its public key goes into the server’s `authorized_keys`                     |
-| `DEPLOY_KNOWN_HOSTS`                         | secret   | yes          | `ssh-keyscan -t ed25519 <host>`, checked against the server’s fingerprint. The deploy refuses to run without it    |
-| `DISCORD_CLIENT_ID`                          | variable | first deploy | Otherwise the server keeps `replace-me` and login fails                                                            |
-| `DISCORD_CLIENT_SECRET`                      | secret   | first deploy | Same                                                                                                               |
-| `AUTH_SECRET`                                | secret   | first deploy | `openssl rand -base64 48`. Changing it logs everyone out                                                           |
-| `DATABASE_URL`                               | secret   | no           | Defaults to the Compose Postgres on the server                                                                     |
-| `ADMIN_DISCORD_IDS`                          | variable | no           | Comma-separated Discord ids promoted to admin                                                                      |
-| `ADMIN_DISCORD_WEBHOOK_URL`                  | secret   | no           | Capacity warnings and storage requests                                                                             |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`      | variable | no           | Default to the server’s MinIO                                                                                      |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY`             | secret   | no           | Same                                                                                                               |
-| `NOMINATIM_BASE_URL`, `NOMINATIM_USER_AGENT` | variable | no           | Use a user agent with a contact address                                                                            |
-| `COMMONS_BASE_URL`                           | variable | no           | Wikimedia Commons API for photo suggestions; defaults to `https://commons.wikimedia.org`                           |
-| `WEB_PORT`, `API_PORT`                       | variable | no           | Keep `WEB_PORT` at `5180`; nginx and the server health check expect it                                             |
+| Name                                         | Kind     | Required | Notes                                                                                                                         |
+| -------------------------------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`                                | variable | yes      | Server hostname or IP                                                                                                         |
+| `DEPLOY_USER`                                | variable | yes      | `deploy`. That user can run one command (`trip-board-deploy`), nothing else                                                   |
+| `DEPLOY_SSH_PRIVATE_KEY`                     | secret   | yes      | A key just for CI, without passphrase; its public key is the `DEPLOY_SSH_KEY` given to `scripts/host-setup.sh`                |
+| `DEPLOY_KNOWN_HOSTS`                         | secret   | yes      | `ssh-keyscan -t ed25519 <host>`, checked against the server’s fingerprint. The deploy refuses to run without it               |
+| `WEB_ORIGIN`                                 | variable | yes      | Public origin; the job checks `${WEB_ORIGIN}/api/health` after deploying                                                      |
+| `DISCORD_CLIENT_ID`                          | variable | yes      | Without it login fails                                                                                                        |
+| `DISCORD_CLIENT_SECRET`                      | secret   | yes      | Same                                                                                                                          |
+| `AUTH_SECRET`                                | secret   | yes      | `openssl rand -base64 48`. Changing it logs everyone out                                                                      |
+| `POSTGRES_PASSWORD`                          | secret   | yes      | Only `A-Z a-z 0-9 . _ ~ -` (it goes into a URL). Not `tripboard`. Does not change the password of an existing database volume |
+| `MINIO_ROOT_PASSWORD`                        | secret   | yes      | Not `tripboard-secret`. It is also the S3 secret key of the API                                                               |
+| `GHCR_READ_TOKEN`                            | secret   | yes      | Classic personal access token with only `read:packages`. The server uses it to pull the images; the containers never see it   |
+| `ADMIN_DISCORD_IDS`                          | variable | no       | Comma-separated Discord ids promoted to admin                                                                                 |
+| `ADMIN_DISCORD_WEBHOOK_URL`                  | secret   | no       | Capacity warnings and storage requests                                                                                        |
+| `S3_BUCKET`, `S3_REGION`                     | variable | no       | Default to `tripboard` and `us-east-1`                                                                                        |
+| `S3_ACCESS_KEY`                              | secret   | no       | Defaults to `tripboard`. It is the MinIO root user: keep the value an existing volume was created with                        |
+| `NOMINATIM_BASE_URL`, `NOMINATIM_USER_AGENT` | variable | no       | Use a user agent with a contact address                                                                                       |
+| `COMMONS_BASE_URL`                           | variable | no       | Wikimedia Commons API for photo suggestions; defaults to `https://commons.wikimedia.org`                                      |
+
+`DEPLOY_PATH`, `DATABASE_URL`, `S3_ENDPOINT`, `S3_SECRET_KEY`, `WEB_PORT` and `API_PORT` are no longer deploy settings: the Compose file sets the connections between the containers itself. Delete them from the environment after the move ([`docs/SERVER_MOVE.md`](docs/SERVER_MOVE.md)).
 
 ### Production server
 
-The deploy builds on the runner (or the laptop) and ships `apps/web/dist` and `apps/api/dist` in the archive. The server installs production dependencies only. It runs `node apps/api/dist/server.mjs` as the system user `tripboard` under a hardened systemd unit (`trip-board.service`, `Restart=always`). The code under `DEPLOY_PATH` belongs to root and is read-only for `tripboard`.
+The server runs Docker Compose and nothing else of the app. There is no checkout of the repository on it. `/opt/trip-board` holds three files: `compose.yaml`, `.env` (mode 0600, root) and `IMAGE_TAG` (the commit that runs). The five services are `web`, `api`, `migrate`, `postgres` and `minio`:
 
-nginx serves `apps/web/dist` and proxies `/api/` to the API. Bots that ask for `/join/<code>` get the API's link preview. Dev-server paths such as `/@vite/client` and `/src/main.tsx` answer 404, and the deploy check fails if any of them does not. `pnpm dev` and `pnpm dev:local` are unchanged and are for local work only.
+- `web` is `nginx-unprivileged` with the built app. It is the only service that publishes a port (80 on the host, 8080 in the container). It serves the app, proxies `/api/` to `api` and answers bot requests for `/join/<code>` with the API's link preview. Dev-server paths such as `/@vite/client` and `/src/main.tsx` answer 404, and the deploy check fails if any of them does not.
+- `api` runs `node dist/server.mjs` as the image's non-root user. `api` and `web` have a read-only root filesystem, no capabilities and `no-new-privileges`. `migrate` is the same image running `node dist/cli.mjs migrate`; `api` starts only after it exited 0.
+- `postgres` and `minio` keep their data in the named volumes `trip-board_tripboard-postgres` and `trip-board_tripboard-minio`. A deploy never touches them. Never run `docker compose down -v` on the server.
 
-Logs: `journalctl -u trip-board` (kept on disk for 30 days) and `/var/log/nginx` (rotated daily, kept 30 days).
+Two users can log in, both with keys only. `admin` has full `sudo` and is for maintenance. `deploy` is for CI: its key can run `trip-board-deploy <sha>` and nothing else (a forced command), it is not in the `docker` group, and it cannot change its own key. `root` and password logins are off, the firewall allows only `ssh` and `http`, and fail2ban bans an address for an hour after 5 failed tries in 10 minutes. An admin sets this up once with `scripts/host-setup.sh`, see [`docs/SERVER_MOVE.md`](docs/SERVER_MOVE.md).
+
+Logs go to the journal: `sudo journalctl CONTAINER_NAME=trip-board-api-1` (also `trip-board-web-1`; kept 30 days). State of the stack: `cd /opt/trip-board && sudo docker compose --env-file .env --env-file IMAGE_TAG ps`. The last five deployed commits are in `/var/lib/trip-board/deployed`.
+
+To roll back by hand, run `sudo trip-board-deploy <older sha> </dev/null` as `admin`. It starts that commit's images with the `compose.yaml` and `.env` already on the server, so it works only while `compose.yaml` is the same as in that commit; otherwise re-run the `deploy` job of that commit.
 
 The **Uptime** workflow (`.github/workflows/uptime.yml`) checks `${WEB_ORIGIN}/api/health` every 15 minutes. After three failed tries it fails the run and posts once to the admin Discord webhook, with the status, the time and the commit from `/REVISION`. It posts again only after a green run. Two things to know: GitHub disables scheduled workflows after 60 days without repository activity, and a protection rule with required reviewers on `production` would block this workflow.
 
 The break-in that led to this setup is written up in [`docs/INCIDENT-2026-12-03.md`](docs/INCIDENT-2026-12-03.md).
 
-`pnpm push` from a laptop still works with a local `deploy.env` (copy `deploy.env.example`). It needs a clean working tree: uncommitted changes to tracked files stop it before it connects, and untracked files are ignored and never uploaded. It uploads the checked-out commit and writes its id to `REVISION` in the deploy path on the server. Do not set `DEV_LOGIN` for a deploy. The script never copies that key, and it stops before restart when the server `.env` already has `DEV_LOGIN=1`.
+`pnpm push` from a laptop still works with a local `deploy.env` (copy `deploy.env.example`; it uses `DEPLOY_SSH_KEY`, the path of a private key, instead of the CI key and known hosts). It deploys the checked-out commit, so the CI `image` job must have pushed that commit's images first; it warns when the commit is not on `origin/main`. It sends only `deploy/compose.yaml` of that commit and the `.env` it builds from `deploy.env`. Do not set `DEV_LOGIN` for a deploy: nothing passes it to a container.
 
 ## Verify the database design
 

@@ -34,8 +34,8 @@ export async function start() {
     (line) => console.error(line),
     () => app.close(),
   )
-  await app.listen({ port: config.API_PORT, host: '127.0.0.1' })
-  console.log(`API listening on http://127.0.0.1:${config.API_PORT}`)
+  await app.listen({ port: config.API_PORT, host: config.API_HOST })
+  console.log(`API listening on http://${config.API_HOST}:${config.API_PORT}`)
   return app
 }
 

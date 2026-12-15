@@ -3,7 +3,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: tripboard
-      # Set on a server by scripts/server-env.sh, from DATABASE_URL. Used only when the volume is new.
+      # Local development only. The server runs deploy/compose.yaml. Used only when the volume is new.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tripboard}
       POSTGRES_DB: tripboard
     ports:
@@ -21,7 +21,7 @@ services:
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-tripboard}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-tripboard-secret}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-tripboard-secret}
     ports:
       - '9000:9000'
       - '9001:9001'
