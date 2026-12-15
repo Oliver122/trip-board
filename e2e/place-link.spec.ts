@@ -200,7 +200,8 @@ test('R-33-08 addFrom as visitor opens nothing and drops its parameters', async 
   await page.goto(
     `/trips/10000000-0000-0000-0000-000000000001?addFrom=${from}&text=x`,
   )
-  await expect(page.getByTestId('spot-list')).toBeVisible()
+  // the first board load in Firefox with software WebGL can pass 5 s
+  await expect(page.getByTestId('spot-list')).toBeVisible({ timeout: 15_000 })
   await expect(page).not.toHaveURL(/addFrom|text=/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(lookups()).toBe(0)

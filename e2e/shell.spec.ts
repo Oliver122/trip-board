@@ -60,6 +60,8 @@ test('T-03-07 an unknown URL shows the translated 404 page', async ({
 test('T-03-09 login and 404 have no serious axe issues in both themes', async ({
   page,
 }) => {
+  // six axe runs and six screenshots
+  test.slow()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/login')
   await page.getByRole('button', { name: 'Light' }).click()

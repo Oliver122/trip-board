@@ -246,6 +246,7 @@
     "imagesLoading": "Fotos werden geladen",
     "imageError": "Das Bild konnte nicht hochgeladen werden.",
     "tileError": "Die Kartenkacheln konnten nicht geladen werden.",
+    "workerError": "Die Karte konnte nicht geladen werden.",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "locate": "Meinen Standort zeigen",

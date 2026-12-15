@@ -113,6 +113,8 @@ test('T-42-10 List follows map on the account page is a switch', async ({
   await page.goto('/account')
   const toggle = page.getByRole('switch', { name: 'List follows map' })
   await expect(toggle).toBeVisible()
+  // the loaded quota is taller than its loading text and moves the switch
+  await expect(page.getByTestId('account-quota')).toBeVisible()
   const before = await toggle.getAttribute('aria-checked')
   await toggle.click()
   await expect(toggle).not.toHaveAttribute('aria-checked', before ?? '')

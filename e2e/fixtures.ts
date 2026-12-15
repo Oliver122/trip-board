@@ -1,4 +1,9 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test'
 import { restoreSession } from './api'
 import { watchWebgl } from './map'
 
@@ -58,8 +63,12 @@ function note(what: string, cause: string) {
   console.warn(`navigation-retry ${what}: ${cause}`)
 }
 
+const hardened = new WeakSet<Page>()
+
 /** Retries page.goto / page.reload once when WebKit or the dev server broke the load (see above). */
 export function hardenNavigation(page: Page, browserName: string) {
+  if (hardened.has(page)) return
+  hardened.add(page)
   const goto = page.goto.bind(page)
   const reload = page.reload.bind(page)
   const webkit = browserName === 'webkit'
@@ -108,7 +117,35 @@ export function hardenNavigation(page: Page, browserName: string) {
   }
 }
 
-export const test = base.extend({
+function hardenContext(context: BrowserContext, browserName: string) {
+  const newPage = context.newPage.bind(context)
+  context.newPage = async () => {
+    const page = await newPage()
+    hardenNavigation(page, browserName)
+    return page
+  }
+}
+
+export const test = base.extend<object, { hardenedBrowser: void }>({
+  // Second users open their own contexts and pages: harden those as well.
+  hardenedBrowser: [
+    async ({ browser, browserName }, use) => {
+      const newContext = browser.newContext.bind(browser)
+      const newPage = browser.newPage.bind(browser)
+      browser.newContext = async (options) => {
+        const context = await newContext(options)
+        hardenContext(context, browserName)
+        return context
+      }
+      browser.newPage = async (options) => {
+        const page = await newPage(options)
+        hardenNavigation(page, browserName)
+        return page
+      }
+      await use()
+    },
+    { scope: 'worker', auto: true },
+  ],
   page: async ({ page, browserName }, use) => {
     watchWebgl(page)
     hardenNavigation(page, browserName)

@@ -67,6 +67,9 @@ jobs:
       REQUIRE_DB: '1'
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -127,6 +130,9 @@ jobs:
       S3_SECRET_KEY: tripboard-secret
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -157,6 +163,23 @@ jobs:
         run: node apps/api/dist/cli.mjs migrate
       - name: Start the production build and check /health
         run: NODE_ENV=production bash scripts/ci-start-check.sh
+      - run: pnpm db:seed
+      - id: playwright-version
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-chromium
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Open the production build in a browser
+        run: bash scripts/ci-map-check.sh
+      - uses: actions/upload-artifact@v5
+        if: ${{ failure() }}
+        with:
+          name: map-check-output
+          path: test-results/production/
+          retention-days: 7
+          if-no-files-found: ignore
 
   e2e:
     if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
@@ -226,6 +249,9 @@ jobs:
       REQUIRE_DB: '1'
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:

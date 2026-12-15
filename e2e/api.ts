@@ -102,9 +102,30 @@ export async function api<T = unknown>(
 /** Signs the page's browser context in as the user with this Discord id (NODE_ENV=test only). */
 export async function testLogin(page: Page, discordId: string): Promise<void> {
   sessions.delete(page)
-  await api(page, 'POST', '/api/test/login', { data: { discordId } })
-  const session = (await page.context().cookies()).find(
-    (c) => c.name === 'tb_session',
-  )
-  if (session) sessions.set(page, session)
+  const response = await apiResponse(page, 'POST', '/api/test/login', {
+    data: { discordId },
+  })
+  if (!response.ok()) {
+    throw new Error(
+      `POST /api/test/login ${response.status()}: ${await response.text()}`,
+    )
+  }
+  // From the reply, not from the context: WebKit can lose the cookie right
+  // after the login, and then there was nothing to restore (401 on setLocale).
+  const value = response
+    .headersArray()
+    .filter((h) => h.name.toLowerCase() === 'set-cookie')
+    .map((h) => /^tb_session=([^;]+)/.exec(h.value)?.[1])
+    .find(Boolean)
+  if (!value) throw new Error('POST /api/test/login set no tb_session cookie')
+  sessions.set(page, {
+    name: 'tb_session',
+    value,
+    domain: new URL(response.url()).hostname,
+    path: '/',
+    expires: -1,
+    httpOnly: true,
+    secure: false,
+    sameSite: 'Lax',
+  })
 }

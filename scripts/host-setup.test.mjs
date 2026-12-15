@@ -97,8 +97,9 @@ before(
       'sleep',
       'infinity',
     ])
+    // Only the main repository and three tries: the update mirrors time out.
     const r = sh(
-      'zypper --non-interactive install --no-recommends openssh sudo python3 shadow diffutils gawk findutils util-linux >/dev/null',
+      'for i in 1 2 3; do zypper --non-interactive install --repo repo-oss --no-recommends openssh sudo python3 shadow diffutils gawk findutils util-linux >/dev/null && exit 0; sleep 10; done; exit 1',
     )
     assert.equal(r.status, 0, r.stdout + r.stderr)
     // A plain main config that includes the drop-in directory.
