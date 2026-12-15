@@ -20,7 +20,7 @@ Planned stack: React + TypeScript (Vite, Tailwind, shadcn/ui, MapLibre), Node.js
 ## Prerequisites
 
 - Node.js 22 or newer (CI and the images use 26)
-- pnpm 10 (`corepack enable` (Node 25 and newer: `npm install -g pnpm@10.15.1`) then `corepack prepare pnpm@10.15.1 --activate`)
+- pnpm 10 (`corepack enable`, then `corepack prepare pnpm@10.15.1 --activate`; with Node 25 or newer: `npm install -g pnpm@10.15.1`)
 - Docker, for Postgres 16 and MinIO
 
 ## Setup
