@@ -10,7 +10,7 @@ Companion to [`PROJECT_SCOPE.md`](./PROJECT_SCOPE.md). Wireframes are low-fideli
 - **Color as signal only:** category color appears as a small dot, a 3 px left border on list items, and the pin color. No colored card backgrounds.
 - **Type:** Inter (or the system font), 14 px base, 600 weight for titles.
 - **Radius:** 10 px cards, 8 px inputs, full-round pins and chips.
-- **Map style:** custom light, low-saturation style (grey land, pale blue water, muted labels) so pins stand out; matching dark style.
+- **Map style:** custom light, low-saturation style (grey land, pale blue water, muted labels) so pins stand out; matching dark style. Water is drawn above parks and woods, because the tiles' park layer includes marine reserves.
 
 | Token | Use | Light | Dark |
 | --- | --- | --- | --- |
