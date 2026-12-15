@@ -124,6 +124,10 @@ for (const locale of ['en', 'de'] as const) {
           const toggle = page.getByTestId(`section-${section}`)
           await toggle.click()
           await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+          // Loaded photos are taller than the loading text: without this the
+          // next section's button moves away under the click.
+          if (section === 'photos')
+            await expect(panel.getByTestId('quota-counter')).toBeVisible()
           await expectButtonsFit(panel, `spot panel ${section} ${label}`)
         }
       }
