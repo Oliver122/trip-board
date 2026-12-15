@@ -128,17 +128,21 @@ test('T-51-04 a blocked worker and blocked tiles show the worker text', async ({
 test('T-51-04 a worker error after a tile-less load still shows the worker text, and Retry loads', async ({
   page,
 }) => {
+  test.slow()
   await page.route(tileRequest, (route) => route.abort())
-  // the worker request fails only after the map fired `load`
+  // the worker request fails only after the map fired `load`, which can take
+  // longer than 5 s in Firefox with software WebGL
   await page.route(workerRequest, async (route) => {
     await expect
-      .poll(() => page.evaluate(() => Boolean(window.__tripboardMap)))
+      .poll(() => page.evaluate(() => Boolean(window.__tripboardMap)), {
+        timeout: 20_000,
+      })
       .toBe(true)
     await route.abort()
   })
   await page.goto(japanTrip)
   const banner = page.getByTestId('tile-error')
-  await expect(banner).toHaveText(new RegExp(texts.en))
+  await expect(banner).toHaveText(new RegExp(texts.en), { timeout: 25_000 })
   await page.waitForTimeout(500)
   await expect(banner).toHaveText(new RegExp(texts.en))
 
