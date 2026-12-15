@@ -67,14 +67,18 @@ test('T-50-02 every image in deploy/compose.yaml but the app images is pinned', 
     assert.match(ref, /:\$\{IMAGE_TAG:\?/, ref)
 })
 
-test('T-50-02 dependabot checks docker, github-actions and npm weekly', () => {
+test('T-50-02 dependabot checks every area monthly in one pull request, without Postgres majors', () => {
   const text = read('../.github/dependabot.yml')
-  const blocks = text.split(/^ {2}- /m).slice(1)
-  const found = new Map()
-  for (const block of blocks) {
-    const eco = /package-ecosystem:\s*(\S+)/.exec(block)?.[1]
-    found.set(eco, /interval:\s*weekly/.test(block))
+  const blocks = new Map()
+  for (const block of text.split(/^ {2}- /m).slice(1))
+    blocks.set(/package-ecosystem:\s*(\S+)/.exec(block)?.[1], block)
+  for (const eco of ['docker', 'docker-compose', 'github-actions', 'npm']) {
+    const block = blocks.get(eco) ?? ''
+    assert.match(block, /interval:\s*monthly/, `${eco} monthly`)
+    assert.match(block, /groups:\n.+\n\s+patterns: \['\*'\]/, `${eco} grouped`)
   }
-  for (const eco of ['docker', 'github-actions', 'npm'])
-    assert.equal(found.get(eco), true, `${eco} weekly`)
+  assert.match(
+    blocks.get('docker-compose'),
+    /dependency-name: postgres\n\s+update-types: \['version-update:semver-major'\]/,
+  )
 })

@@ -1,22 +1,37 @@
-# R-50-02: weekly updates for base images, the Compose file, actions and npm.
+# R-50-02: monthly updates for base images, the Compose file, actions and npm,
+# one pull request per area.
 version: 2
 updates:
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      docker:
+        patterns: ['*']
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      docker-compose:
+        patterns: ['*']
+    ignore:
+      # A new major cannot open the old data directory: it needs a dump and
+      # restore on the server.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      npm-minor-patch:
-        update-types: [minor, patch]
+      npm:
+        patterns: ['*']
