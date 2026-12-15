@@ -49,7 +49,7 @@ const knownMessages = new Set([
 ])
 
 const idSchema = z.object({
-  id: z.string().uuid({ message: 'invalid' }),
+  id: z.guid({ message: 'invalid' }),
 })
 
 const codeParams = z.object({

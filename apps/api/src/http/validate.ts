@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { sendError } from './errors.js'
 
 export function parseBody<Output, Input = unknown>(
-  schema: z.ZodType<Output, z.ZodTypeDef, Input>,
+  schema: z.ZodType<Output, Input>,
   body: unknown,
   reply: FastifyReply,
   knownMessages: ReadonlySet<string>,

@@ -17,13 +17,13 @@ export type BBox = z.infer<typeof bboxSchema>
 const timeZones = new Set(Intl.supportedValuesOf('timeZone'))
 
 const tripMemberSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
 })
 
 export const tripSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   role: tripRoleSchema,
   memberCount: z.number().int().nonnegative(),

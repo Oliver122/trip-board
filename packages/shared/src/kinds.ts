@@ -281,7 +281,7 @@ export function kindNameError(value: string): 'empty' | 'too_long' | null {
 
 /** A kind as a spot carries it. `name` is null for an unrenamed preset. */
 export const spotKindRefSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string().nullable(),
   preset: kindPresetSchema.nullable(),
   color: z.string(),
@@ -403,7 +403,7 @@ export type PatchKindBody = z.infer<typeof patchKindSchema>
 
 export const reorderKindsSchema = z
   .object({
-    ids: z.array(z.string().uuid()).min(1).max(kindLimits.ceiling),
+    ids: z.array(z.guid()).min(1).max(kindLimits.ceiling),
   })
   .strict()
 export type ReorderKindsBody = z.infer<typeof reorderKindsSchema>
@@ -446,9 +446,9 @@ export type KindLimitRequestCreate = z.infer<
 export const requestStatuses = ['pending', 'approved', 'rejected'] as const
 
 export const kindLimitRequestSchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
-  requestedBy: z.string().uuid().nullable(),
+  id: z.guid(),
+  tripId: z.guid(),
+  requestedBy: z.guid().nullable(),
   requestedMax: z.number().int().min(1).max(kindLimits.ceiling),
   message: z.string().nullable(),
   status: z.enum(requestStatuses),

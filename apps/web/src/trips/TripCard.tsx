@@ -107,20 +107,26 @@ export function MemberAvatars({
     >
       {visible.map((member) => (
         <li key={member.id} className="-ml-2 first:ml-0">
-          <AvatarFace member={member} ringClass={ringClass} />
+          <AvatarFace
+            member={member}
+            ringClass={ringClass}
+            decorative={!labelled}
+          />
         </li>
       ))}
       {hidden.length > 0 ? (
         <li className="-ml-2" data-testid="member-overflow">
           <span
             title={hidden.map((member) => member.name).join(', ')}
+            data-initial={'+' + hidden.length}
             className={cn(
+              !labelled && decorativeText,
               hoverClass.avatar,
               'inline-flex size-8 items-center justify-center rounded-full bg-border text-xs ring-2',
               ringClass,
             )}
           >
-            {'+' + hidden.length}
+            {labelled ? '+' + hidden.length : null}
           </span>
         </li>
       ) : null}
@@ -128,12 +134,20 @@ export function MemberAvatars({
   )
 }
 
+/**
+ * Draws data-initial as decoration instead of text: inside a labelled button
+ * the initials are no part of its name (WCAG 2.5.3, label in name).
+ */
+const decorativeText = 'before:content-[attr(data-initial)]'
+
 function AvatarFace({
   member,
   ringClass,
+  decorative,
 }: {
   member: Trip['members'][number]
   ringClass: string
+  decorative: boolean
 }) {
   const { on: lowData } = useDataSaver()
   const face = cn(
@@ -154,16 +168,19 @@ function AvatarFace({
       />
     )
   }
+  const initial = member.name.slice(0, 1).toUpperCase()
   return (
     <span
       title={member.name}
       data-testid="member-avatar"
+      data-initial={initial}
       className={cn(
         face,
+        decorative && decorativeText,
         'inline-flex items-center justify-center bg-border text-xs text-foreground',
       )}
     >
-      {member.name.slice(0, 1).toUpperCase()}
+      {decorative ? null : initial}
     </span>
   )
 }

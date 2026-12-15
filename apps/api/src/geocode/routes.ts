@@ -61,10 +61,7 @@ const searchSchema = z
         message: 'invalid',
       })
     }
-    if (
-      data.tripId !== undefined &&
-      !z.string().uuid().safeParse(data.tripId).success
-    ) {
+    if (data.tripId !== undefined && !z.guid().safeParse(data.tripId).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['tripId'],

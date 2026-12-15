@@ -3,15 +3,15 @@
 # are pinned by digest; Dependabot bumps them.
 
 # Written out in FROM: Dependabot does not reliably resolve images behind an ARG.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS node
 
 FROM node AS base
 ENV CI=true
 WORKDIR /src
 # The pnpm version comes from the packageManager field of the root package.json.
 COPY package.json ./
-RUN corepack enable \
-  && corepack prepare "$(node -p "require('./package.json').packageManager")" --activate
+# Node 26 ships no corepack: npm installs the pnpm that packageManager names.
+RUN npm install --global "$(node -p "require('./package.json').packageManager.split('+')[0]")"
 
 # Manifests first, so the install layer stays cached until a dependency changes.
 FROM base AS build
@@ -65,7 +65,7 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "dist/server.mjs"]
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6 AS web
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS web
 USER root
 # R-50-04: same as in the api image, for Alpine.
 ARG OS_UPDATES=unset

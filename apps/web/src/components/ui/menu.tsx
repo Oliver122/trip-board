@@ -23,6 +23,7 @@ const itemBase =
 
 export function Menu({
   label,
+  triggerLabel = label,
   trigger,
   triggerClassName,
   align = 'end',
@@ -30,6 +31,8 @@ export function Menu({
   testId,
 }: {
   label: string
+  /** The trigger's name when it shows text of its own: it must contain that text. */
+  triggerLabel?: string
   trigger: ReactNode
   triggerClassName?: string
   align?: 'start' | 'end'
@@ -191,7 +194,7 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={label}
+        aria-label={triggerLabel}
         data-testid={testId}
         className={cn(
           hoverClass.ghost,

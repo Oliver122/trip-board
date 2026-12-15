@@ -260,10 +260,6 @@ function DayCards({
               data-testid={`day-card-${day.date}`}
               data-dimmed={dimmed(day.date) ? 'true' : undefined}
               aria-pressed={focused}
-              aria-label={t('planMap.cardLabel', {
-                day: day.label,
-                stops,
-              })}
               className={cn(
                 hoverClass.card,
                 'flex overflow-hidden rounded-card border border-border bg-card p-0 text-left text-sm text-foreground shadow-panel',
@@ -293,6 +289,8 @@ function DayCards({
                     {stop.title}
                   </span>
                 ))}
+                {/* Not an aria-label: the name must hold the text above. */}
+                <span className="sr-only">{t('planMap.cardAction')}</span>
               </span>
             </button>
           </Marker>

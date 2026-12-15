@@ -5,6 +5,7 @@ import {
   type Trip,
 } from '@tripboard/shared'
 import type { LiveChange } from '../live/events'
+import { keepNewer } from '../live/keep-newer'
 import { useTripEvents } from '../live/use-trip-events'
 import { useTripKinds } from '../kinds/store'
 import { listSpots } from '../spots/client'
@@ -185,7 +186,11 @@ export function TripProvider({
     setState((current) => ({ ...current, trip: next }))
   }, [])
   const replaceSpots = useCallback((next: Spot[], nextTotal: number) => {
-    setState((current) => ({ ...current, spots: next, total: nextTotal }))
+    setState((current) => ({
+      ...current,
+      spots: keepNewer(current.spots, next),
+      total: nextTotal,
+    }))
   }, [])
   const updateSpots = useCallback((fn: (spots: Spot[]) => Spot[]) => {
     setState((current) => {

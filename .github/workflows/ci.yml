@@ -29,9 +29,9 @@ jobs:
       verified: ${{ steps.verify.outputs.verified }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           package-manager-cache: false
       - id: verify
         env:
@@ -70,10 +70,10 @@ jobs:
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client
@@ -133,10 +133,10 @@ jobs:
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -166,14 +166,14 @@ jobs:
       - run: pnpm db:seed
       - id: playwright-version
         run: echo "version=$(pnpm exec playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-chromium
       - run: pnpm exec playwright install --with-deps chromium
       - name: Open the production build in a browser
         run: bash scripts/ci-map-check.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
           name: map-check-output
@@ -252,15 +252,15 @@ jobs:
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - id: playwright-version
         run: echo "version=$(pnpm exec playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ matrix.browser }}
@@ -303,7 +303,7 @@ jobs:
           else
             pnpm test:e2e "${args[@]}"
           fi
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', strategy.job-index) || '' }}
@@ -316,13 +316,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: blob-report-*
           path: blob-report
@@ -334,7 +334,7 @@ jobs:
           REPORT_PATH: e2e-report.json
           ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/e2e-job-summary.mjs
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -485,7 +485,7 @@ jobs:
           mkdir tested-tree
           echo "{\"tree\":\"$tree\",\"pr\":${{ github.event.pull_request.number }}}" > tested-tree/tested-tree.json
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ success() && github.event_name == 'pull_request' }}
         with:
           name: tested-tree-${{ github.event.pull_request.number }}-${{ steps.tree.outputs.tree }}

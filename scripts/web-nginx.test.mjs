@@ -20,9 +20,9 @@ import { URL, fileURLToPath } from 'node:url'
 // (read-only, /tmp tmpfs, 64 MB) with a stub API reachable as `api`.
 const conf = fileURLToPath(new URL('../deploy/nginx.conf', import.meta.url))
 const nginx =
-  'nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6'
+  'nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e'
 const node =
-  'node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070'
+  'node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f'
 const sha = '0123456789abcdef0123456789abcdef01234567'
 const firefox =
   'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'

@@ -19,10 +19,10 @@ export const maxFileBytesSchema = z
   .max(fileSizeLimits.max)
 
 export const imageSchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
+  id: z.guid(),
+  tripId: z.guid(),
   /** Step 47 (R-47-01): null for a photobook photo without a spot. */
-  spotId: z.string().uuid().nullable(),
+  spotId: z.guid().nullable(),
   url: z.string().min(1),
   bytes: z.number().int().positive(),
   width: z.number().int().positive(),
@@ -141,8 +141,8 @@ export type PlaceSource = z.infer<typeof placeSourceSchema>
 
 /** One photo of the trip as the photobook shows it (R-47-03). */
 export const photoSchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
+  id: z.guid(),
+  tripId: z.guid(),
   /** Signed, like every image URL (C-IMG-08). */
   url: z.string().min(1),
   width: z.number().int().positive(),
@@ -153,13 +153,13 @@ export const photoSchema = z.object({
   lng: z.number().min(-180).max(180).nullable(),
   /** `YYYY-MM-DDTHH:MM:SS` or null. */
   takenAt: z.string().nullable(),
-  spotId: z.string().uuid().nullable(),
+  spotId: z.guid().nullable(),
   spotTitle: z.string().nullable(),
   /** `exif` / `manual` when the photo has its own point; null otherwise. */
   placeSource: placeSourceSchema.nullable(),
   caption: z.string().max(500).nullable(),
   /** Null when the uploader's account is gone. */
-  uploadedBy: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  uploadedBy: z.object({ id: z.guid(), name: z.string() }).nullable(),
   createdAt: z.string().datetime(),
 })
 
@@ -181,7 +181,7 @@ export const photoUploadFieldsSchema = z
     lat: z.coerce.number().min(-90).max(90).optional(),
     lng: z.coerce.number().min(-180).max(180).optional(),
     takenAt: takenAtSchema.optional(),
-    spotId: z.string().uuid().optional(),
+    spotId: z.guid().optional(),
     caption: z.string().max(500).optional(),
   })
   .superRefine((value, ctx) => {
@@ -198,7 +198,7 @@ export const patchImageSchema = z
   .object({
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
-    spotId: z.string().uuid().nullable().optional(),
+    spotId: z.guid().nullable().optional(),
     caption: z.string().max(500).nullable().optional(),
   })
   .strict()

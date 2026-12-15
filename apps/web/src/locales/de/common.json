@@ -1075,7 +1075,7 @@
   "planMap": {
     "pin": "{{day}}, Stopp {{stop}}: {{spot}}",
     "card": "{{day}} · {{stops}}",
-    "cardLabel": "{{day}}, {{stops}}: auf der Karte zeigen",
+    "cardAction": "auf der Karte zeigen",
     "dayCards": "Tageskarten",
     "hint": "Gib Besuchen einen Tag, um deine Route auf der Karte zu sehen"
   },

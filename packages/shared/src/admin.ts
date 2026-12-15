@@ -45,7 +45,7 @@ export const adminTripSorts = [
 ] as const
 
 export const adminUserSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   discordId: z.string(),
   username: z.string(),
   displayName: z.string().nullable(),
@@ -79,17 +79,17 @@ export const adminActionSchema = z.object({
   action: z.string(),
   metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
-  actorId: z.string().uuid().nullable(),
+  actorId: z.guid().nullable(),
   actorName: z.string().nullable(),
-  tripId: z.string().uuid().nullable(),
+  tripId: z.guid().nullable(),
   tripName: z.string().nullable(),
 })
 
 export type AdminAction = z.infer<typeof adminActionSchema>
 
 export const quotaRequestSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.guid(),
+  userId: z.guid(),
   username: z.string(),
   displayName: z.string().nullable(),
   requestedImages: z.number().int().positive().nullable(),
@@ -97,7 +97,7 @@ export const quotaRequestSchema = z.object({
   message: z.string().nullable(),
   status: z.enum(['pending', 'approved', 'rejected']),
   decisionNote: z.string().nullable(),
-  decidedBy: z.string().uuid().nullable(),
+  decidedBy: z.guid().nullable(),
   decidedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   usedImages: z.number().int().nonnegative(),
@@ -127,7 +127,7 @@ export const adminUserDetailSchema = z.object({
   maxFileBytesOverride: z.boolean(),
   trips: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.guid(),
       name: z.string(),
       role: z.enum(['owner', 'admin', 'planner', 'visitor']),
     }),
@@ -140,11 +140,11 @@ export const adminUserDetailSchema = z.object({
 export type AdminUserDetail = z.infer<typeof adminUserDetailSchema>
 
 export const adminTripSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   createdAt: z.string().datetime(),
-  createdBy: z.string().uuid().nullable(),
-  ownerId: z.string().uuid().nullable(),
+  createdBy: z.guid().nullable(),
+  ownerId: z.guid().nullable(),
   ownerName: z.string().nullable(),
   members: z.number().int().nonnegative(),
   spots: z.number().int().nonnegative(),
@@ -165,7 +165,7 @@ export const adminTripDetailSchema = z.object({
   trip: adminTripSchema,
   members: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
       displayName: z.string().nullable(),
       role: z.enum(['owner', 'admin', 'planner', 'visitor']),
@@ -196,12 +196,12 @@ export type AppSettings = z.infer<typeof appSettingsSchema>
 
 export const auditEntrySchema = z.object({
   id: z.number().int(),
-  adminId: z.string().uuid().nullable(),
+  adminId: z.guid().nullable(),
   adminName: z.string().nullable(),
   action: z.string(),
-  targetUserId: z.string().uuid().nullable(),
+  targetUserId: z.guid().nullable(),
   targetUserName: z.string().nullable(),
-  targetTripId: z.string().uuid().nullable(),
+  targetTripId: z.guid().nullable(),
   before: z.unknown().nullable(),
   after: z.unknown().nullable(),
   reason: z.string().nullable(),
@@ -301,8 +301,8 @@ export const tripListQuerySchema = z.object({
 })
 
 export const auditQuerySchema = z.object({
-  admin: z.string().uuid().optional(),
-  target: z.string().uuid().optional(),
+  admin: z.guid().optional(),
+  target: z.guid().optional(),
   action: optionalText,
   cursor: optionalText,
 })
@@ -330,8 +330,8 @@ export const activityActionFilter = z
   .regex(/^[a-z_]+(\.[a-z_]+|\.\*)$/)
 
 export const activityQuerySchema = z.object({
-  user: z.string().uuid().optional(),
-  trip: z.string().uuid().optional(),
+  user: z.guid().optional(),
+  trip: z.guid().optional(),
   action: activityActionFilter.optional(),
   from: daySchema.optional(),
   to: daySchema.optional(),
@@ -384,7 +384,7 @@ export const metricsSeriesSchema = z.object({
 })
 
 export const storageRankSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   bytes: z.number().int().nonnegative(),
 })
@@ -523,10 +523,10 @@ export type KindLimitPatch = z.infer<typeof kindLimitPatchSchema>
 
 /** One row of `GET /admin/kind-limit-requests`. */
 export const adminKindLimitRequestSchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
+  id: z.guid(),
+  tripId: z.guid(),
   tripName: z.string(),
-  requestedBy: z.string().uuid().nullable(),
+  requestedBy: z.guid().nullable(),
   requestedByName: z.string().nullable(),
   requestedMax: z.number().int().min(1).max(64),
   /** Effective limit now (after approval: the approved value). */
@@ -535,7 +535,7 @@ export const adminKindLimitRequestSchema = z.object({
   message: z.string().nullable(),
   status: z.enum(['pending', 'approved', 'rejected']),
   decisionNote: z.string().nullable(),
-  decidedBy: z.string().uuid().nullable(),
+  decidedBy: z.guid().nullable(),
   decidedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
 })

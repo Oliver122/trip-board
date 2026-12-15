@@ -110,6 +110,7 @@ function AvatarMenu() {
   return (
     <Menu
       label={t('header.account')}
+      triggerLabel={`${t('header.account')}: ${user.username}`}
       triggerClassName="rounded-full px-1"
       trigger={
         <>
@@ -124,10 +125,9 @@ function AvatarMenu() {
           ) : (
             <span
               aria-hidden="true"
-              className="inline-flex size-7 items-center justify-center rounded-full bg-border text-sm"
-            >
-              {user.username.slice(0, 1).toUpperCase()}
-            </span>
+              data-initial={user.username.slice(0, 1).toUpperCase()}
+              className="inline-flex size-7 items-center justify-center rounded-full bg-border text-sm before:content-[attr(data-initial)]"
+            />
           )}
           <span data-testid="username" className="max-lg:sr-only">
             {user.username}

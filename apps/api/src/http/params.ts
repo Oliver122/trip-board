@@ -2,7 +2,7 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { sendError } from './errors.js'
 
-const uuid = z.string().uuid({ message: 'invalid' })
+const uuid = z.guid({ message: 'invalid' })
 
 export const idParams = z.object({ id: uuid })
 export const idLinkParams = z.object({ id: uuid, linkId: uuid })

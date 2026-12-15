@@ -15,7 +15,7 @@ export const createInviteSchema = z
 export type CreateInviteBody = z.infer<typeof createInviteSchema>
 
 export const memberSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
   role: z.enum(['visitor', 'planner', 'admin', 'owner']),
@@ -28,7 +28,7 @@ export const memberListSchema = z.object({
 })
 
 export const inviteSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   code: z.string().regex(inviteCodePattern),
   role: inviteRoleSchema,
   expiresAt: z.string().datetime(),
@@ -41,7 +41,7 @@ export const inviteListSchema = z.object({
 })
 
 export const joinPreviewSchema = z.object({
-  tripId: z.string().uuid(),
+  tripId: z.guid(),
   tripName: z.string(),
   ownerName: z.string(),
   memberCount: z.number().int().nonnegative(),
@@ -51,12 +51,12 @@ export const joinPreviewSchema = z.object({
 export type JoinPreview = z.infer<typeof joinPreviewSchema>
 
 export const joinResultSchema = z.object({
-  tripId: z.string().uuid(),
+  tripId: z.guid(),
 })
 
 export const transferOwnershipSchema = z
   .object({
-    userId: z.string().uuid({ message: 'invalid' }),
+    userId: z.guid({ message: 'invalid' }),
   })
   .strict()
 

@@ -43,7 +43,8 @@ export function NewsButton({
         onClick={() => setOpen(true)}
       >
         <Bell aria-hidden="true" className="size-4" />
-        <span>{t('news.button')}</span>
+        {/* The space keeps the two texts apart, as in the button's name. */}
+        <span>{t('news.button')}</span>{' '}
         {total > 0 ? (
           <span
             aria-hidden="true"

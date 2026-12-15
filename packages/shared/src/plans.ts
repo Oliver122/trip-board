@@ -26,8 +26,8 @@ export type PlanDraft = {
 }
 
 export const planLinkSchema = z.object({
-  id: z.string().uuid(),
-  spotId: z.string().uuid(),
+  id: z.guid(),
+  spotId: z.guid(),
   title: z.string(),
   visitDate: z.string().nullable(),
   visitTime: z.string().nullable(),
@@ -38,8 +38,8 @@ export const planLinkSchema = z.object({
 export type PlanLink = z.infer<typeof planLinkSchema>
 
 export const planEntrySchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
+  id: z.guid(),
+  tripId: z.guid(),
   type: planEntryTypeSchema,
   title: z.string(),
   startDate: z.string(),
@@ -53,7 +53,7 @@ export const planEntrySchema = z.object({
   spots: z.array(planLinkSchema),
   home: z
     .object({
-      spotId: z.string().uuid(),
+      spotId: z.guid(),
       title: z.string(),
     })
     .nullable(),
@@ -72,8 +72,8 @@ export const planEntryUpdateSchema = planEntrySchema.extend({
 export type PlanEntryUpdate = z.infer<typeof planEntryUpdateSchema>
 
 export const spotPlanSchema = z.object({
-  linkId: z.string().uuid(),
-  entryId: z.string().uuid(),
+  linkId: z.guid(),
+  entryId: z.guid(),
   title: z.string(),
   type: planEntryTypeSchema,
   visitDate: z.string().nullable(),
@@ -312,7 +312,7 @@ export type PatchPlanEntry = z.infer<typeof patchPlanEntrySchema>
 
 export const addPlanSpotSchema = z
   .object({
-    spotId: z.string().uuid({ message: 'invalid' }),
+    spotId: z.guid({ message: 'invalid' }),
     visitDate: z.string().nullable().optional(),
     visitTime: z.string().nullable().optional(),
     info: z.string().nullable().optional(),
@@ -350,7 +350,7 @@ export type AddPlanSpot = z.infer<typeof addPlanSpotSchema>
 export const patchPlanSpotSchema = z
   .object({
     /** R-46-03: move the visit to this entry of the same trip. */
-    planEntryId: z.string().uuid({ message: 'invalid' }).optional(),
+    planEntryId: z.guid({ message: 'invalid' }).optional(),
     visitDate: z.string().nullable().optional(),
     visitTime: z.string().nullable().optional(),
     info: z.string().nullable().optional(),
@@ -395,7 +395,7 @@ export const patchPlanSpotSchema = z
 export type PatchPlanSpot = z.infer<typeof patchPlanSpotSchema>
 
 export const reorderPlanSpotsSchema = z.object({
-  linkIds: z.array(z.string().uuid({ message: 'invalid' })),
+  linkIds: z.array(z.guid({ message: 'invalid' })),
 })
 
 export type ReorderPlanSpots = z.infer<typeof reorderPlanSpotsSchema>

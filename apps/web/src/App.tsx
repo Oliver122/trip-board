@@ -1,15 +1,5 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
-import { ActivityPage } from './admin/ActivityPage'
-import { AdminGate } from './admin/AdminLayout'
-import { AuditPage } from './admin/AuditPage'
-import { DashboardPage } from './admin/DashboardPage'
-import { RequestsPage } from './admin/RequestsPage'
-import { SettingsPage } from './admin/SettingsPage'
-import { StoragePage } from './admin/StoragePage'
-import { TripPage } from './admin/TripPage'
-import { TripsPage as AdminTripsPage } from './admin/TripsPage'
-import { UserPage } from './admin/UserPage'
-import { UsersPage } from './admin/UsersPage'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
 import { AccountPage } from './pages/AccountPage'
@@ -18,7 +8,6 @@ import { HomePage } from './pages/HomePage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { PhotobookPage } from './pages/PhotobookPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { TripLayout } from './pages/TripLayout'
 import { TripSettingsPage } from './pages/TripSettingsPage'
@@ -29,6 +18,45 @@ import { RequireAuth } from './RequireAuth'
 import { ListFollowsMapProvider } from './list-follows-map'
 import { SessionProvider } from './session'
 import { ThemeProvider } from './theme'
+
+// Admins only, so not part of everyone's first load (C-OPS-17).
+const ActivityPage = lazy(() =>
+  import('./admin/ActivityPage').then((m) => ({ default: m.ActivityPage })),
+)
+const AdminGate = lazy(() =>
+  import('./admin/AdminLayout').then((m) => ({ default: m.AdminGate })),
+)
+const AuditPage = lazy(() =>
+  import('./admin/AuditPage').then((m) => ({ default: m.AuditPage })),
+)
+const DashboardPage = lazy(() =>
+  import('./admin/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+)
+const RequestsPage = lazy(() =>
+  import('./admin/RequestsPage').then((m) => ({ default: m.RequestsPage })),
+)
+const SettingsPage = lazy(() =>
+  import('./admin/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+)
+const StoragePage = lazy(() =>
+  import('./admin/StoragePage').then((m) => ({ default: m.StoragePage })),
+)
+const TripPage = lazy(() =>
+  import('./admin/TripPage').then((m) => ({ default: m.TripPage })),
+)
+const AdminTripsPage = lazy(() =>
+  import('./admin/TripsPage').then((m) => ({ default: m.TripsPage })),
+)
+const UserPage = lazy(() =>
+  import('./admin/UserPage').then((m) => ({ default: m.UserPage })),
+)
+const UsersPage = lazy(() =>
+  import('./admin/UsersPage').then((m) => ({ default: m.UsersPage })),
+)
+// A page of its own that most visits never open.
+const PhotobookPage = lazy(() =>
+  import('./pages/PhotobookPage').then((m) => ({ default: m.PhotobookPage })),
+)
 
 export function App() {
   return (
@@ -61,7 +89,14 @@ export function App() {
                     >
                       <Route index element={<BoardPage />} />
                       <Route path="schedule" element={<SchedulePage />} />
-                      <Route path="photos" element={<PhotobookPage />} />
+                      <Route
+                        path="photos"
+                        element={
+                          <Suspense fallback={null}>
+                            <PhotobookPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="settings" element={<TripSettingsPage />} />
                     </Route>
                     <Route
@@ -86,7 +121,9 @@ export function App() {
                     path="/admin"
                     element={
                       <RequireAuth>
-                        <AdminGate />
+                        <Suspense fallback={null}>
+                          <AdminGate />
+                        </Suspense>
                       </RequireAuth>
                     }
                   >

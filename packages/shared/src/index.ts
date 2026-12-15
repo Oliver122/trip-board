@@ -14,7 +14,7 @@ export const healthResponseSample: HealthResponse = {
 }
 
 export const meResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   discordId: z.string(),
   username: z.string(),
   displayName: z.string().nullable(),

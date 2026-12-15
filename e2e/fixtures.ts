@@ -150,6 +150,8 @@ export const test = base.extend<object, { hardenedBrowser: void }>({
     watchWebgl(page)
     hardenNavigation(page, browserName)
     await use(page)
+    // a request still inside a route handler at the end is no failure
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   },
 })
 
