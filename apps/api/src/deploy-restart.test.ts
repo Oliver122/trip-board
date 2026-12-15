@@ -1,22 +1,28 @@
-import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { repoRoot } from './db/paths.js'
 
-const exec = promisify(execFile)
+// The text of one top-level service block of the Compose file.
+function service(compose: string, name: string): string {
+  const start = compose.search(new RegExp(`^  ${name}:\\s*$`, 'm'))
+  expect(start, `service ${name}`).toBeGreaterThan(-1)
+  const rest = compose.slice(start + 1)
+  const next = rest.search(/^ {2}[a-z][\w-]*:\s*$/m)
+  return next === -1 ? rest : rest.slice(0, next)
+}
 
 describe('restart behavior', () => {
-  it('T-44-02 the systemd unit restarts always and dev kills the other child', async () => {
-    const { stdout: unit } = await exec(
-      'bash',
-      [join(repoRoot, 'scripts/deploy-files.sh'), 'unit'],
-      { env: { ...process.env, DEPLOY_PATH: '/opt/trip-board' } },
+  it('T-44-02 the Compose file restarts api and web unless stopped and dev kills the other child', async () => {
+    const compose = await readFile(
+      join(repoRoot, 'deploy/compose.yaml'),
+      'utf8',
     )
-    expect(unit).toContain('Restart=always')
-    expect(unit).not.toContain('Restart=on-failure')
-    expect(unit).toContain('RestartSec=3')
+    for (const name of ['api', 'web']) {
+      expect(service(compose, name)).toMatch(
+        /^ {4}restart:\s*['"]?unless-stopped['"]?\s*$/m,
+      )
+    }
 
     const pkg = JSON.parse(
       await readFile(join(repoRoot, 'package.json'), 'utf8'),

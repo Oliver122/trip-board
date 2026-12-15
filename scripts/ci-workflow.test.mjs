@@ -115,14 +115,103 @@ test('T-49-01 build job migrates with the built CLI and checks the production st
   assert.match(script, /vite\|tsx\|esbuild/)
 })
 
-test('T-49-01 deploy job installs dependencies before the Deploy step (R-49-01)', () => {
-  const j = job('deploy')
+test('T-50-01 image job runs after static, and on a verified push when static is skipped (R-50-03)', () => {
+  const j = job('image')
+  assert.match(j, /needs: \[pr-verified, static\]/)
+  assert.match(j, /timeout-minutes: \d+/)
+  const cond = j.match(/if: (.*)/)[1]
+  assert.match(cond, /!cancelled\(\)/)
+  assert.match(cond, /needs\.static\.result == 'success'/)
+  assert.match(
+    cond,
+    /needs\.static\.result == 'skipped' && needs\.pr-verified\.outputs\.verified == 'true'/,
+  )
+  assert.match(j, /permissions:\n\s+contents: read\n\s+packages: write/)
+  // packages: write belongs to this job only
+  assert.equal(text.match(/packages: write/g).length, 1)
+  assert.match(j, /target: api/)
+  assert.match(j, /target: web/)
+  assert.match(j, /scope=api/)
+  assert.match(j, /scope=web/)
+  assert.match(j, /REVISION=\$\{\{ github\.sha \}\}/)
+  assert.match(j, /COMPOSE_SHA256=/)
+})
+
+test('T-50-01 nothing is pushed on pull requests and the push comes last, after scan and smoke', () => {
+  const j = job('image')
+  assert.doesNotMatch(j, /push: true/)
   const at = (needle) => j.indexOf(needle)
-  assert.ok(at('pnpm/action-setup@v5') > -1)
+  const main =
+    "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board'"
+  for (const name of ['Log in to GHCR', 'Push the images']) {
+    const step = j.slice(at(`name: ${name}`), at(`name: ${name}`) + 600)
+    assert.ok(step.includes(main), `${name} is main-only`)
+  }
+  assert.ok(at('name: Gate the api image') < at('name: Log in to GHCR'))
+  assert.ok(at('name: Gate the web image') < at('name: Log in to GHCR'))
+  assert.ok(at('scripts/image-smoke.sh') < at('name: Log in to GHCR'))
+  assert.ok(at('name: Log in to GHCR') < at('name: Push the images'))
+  assert.match(j, /password: \$\{\{ github\.token \}\}/)
+  assert.match(j, /manifest inspect "\$image:\$GITHUB_SHA"/)
+})
+
+test('T-50-03 Trivy writes the table to the summary before the gate, and the gate ignores unfixed findings (R-50-04)', () => {
+  const j = job('image')
+  assert.match(j, /GITHUB_STEP_SUMMARY/)
   assert.match(
     j,
-    /actions\/setup-node@v5\n\s+with:\n\s+node-version: 22\n\s+cache: pnpm/,
+    /name: Write the findings to the job summary\n\s+if: \$\{\{ !cancelled\(\) \}\}/,
   )
-  assert.ok(at('pnpm install --frozen-lockfile') > -1)
-  assert.ok(at('pnpm install --frozen-lockfile') < at('name: Deploy\n'))
+  const gates = j.split('name: Gate the ').slice(1)
+  assert.equal(gates.length, 2)
+  for (const g of gates) {
+    assert.match(g, /severity: HIGH,CRITICAL/)
+    assert.match(g, /ignore-unfixed: true/)
+    assert.match(g, /exit-code: '1'/)
+  }
+  assert.ok(
+    j.indexOf('GITHUB_STEP_SUMMARY') < j.indexOf('name: Gate the api image'),
+  )
+})
+
+test('T-50-04 the image job runs the smoke test on the built images', () => {
+  const j = job('image')
+  assert.match(j, /IMAGE_TAG: \$\{\{ github\.sha \}\}/)
+  assert.match(j, /run: bash scripts\/image-smoke\.sh/)
+})
+
+test('T-50-01 third-party actions of the image job are pinned by commit SHA', () => {
+  const uses = [...job('image').matchAll(/uses: (\S+)(.*)/g)]
+  assert.ok(uses.length >= 5)
+  for (const [, ref, rest] of uses) {
+    if (ref.startsWith('actions/')) continue
+    assert.match(ref, /@[0-9a-f]{40}$/, ref)
+    assert.match(rest, /# v\d/, ref)
+  }
+})
+
+test('T-50-01 ci-passed needs the image job', () => {
+  assert.match(job('ci-passed'), /needs: \[pr-verified, static, image,/)
+})
+
+test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-50-08)', () => {
+  const j = job('deploy')
+  const at = (needle) => j.indexOf(needle)
+  assert.doesNotMatch(j, /pnpm|setup-node/)
+  assert.ok(at('write-deploy-env.sh') < at('deploy.sh "$GITHUB_SHA"'))
+  assert.ok(at('deploy.sh "$GITHUB_SHA"') < at('deploy-health.sh'))
+  assert.match(j, /POSTGRES_PASSWORD: \$\{\{ secrets\.POSTGRES_PASSWORD \}\}/)
+  assert.match(
+    j,
+    /MINIO_ROOT_PASSWORD: \$\{\{ secrets\.MINIO_ROOT_PASSWORD \}\}/,
+  )
+  assert.match(j, /GHCR_READ_TOKEN: \$\{\{ secrets\.GHCR_READ_TOKEN \}\}/)
+  assert.doesNotMatch(
+    j,
+    /DATABASE_URL|S3_ENDPOINT|S3_SECRET_KEY|WEB_PORT|API_PORT|DEPLOY_PATH/,
+  )
+  assert.match(
+    j,
+    /if: always\(\)\n\s+run: rm -f "\$RUNNER_TEMP\/server\.env" "\$RUNNER_TEMP\/deploy_key"/,
+  )
 })

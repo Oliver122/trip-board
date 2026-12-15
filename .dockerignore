@@ -1,0 +1,19 @@
+# R-50-01: allowlist. Only what the build needs enters the context.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!apps/
+!packages/
+!deploy/nginx.conf
+
+# Inside the allowed folders.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/playwright-report

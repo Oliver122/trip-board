@@ -1,3 +1,4 @@
+// Tests of scripts/deploy.sh: the dry run and the tar stream sent to the server (R-50-08).
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -5,18 +6,27 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
+import { afterEach, beforeEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const cleanEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  Object.entries(process.env).filter(
+    // GITHUB_SHA: deploy.sh prefers it, and in CI it names a commit that the
+    // throwaway repository does not have.
+    ([key]) =>
+      !key.startsWith('GIT_') &&
+      !key.startsWith('DEPLOY_') &&
+      key !== 'GITHUB_SHA',
+  ),
 )
 const gitEnv = {
   ...cleanEnv,
@@ -27,168 +37,148 @@ const gitEnv = {
   GIT_COMMITTER_NAME: 'Test',
   GIT_COMMITTER_EMAIL: 'test@example.com',
 }
-
 const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' })
+  execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' }).trim()
 
+const compose = 'name: trip-board\nservices: {}\n'
 const secrets = {
   DISCORD_CLIENT_SECRET: 'sekret-discord-8f3a',
   AUTH_SECRET: 'sekret-auth-91cc',
-  S3_SECRET_KEY: 'sekret-s3-77de',
-  DATABASE_URL: 'postgres://u:sekret-db-12ab@localhost/db',
+  POSTGRES_PASSWORD: 'sekret-pg-12ab',
+  MINIO_ROOT_PASSWORD: 'sekret-minio-77de',
+  GHCR_READ_TOKEN: 'ghp_sekretToken0123',
 }
 
-function render(kind) {
-  const run = () =>
-    execFileSync('bash', [join(root, 'scripts/deploy-files.sh'), kind], {
-      env: { ...cleanEnv, DEPLOY_PATH: '/opt/trip-board' },
-      encoding: 'utf8',
-    })
-  const first = run()
-  assert.equal(run(), first, `${kind} render is byte-identical`)
-  return first
-}
+let dir
+let bin
+let sha
+let envFile
 
-test('T-49-02 deploy.sh --dry-run lists dist in the archive and prints a prod install without ssh', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tb-deploy-'))
-  try {
-    git(dir, 'init', '-q', '-b', 'main')
-    mkdirSync(join(dir, 'scripts'))
-    for (const name of ['deploy.sh', 'deploy-archive.sh', 'deploy-files.sh']) {
-      copyFileSync(join(root, 'scripts', name), join(dir, 'scripts', name))
-    }
-    writeFileSync(join(dir, '.gitignore'), 'dist\ndeploy.env\n')
-    writeFileSync(join(dir, 'app.txt'), 'one\n')
-    git(dir, 'add', '-A')
-    git(dir, 'commit', '-q', '-m', 'Initial commit')
-
-    const bin = join(dir, '..', `${dir.split('/').pop()}-bin`)
-    mkdirSync(bin)
-    writeFileSync(
-      join(bin, 'pnpm'),
-      `#!/bin/sh
-[ "$1" = build ] || exit 1
-mkdir -p apps/web/dist apps/api/dist
-echo '<html></html>' > apps/web/dist/index.html
-echo 'export {}' > apps/api/dist/server.mjs
-`,
-    )
-    writeFileSync(
-      join(bin, 'ssh'),
-      '#!/bin/sh\necho "ssh called" >&2\nexit 99\n',
-    )
-    chmodSync(join(bin, 'pnpm'), 0o755)
-    chmodSync(join(bin, 'ssh'), 0o755)
-
-    const envFile = join(dir, 'deploy.env')
-    writeFileSync(
-      envFile,
-      [
-        'DEPLOY_HOST=example.invalid',
-        'DEPLOY_USER=root',
-        'DEPLOY_PATH=/opt/trip-board',
-        'WEB_ORIGIN=http://203.0.113.9',
-        ...Object.entries(secrets).map(([k, v]) => `${k}=${v}`),
-      ].join('\n') + '\n',
-    )
-
-    const result = spawnSync(
-      'bash',
-      [join(dir, 'scripts/deploy.sh'), '--dry-run'],
-      {
-        cwd: dir,
-        env: {
-          ...gitEnv,
-          PATH: `${bin}:${process.env.PATH}`,
-          DEPLOY_ENV: envFile,
-        },
-        encoding: 'utf8',
-      },
-    )
-    rmSync(bin, { recursive: true, force: true })
-    assert.equal(result.status, 0, result.stderr)
-    const out = result.stdout
-    assert.doesNotMatch(result.stderr, /ssh called/)
-    assert.match(out, /^(\.\/)?apps\/web\/dist\/index\.html$/m)
-    assert.match(out, /^(\.\/)?apps\/api\/dist\/server\.mjs$/m)
-    assert.match(out, /^(\.\/)?REVISION$/m)
-    assert.ok(out.includes('pnpm install --prod --frozen-lockfile'))
-    assert.ok(out.includes('node apps/api/dist/cli.mjs migrate'))
-    // useradd, nologin and nginx are in /usr/sbin on openSUSE and Debian
-    const remotePath = /^export PATH="([^"]+)"$/m.exec(out)?.[1] ?? ''
-    assert.ok(remotePath.split(':').includes('/usr/sbin'), remotePath)
-    for (const line of out.split('\n')) {
-      assert.doesNotMatch(line, /pnpm (dev|db:migrate)|\btsx\b|\bvite\b/)
-    }
-    assert.match(out, /AUTH_SECRET=<redacted>/)
-    for (const value of Object.values(secrets)) {
-      assert.ok(!out.includes(value), 'no secret value in the output')
-      assert.ok(!result.stderr.includes(value))
-    }
-    assert.ok(
-      out.includes('systemctl restart trip-board'),
-      'remote script is printed',
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'tb-deploy-sh-'))
+  git(dir, 'init', '-q', '-b', 'main')
+  mkdirSync(join(dir, 'scripts'))
+  mkdirSync(join(dir, 'deploy'))
+  for (const name of ['deploy.sh', 'write-deploy-env.sh']) {
+    copyFileSync(join(root, 'scripts', name), join(dir, 'scripts', name))
   }
+  copyFileSync(join(root, '.env.example'), join(dir, '.env.example'))
+  writeFileSync(join(dir, 'deploy/compose.yaml'), compose)
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', 'Initial commit')
+  sha = git(dir, 'rev-parse', 'HEAD')
+  // The compose.yaml of a later working-tree edit must not be sent: the commit's one is.
+  writeFileSync(join(dir, 'deploy/compose.yaml'), 'edited but not committed\n')
+
+  bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(
+    join(bin, 'ssh'),
+    `#!/bin/sh
+echo "$@" > "${dir}/ssh-args"
+mkdir -p "${dir}/received"
+tar -xf - -C "${dir}/received"
+`,
+  )
+  chmodSync(join(bin, 'ssh'), 0o755)
+
+  envFile = join(dir, 'deploy.env')
+  writeFileSync(
+    envFile,
+    [
+      'DEPLOY_HOST=example.invalid',
+      'DEPLOY_USER=deploy',
+      'DEPLOY_SSH_KEY=/keys/laptop',
+      'WEB_ORIGIN=http://203.0.113.9',
+      'DISCORD_CLIENT_ID=id',
+      ...Object.entries(secrets).map(([k, v]) => `${k}=${v}`),
+    ].join('\n') + '\n',
+  )
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const run = (args, env = {}) =>
+  spawnSync('bash', [join(dir, 'scripts/deploy.sh'), ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...gitEnv,
+      PATH: `${bin}:${process.env.PATH}`,
+      DEPLOY_ENV: envFile,
+      ...env,
+    },
+  })
+
+test('T-50-07 deploy.sh --dry-run prints the command and redacted key names without ssh', () => {
+  const r = run(['--dry-run'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(
+    r.stdout,
+    new RegExp(
+      `ssh .*-o BatchMode=yes .*deploy@example\\.invalid "trip-board-deploy ${sha}"`,
+    ),
+  )
+  assert.match(r.stdout, /StrictHostKeyChecking=accept-new/)
+  assert.match(r.stdout, /^AUTH_SECRET=<redacted>$/m)
+  assert.match(r.stdout, /^GHCR_READ_TOKEN=<redacted>$/m)
+  assert.match(r.stdout, /compose\.yaml/)
+  for (const value of Object.values(secrets)) {
+    assert.ok(!r.stdout.includes(value), 'no secret value in the output')
+    assert.ok(!r.stderr.includes(value))
+  }
+  assert.throws(() => readFileSync(join(dir, 'ssh-args')), 'ssh was not called')
 })
 
-test('T-49-05 the unit, journald and logrotate files are deterministic and hardened', (t) => {
-  const unit = render('unit')
-  const lines = unit.split('\n')
-  for (const line of [
-    'User=tripboard',
-    'Group=tripboard',
-    'WorkingDirectory=/opt/trip-board',
-    'Environment=NODE_ENV=production',
-    'ExecStart=/usr/local/bin/node apps/api/dist/server.mjs',
-    'Restart=always',
-    'RestartSec=3',
-    'NoNewPrivileges=yes',
-    'ProtectSystem=strict',
-    'ProtectHome=yes',
-    'PrivateTmp=yes',
-    'ProtectKernelTunables=yes',
-    'ProtectControlGroups=yes',
-    'RestrictSUIDSGID=yes',
-    'CapabilityBoundingSet=',
-    'UMask=0077',
-  ]) {
-    assert.ok(lines.includes(line), `unit has ${line}`)
-  }
-  assert.doesNotMatch(unit, /MemoryDenyWriteExecute/)
-  assert.doesNotMatch(unit, /pnpm|tsx|vite/)
+test('T-50-07 deploy.sh sends compose.yaml of the commit and .env in one ssh call', () => {
+  const r = run([])
+  assert.equal(r.status, 0, r.stderr)
+  const args = readFileSync(join(dir, 'ssh-args'), 'utf8').trim()
+  assert.match(args, /-o BatchMode=yes/)
+  assert.match(args, /-o StrictHostKeyChecking=accept-new/)
+  assert.match(args, /-i \/keys\/laptop/)
+  assert.ok(
+    args.endsWith(`deploy@example.invalid trip-board-deploy ${sha}`),
+    args,
+  )
+  const received = join(dir, 'received')
+  assert.deepEqual(readdirSync(received).sort(), ['.env', 'compose.yaml'])
+  assert.equal(readFileSync(join(received, 'compose.yaml'), 'utf8'), compose)
+  const sentEnv = readFileSync(join(received, '.env'), 'utf8')
+  assert.match(sentEnv, /^GHCR_READ_TOKEN='ghp_sekretToken0123'$/m)
+  assert.doesNotMatch(sentEnv, /DEPLOY_|DEV_LOGIN/)
+  assert.doesNotMatch(r.stdout + r.stderr, /sekret/)
+})
 
-  const journald = render('journald').split('\n')
-  for (const line of [
-    'Storage=persistent',
-    'SystemMaxUse=1G',
-    'MaxRetentionSec=30day',
-  ]) {
-    assert.ok(journald.includes(line), `journald has ${line}`)
-  }
+test('T-50-07 deploy.sh in CI uses server.env, the CI key and strict host key checking', () => {
+  const temp = join(dir, 'runner')
+  mkdirSync(temp)
+  writeFileSync(join(temp, 'server.env'), "AUTH_SECRET='from-ci'\n")
+  const r = run([], {
+    RUNNER_TEMP: temp,
+    GITHUB_SHA: sha,
+    DEPLOY_HOST: 'ci.invalid',
+    DEPLOY_USER: 'deploy',
+    DEPLOY_ENV: join(dir, 'does-not-exist'),
+  })
+  assert.equal(r.status, 0, r.stderr)
+  const args = readFileSync(join(dir, 'ssh-args'), 'utf8')
+  assert.match(args, /-o StrictHostKeyChecking=yes/)
+  assert.ok(args.includes(`-i ${temp}/deploy_key`))
+  assert.equal(
+    readFileSync(join(dir, 'received/.env'), 'utf8'),
+    "AUTH_SECRET='from-ci'\n",
+  )
+})
 
-  const logrotate = render('logrotate')
-  assert.match(logrotate, /^\s*daily$/m)
-  assert.match(logrotate, /^\s*rotate 30$/m)
-
-  const dir = mkdtempSync(join(tmpdir(), 'tb-unit-'))
-  try {
-    const file = join(dir, 'trip-board.service')
-    writeFileSync(file, unit)
-    const analyze = spawnSync(
-      'systemd-analyze',
-      ['security', '--offline=true', file],
-      { encoding: 'utf8' },
-    )
-    const score = /exposure level for [^:]+: ([\d.]+)/.exec(analyze.stdout)
-    if (analyze.status !== 0 || !score) {
-      t.skip('systemd-analyze security --offline is not available')
-      return
-    }
-    assert.ok(Number(score[1]) <= 4.0, `exposure ${score[1]} is at most 4.0`)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+test('T-50-07 deploy.sh refuses a bad SHA, a missing deploy.env and a failing ssh', () => {
+  for (const bad of ['main', 'abc123', 'A'.repeat(40)]) {
+    const r = run([bad])
+    assert.equal(r.status, 1, bad)
   }
+  assert.equal(run([], { DEPLOY_ENV: join(dir, 'nope') }).status, 1)
+  writeFileSync(join(bin, 'ssh'), '#!/bin/sh\ncat >/dev/null\nexit 7\n')
+  const failed = run([])
+  assert.notEqual(failed.status, 0, 'a failing deploy command fails the script')
+  const warn = run(['--dry-run'])
+  assert.match(warn.stderr, /not on origin\/main|no origin\/main/)
 })

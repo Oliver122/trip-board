@@ -66,3 +66,34 @@ test('T-36-03 push, not verified, skipped tests fail', () => {
   }
   assert.equal(ciPassed({ event: 'push', needs }).ok, false)
 })
+
+test('T-50-01 image must succeed on every event, also on a verified push', () => {
+  const verified = {
+    'pr-verified': job('success', { verified: 'true' }),
+    ...four('skipped'),
+  }
+  assert.equal(
+    ciPassed({ event: 'push', needs: { ...verified, image: job('success') } })
+      .ok,
+    true,
+  )
+  for (const result of ['skipped', 'failure', 'cancelled']) {
+    const r = ciPassed({
+      event: 'push',
+      needs: { ...verified, image: job(result) },
+    })
+    assert.equal(r.ok, false, result)
+    assert.deepEqual(r.bad, [['image', result]])
+  }
+  const pr = { 'pr-verified': job('skipped'), ...four('success') }
+  assert.equal(
+    ciPassed({ event: 'pull_request', needs: { ...pr, image: job('success') } })
+      .ok,
+    true,
+  )
+  assert.equal(
+    ciPassed({ event: 'pull_request', needs: { ...pr, image: job('skipped') } })
+      .ok,
+    false,
+  )
+})
