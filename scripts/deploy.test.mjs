@@ -20,7 +20,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const cleanEnv = Object.fromEntries(
   Object.entries(process.env).filter(
-    ([key]) => !key.startsWith('GIT_') && !key.startsWith('DEPLOY_'),
+    // GITHUB_SHA: deploy.sh prefers it, and in CI it names a commit that the
+    // throwaway repository does not have.
+    ([key]) =>
+      !key.startsWith('GIT_') &&
+      !key.startsWith('DEPLOY_') &&
+      key !== 'GITHUB_SHA',
   ),
 )
 const gitEnv = {

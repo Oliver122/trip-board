@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { get as httpGet } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -183,6 +184,16 @@ after(() => {
 
 const get = (path, headers = {}) => fetch(`${base}${path}`, { headers })
 
+// Sends the path as written: fetch in Node 22 drops a trailing "?".
+const rawStatus = (path) =>
+  new Promise((resolve, reject) => {
+    const { hostname, port } = new URL(base)
+    httpGet({ hostname, port, path }, (res) => {
+      res.resume()
+      res.on('end', () => resolve(res.statusCode))
+    }).on('error', reject)
+  })
+
 test(
   'T-49-03 / and SPA paths give index.html with no-cache (R-50-01)',
   { skip },
@@ -291,7 +302,7 @@ test(
       '/api/files/a%20b%2Fc.png?x=1&y=%26',
       '/api/trips/%E2%9C%93?',
     ]
-    for (const path of paths) assert.equal((await get(path)).status, 200, path)
+    for (const path of paths) assert.equal(await rawStatus(path), 200, path)
     assert.deepEqual(
       newRequests().map((s) => s.u),
       paths.map((p) => p.replace(/^\/api/, '')),
