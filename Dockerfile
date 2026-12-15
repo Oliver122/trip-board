@@ -3,7 +3,7 @@
 # are pinned by digest; Dependabot bumps them.
 
 # Written out in FROM: Dependabot does not reliably resolve images behind an ARG.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS node
 
 FROM node AS base
 ENV CI=true
