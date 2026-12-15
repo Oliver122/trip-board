@@ -45,6 +45,8 @@ test('T-04-09 delete stays disabled until the trip name is typed', async ({
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`/trips/${tripId}/settings`)
   await expect(page.getByRole('heading', { name: 'Japan 2026' })).toBeVisible()
+  // the loaded kinds push the button below them down, away from the click
+  await expect(page.getByRole('button', { name: 'Add kind' })).toBeVisible()
   await page.getByRole('button', { name: 'Delete trip' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Delete trip' })

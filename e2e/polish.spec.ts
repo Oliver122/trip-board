@@ -177,6 +177,8 @@ test('T-20-10 destructive actions use the danger look', async ({ page }) => {
   )
 
   await page.goto(`${japanTrip}/settings`)
+  // the loaded kinds push the button below them down, away from the click
+  await expect(page.getByRole('button', { name: 'Add kind' })).toBeVisible()
   await page.getByRole('button', { name: 'Delete trip' }).click()
   const confirm = page.getByRole('button', { name: 'Delete trip' }).last()
   expect(
