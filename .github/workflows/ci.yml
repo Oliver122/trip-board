@@ -173,7 +173,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Open the production build in a browser
         run: bash scripts/ci-map-check.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
           name: map-check-output
@@ -303,7 +303,7 @@ jobs:
           else
             pnpm test:e2e "${args[@]}"
           fi
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', strategy.job-index) || '' }}
@@ -334,7 +334,7 @@ jobs:
           REPORT_PATH: e2e-report.json
           ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/e2e-job-summary.mjs
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -485,7 +485,7 @@ jobs:
           mkdir tested-tree
           echo "{\"tree\":\"$tree\",\"pr\":${{ github.event.pull_request.number }}}" > tested-tree/tested-tree.json
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ success() && github.event_name == 'pull_request' }}
         with:
           name: tested-tree-${{ github.event.pull_request.number }}-${{ steps.tree.outputs.tree }}
