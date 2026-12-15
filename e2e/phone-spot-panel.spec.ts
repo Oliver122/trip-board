@@ -114,10 +114,12 @@ test.describe('spot panel on the phone', () => {
       await expect(panel.getByTestId('spot-delete-confirm')).toBeVisible()
       await panel.getByRole('button', { name: 'Delete', exact: true }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      const left = (
-        await apiResponse(page, 'GET', `/api/spots/${spotId}`)
-      ).status()
-      expect(left).toBe(404)
+      // the dialog closes before the DELETE has answered
+      await expect
+        .poll(async () =>
+          (await apiResponse(page, 'GET', `/api/spots/${spotId}`)).status(),
+        )
+        .toBe(404)
     } finally {
       await deleteTrip(page, tripId)
     }
@@ -127,6 +129,10 @@ test.describe('spot panel on the phone', () => {
     page,
   }) => {
     test.slow()
+    // not the real Nominatim: it is slow or refuses CI now and then
+    await page.route('**/api/geocode/reverse**', (route) =>
+      route.fulfill({ json: { label: 'Kyoto, Japan', lat: 35, lng: 135.75 } }),
+    )
     await login(page, freshUser())
     const tripId = await createTrip(page, 'Phone pick')
     try {

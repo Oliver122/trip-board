@@ -67,6 +67,9 @@ jobs:
       REQUIRE_DB: '1'
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -127,6 +130,9 @@ jobs:
       S3_SECRET_KEY: tripboard-secret
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -243,6 +249,9 @@ jobs:
       REQUIRE_DB: '1'
     steps:
       - uses: actions/checkout@v5
+      # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:

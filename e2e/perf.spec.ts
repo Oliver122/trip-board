@@ -49,6 +49,12 @@ test(
             onlyCategories: ['performance'],
             extraHeaders: { Cookie: session ?? '' },
             logLevel: 'error',
+            // CI has no GPU: drawing the tiles in software blocks the page for
+            // over a second and says nothing about our code. Without the tile
+            // server the map stays blank; all our own code still loads and is
+            // measured. That the map does load is checked by
+            // e2e/production/map.spec.ts.
+            blockedUrlPatterns: ['*tiles.openfreemap.org*'],
           },
           desktopConfig,
         )
