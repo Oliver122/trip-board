@@ -114,6 +114,9 @@ echo 'export {}' > apps/api/dist/server.mjs
     assert.match(out, /^(\.\/)?REVISION$/m)
     assert.ok(out.includes('pnpm install --prod --frozen-lockfile'))
     assert.ok(out.includes('node apps/api/dist/cli.mjs migrate'))
+    // useradd, nologin and nginx are in /usr/sbin on openSUSE and Debian
+    const remotePath = /^export PATH="([^"]+)"$/m.exec(out)?.[1] ?? ''
+    assert.ok(remotePath.split(':').includes('/usr/sbin'), remotePath)
     for (const line of out.split('\n')) {
       assert.doesNotMatch(line, /pnpm (dev|db:migrate)|\btsx\b|\bvite\b/)
     }

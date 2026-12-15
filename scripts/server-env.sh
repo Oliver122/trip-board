@@ -7,6 +7,7 @@ python3 - << 'PY'
 import os
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 keys = [
     "WEB_ORIGIN",
@@ -44,6 +45,13 @@ for key in keys:
     value = os.environ.get(key)
     if value and key not in updated:
         out.append(f"{key}={value}")
+
+# The Postgres container gets its password from DATABASE_URL, so the two never differ.
+urls = [line.split("=", 1)[1] for line in out if line.startswith("DATABASE_URL=")]
+password = urlsplit(urls[-1].strip().strip("\"'")).password if urls else None
+if password:
+    out = [line for line in out if not line.startswith("POSTGRES_PASSWORD=")]
+    out.append(f"POSTGRES_PASSWORD={unquote(password)}")
 text = "\n".join(out) + "\n"
 path.write_text(text)
 

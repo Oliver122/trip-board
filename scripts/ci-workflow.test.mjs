@@ -58,6 +58,21 @@ test('T-36-02 deploy keeps main-only conditions and runs after dispatch', () => 
   assert.doesNotMatch(j, /if: \$\{\{ success\(\)/)
 })
 
+test('e2e runs every shard once: two for chromium, three for firefox, four for webkit (C-OPS-21)', () => {
+  const shards = {}
+  for (const [, project, , shard] of job('e2e').matchAll(
+    /- project: (\w+)\n\s+browser: (\w+)\n(?:\s+shard: (\S+)\n)?/g,
+  )) {
+    ;(shards[project] ??= []).push(shard ?? 'all')
+  }
+  assert.deepEqual(shards, {
+    chromium: ['1/2', '2/2'],
+    firefox: ['1/3', '2/3', '3/3'],
+    webkit: ['1/4', '2/4', '3/4', '4/4'],
+    mobile: ['all'],
+  })
+})
+
 test('T-39-02 build job checks that no locale copy is built', () => {
   assert.match(job('build'), /run: test ! -e apps\/web\/dist\/locales/)
 })

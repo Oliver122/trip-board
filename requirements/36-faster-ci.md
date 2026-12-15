@@ -8,7 +8,7 @@
 
 ## Scope
 - In: a `pr-verified` job and `scripts/ci-pr-verified.mjs` that prove a `main` commit is exactly what a green pull request run tested; skipping `static`, `build`, `e2e` and `e2e-report` on `main` when it is proven; `ci-passed` and `deploy` working with that; a manual full run on `main`; `workers: 2` for Playwright in CI; the docs of the pipeline.
-- Out: sharding e2e over more jobs or larger runners (not planned); changing which tests run on a pull request (step 21); the deploy script itself (step 21); a merge queue.
+- Out: larger runners (not planned); changing which tests run on a pull request (step 21); the deploy script itself (step 21); a merge queue.
 
 ## Current behavior
 | Topic | Today |
@@ -25,6 +25,7 @@
 | Tree, not SHA | The merge commit's SHA differs from the PR run's merge ref, but the tree is the same for merge, squash and rebase merges when the branch was up to date. The PR run records its tree; `main` compares trees |
 | Two workers | `workers: 2` only in CI; locally Playwright keeps its default. Retries stay at 1 (C-OPS-22), so a new flake from parallelism shows up as flaky in the summary and is fixed, not hidden |
 | Firefox shards | The first PR run with two workers (PR #16) starved Firefox: software WebGL under Xvfb fills both vCPUs, so 9 tests timed out and the job hit 30 minutes. Firefox runs with `--workers=1` split into two shards on separate runners (`blob-report-firefox-<n>`), which also parallelizes it |
+| More shards (2026-12-15) | A 13-minute package download pushed the single WebKit job past 30 minutes. `chromium` now runs as two shards, `firefox` as three and `webkit` as four; `mobile` stays one job |
 
 ## Requirements
 

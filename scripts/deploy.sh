@@ -109,7 +109,8 @@ if ! node -v 2>/dev/null | grep -q '^v22\.'; then
   corepack enable
   corepack prepare pnpm@10.15.1 --activate
 fi
-export PATH="/usr/local/bin:/usr/bin:/bin"
+# Keep the sbin directories: useradd, nologin and nginx live there.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 if systemctl is-active --quiet firewalld; then
   firewall-cmd --permanent --add-service=http
