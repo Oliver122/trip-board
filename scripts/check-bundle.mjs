@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import ts from 'typescript'
 
-const dist = 'apps/web/dist'
+const dist = process.argv[2] ?? 'apps/web/dist'
 const budget = 250 * 1024
 const html = readFileSync(join(dist, 'index.html'), 'utf8')
 const initial = new Set()
@@ -12,7 +13,7 @@ for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)) {
 }
 
 if (initial.size === 0) {
-  console.error('No JavaScript found in apps/web/dist/index.html')
+  console.error(`No JavaScript found in ${dist}/index.html`)
   process.exit(1)
 }
 
@@ -29,8 +30,95 @@ for (const relative of initial) {
 }
 
 const assets = readdirSync(join(dist, 'assets'))
+
+// Import specifiers of a script, from its syntax tree: text that only looks
+// like an import (string, comment, template, regex) is not a node of that kind.
+function importsOf(file) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.JS,
+  )
+  const found = []
+  const stack = [source]
+  while (stack.length > 0) {
+    const node = stack.pop()
+    let specifier
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier
+    ) {
+      specifier = node.moduleSpecifier
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      specifier = node.arguments[0]
+    }
+    if (specifier) {
+      const literal =
+        ts.isStringLiteral(specifier) ||
+        ts.isNoSubstitutionTemplateLiteral(specifier)
+      found.push(literal ? specifier.text : null)
+    }
+    // A truthy return would stop forEachChild after the first child.
+    node.forEachChild((child) => {
+      stack.push(child)
+    })
+  }
+  return found
+}
+
+const scripts = assets.filter((name) => /\.m?js$/.test(name))
+const imports = new Map(
+  scripts.map((name) => [name, importsOf(join(dist, 'assets', name))]),
+)
+
+const mjs = assets.filter((name) => name.endsWith('.mjs'))
+if (mjs.length > 0) {
+  console.error(
+    `Unexpected .mjs file in ${dist}/assets (nginx may not serve it as JavaScript): ${mjs.join(', ')}`,
+  )
+  process.exit(1)
+}
+const workers = assets.filter((name) =>
+  /^maplibre-gl-worker-.*\.js$/.test(name),
+)
+if (workers.length !== 1) {
+  console.error(
+    `Expected exactly one maplibre-gl-worker-*.js in ${dist}/assets, found ${workers.length}${workers.length ? `: ${workers.join(', ')}` : ''}`,
+  )
+  process.exit(1)
+}
+// The worker loads importScripts-style code with import(variable), which has
+// no literal target, so only literal specifiers count here.
+const workerImports = imports.get(workers[0]).filter((s) => s !== null)
+if (workerImports.length > 0) {
+  console.error(
+    `Map worker ${workers[0]} imports another file (${workerImports.join(', ')}), it must be one self-contained script`,
+  )
+  process.exit(1)
+}
+
+const missing = []
+for (const [name, specifiers] of imports) {
+  for (const specifier of specifiers) {
+    if (!specifier?.startsWith('./') && !specifier?.startsWith('../')) continue
+    const target = resolve(dirname(join(dist, 'assets', name)), specifier)
+    if (!existsSync(target)) missing.push(`${name} imports ${specifier}`)
+  }
+}
+if (missing.length > 0) {
+  console.error(
+    `Import of a file that is not in the build:\n${missing.join('\n')}`,
+  )
+  process.exit(1)
+}
+
 const mapChunk = assets.find((name) => {
-  if (!name.endsWith('.js')) return false
+  if (!name.endsWith('.js') || workers.includes(name)) return false
   return readFileSync(join(dist, 'assets', name), 'utf8').includes(
     'maplibre-gl',
   )

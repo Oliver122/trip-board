@@ -1,8 +1,12 @@
 import { LocateFixed, Minus, Plus } from 'lucide-react'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
-import { setWorkerUrl, type Map as MaplibreMap } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import {
+  getGlobalDispatcher,
+  setWorkerUrl,
+  type Map as MaplibreMap,
+} from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {
   useCallback,
   useEffect,
@@ -31,6 +35,12 @@ import {
   type LngLatBounds,
 } from './bounds'
 import { clusterSpots, type MapSpot } from './clusters'
+import {
+  isTileFailure,
+  isWorkerStartFailure,
+  nextProblem,
+  type MapProblem,
+} from './mapError'
 import { Pin } from './Pin'
 import { PhotoLayer } from './PhotoLayer'
 import { PlanLayer, PlanOverlay, useDayCardsSetting } from './PlanLayer'
@@ -116,7 +126,15 @@ export function TripMap({
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const mapRef = useRef<MapRef>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const [tileError, setTileError] = useState(false)
+  const [problem, setProblem] = useState<MapProblem>(null)
+  // The instance that fired a `load` that proves its worker runs; `loaded`
+  // below survives a remount.
+  const loadedMap = useRef<MaplibreMap | null>(null)
+  // The instance with a tile failure before its `load`: it loads without the
+  // worker, so that `load` proves nothing.
+  const tileFailedMap = useRef<MaplibreMap | null>(null)
+  // The instance whose worker did not start: its `load` keeps the banner.
+  const workerFailedMap = useRef<MaplibreMap | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [camera, setCamera] = useState({ bounds: bbox, zoom: 4 })
@@ -418,6 +436,11 @@ export function TripMap({
           // The fit is for the first view only; spots that arrive later never move the map.
           fitted.current = true
           ;(window as BoardWindow).__tripboardMap = map
+          if (tileFailedMap.current !== map) loadedMap.current = map
+          // A worker error of an older instance must not stay over this map.
+          if (workerFailedMap.current !== map) {
+            setProblem((current) => (current === 'worker' ? null : current))
+          }
           setLoaded(true)
           if (scopeRef.current === openingScope.current) {
             commitViewport(map, scopeRef.current)
@@ -441,7 +464,23 @@ export function TripMap({
           onPlace(event.lngLat.lng, event.lngLat.lat)
         }}
         onError={(event) => {
-          if (isTileFailure(event.error)) setTileError(true)
+          // Not mapRef: on WebKit the first errors come before it is set.
+          const map = event.target
+          const instanceLoaded = loadedMap.current === map
+          if (!instanceLoaded && isTileFailure(event.error)) {
+            tileFailedMap.current = map
+          }
+          if (isWorkerStartFailure(event.error, instanceLoaded)) {
+            workerFailedMap.current = map
+            // Every map makes an RTL plugin object, which takes the shared
+            // worker pool under the global dispatcher and never lets go, so
+            // the dead worker would serve every later map. This app uses no
+            // RTL plugin or custom protocol, the only users of that dispatcher.
+            getGlobalDispatcher().remove()
+          }
+          setProblem((current) =>
+            nextProblem(current, event.error, instanceLoaded),
+          )
         }}
       >
         {clustered.map((item) =>
@@ -570,17 +609,19 @@ export function TripMap({
           onCards={setDayCards}
         />
       ) : null}
-      {tileError ? (
+      {problem ? (
         <div
           role="status"
           data-testid="tile-error"
           className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-panel"
         >
-          <p>{t('board.tileError')}</p>
+          <p>
+            {t(problem === 'worker' ? 'board.workerError' : 'board.tileError')}
+          </p>
           <Button
             variant="outline"
             onClick={() => {
-              setTileError(false)
+              setProblem(null)
               setAttempt((value) => value + 1)
             }}
           >
@@ -661,14 +702,4 @@ function fitBox(
     ],
     { padding, ...(maxZoom != null ? { maxZoom } : {}), duration },
   )
-}
-
-function isTileFailure(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const record = error as { message?: unknown; url?: unknown; status?: unknown }
-  const message = typeof record.message === 'string' ? record.message : ''
-  const url = typeof record.url === 'string' ? record.url : ''
-  if (url.includes('openfreemap.org') || url.includes('.pbf')) return true
-  if (typeof record.status === 'number' && record.status >= 400) return true
-  return /failed to fetch|ajaxerror|network|load failed/i.test(message)
 }

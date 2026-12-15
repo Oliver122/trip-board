@@ -99,10 +99,20 @@ before(
     mkdirSync(join(html, 'assets'), { recursive: true })
     writeFileSync(join(html, 'index.html'), '<html>INDEX-FIXTURE</html>\n')
     writeFileSync(join(html, 'assets/app-abc.js'), 'console.log(1)\n')
+    writeFileSync(join(html, 'assets/worker-abc.mjs'), 'console.log(2)\n')
+    writeFileSync(join(html, 'assets/app-abc.css'), 'a{color:red}\n')
+    writeFileSync(join(html, 'assets/font-abc.woff2'), 'wOF2')
     writeFileSync(join(html, 'REVISION'), `${sha}\n`)
     writeFileSync(join(tmp, 'stub.cjs'), stubSource)
     for (const dir of [tmp, html, join(html, 'assets')]) chmodSync(dir, 0o755)
-    for (const file of ['index.html', 'assets/app-abc.js', 'REVISION'])
+    for (const file of [
+      'index.html',
+      'assets/app-abc.js',
+      'assets/worker-abc.mjs',
+      'assets/app-abc.css',
+      'assets/font-abc.woff2',
+      'REVISION',
+    ])
       chmodSync(join(html, file), 0o644)
     chmodSync(join(tmp, 'stub.cjs'), 0o644)
 
@@ -218,6 +228,28 @@ test(
       'public, max-age=31536000, immutable',
     )
     assert.equal((await get('/assets/missing.js')).status, 404)
+  },
+)
+
+test(
+  'T-51-02 .mjs under /assets is JavaScript and immutable, .js .css .woff2 keep their types (R-51-02)',
+  { skip },
+  async () => {
+    const immutable = 'public, max-age=31536000, immutable'
+    const expected = {
+      '/assets/worker-abc.mjs': /^application\/javascript/,
+      '/assets/app-abc.js': /^application\/javascript/,
+      '/assets/app-abc.css': /^text\/css/,
+      '/assets/font-abc.woff2': /^font\/woff2/,
+    }
+    for (const [path, type] of Object.entries(expected)) {
+      const res = await get(path)
+      assert.equal(res.status, 200, path)
+      assert.match(res.headers.get('content-type'), type, path)
+      assert.equal(res.headers.get('cache-control'), immutable, path)
+    }
+    assert.equal((await get('/assets/missing.mjs')).status, 404)
+    assert.equal((await get('/assets/.hidden.mjs')).status, 404)
   },
 )
 

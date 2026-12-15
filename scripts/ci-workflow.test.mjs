@@ -73,6 +73,40 @@ test('e2e runs every shard once: two for chromium, three for firefox, four for w
   })
 })
 
+test('T-51-01 build job opens the production build in a browser after the start check', () => {
+  const j = job('build')
+  const at = (re) => {
+    const i = j.search(re)
+    assert.ok(i >= 0, `${re} not found in the build job`)
+    return i
+  }
+  const order = [
+    /ci-start-check\.sh/,
+    /pnpm db:seed/,
+    /playwright install --with-deps chromium/,
+    /bash scripts\/ci-map-check\.sh/,
+    /upload-artifact@/,
+  ].map(at)
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+  )
+  assert.doesNotMatch(
+    j.slice(at(/pnpm db:seed/)),
+    /NODE_ENV=production bash scripts\/ci-map-check/,
+  )
+  const script = fs.readFileSync(
+    fileURLToPath(new URL('./ci-map-check.sh', import.meta.url)),
+    'utf8',
+  )
+  assert.match(
+    script,
+    /deploy\/nginx\.conf:\/etc\/nginx\/conf\.d\/default\.conf:ro/,
+  )
+  assert.match(script, /-e NODE_ENV=production/)
+  assert.match(script, /--network-alias api/)
+})
+
 test('T-39-02 build job checks that no locale copy is built', () => {
   assert.match(job('build'), /run: test ! -e apps\/web\/dist\/locales/)
 })

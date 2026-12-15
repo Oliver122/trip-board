@@ -10,6 +10,10 @@ const devLogin = /dev-login\.spec\.ts/
 // The UI review (step 40) only runs through `pnpm ui:review`, which sets
 // UI_REVIEW=1 and picks the ui-review project. No other project runs it.
 const uiReviewDir = /[\\/]ui-review[\\/]/
+// The production-build check (step 51) has its own config and runs in CI's
+// build job against nginx; no project here may pick it up.
+const productionDir = /[\\/]production[\\/]/
+const outsideDev = [uiReviewDir, productionDir]
 const uiReview = process.env.UI_REVIEW === '1'
 
 export default defineConfig({
@@ -39,7 +43,7 @@ export default defineConfig({
         baseURL: `http://127.0.0.1:${webPort}`,
         locale: 'en-US',
       },
-      testIgnore: [devLogin, uiReviewDir],
+      testIgnore: [devLogin, ...outsideDev],
       teardown: 'dev-login-chromium',
     },
     {
@@ -52,7 +56,7 @@ export default defineConfig({
         baseURL: `http://127.0.0.1:${webPort}`,
         locale: 'en-US',
       },
-      testIgnore: [devLogin, uiReviewDir],
+      testIgnore: [devLogin, ...outsideDev],
       teardown: 'dev-login-firefox',
       grepInvert: /@chromium/,
     },
@@ -63,7 +67,7 @@ export default defineConfig({
         baseURL: `http://127.0.0.1:${webPort}`,
         locale: 'en-US',
       },
-      testIgnore: [devLogin, uiReviewDir],
+      testIgnore: [devLogin, ...outsideDev],
       teardown: 'dev-login-webkit',
       grepInvert: /@chromium/,
     },
@@ -76,7 +80,7 @@ export default defineConfig({
     ).map(([browser, device]) => ({
       name: `dev-login-${browser}`,
       testMatch: devLogin,
-      testIgnore: uiReviewDir,
+      testIgnore: outsideDev,
       use: {
         ...devices[device],
         baseURL: `http://127.0.0.1:${webPort}`,
@@ -92,7 +96,7 @@ export default defineConfig({
         locale: 'en-US',
       },
       grep: /@mobile/,
-      testIgnore: uiReviewDir,
+      testIgnore: outsideDev,
     },
     ...(uiReview
       ? [

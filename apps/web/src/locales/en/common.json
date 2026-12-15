@@ -246,6 +246,7 @@
     "imagesLoading": "Loading photos",
     "imageError": "Could not upload the image.",
     "tileError": "Map tiles could not be loaded.",
+    "workerError": "The map could not be loaded.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "locate": "Show my location",
