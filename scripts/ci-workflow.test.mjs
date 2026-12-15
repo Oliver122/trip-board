@@ -58,7 +58,7 @@ test('T-36-02 deploy keeps main-only conditions and runs after dispatch', () => 
   assert.doesNotMatch(j, /if: \$\{\{ success\(\)/)
 })
 
-test('e2e runs every shard once: two for chromium and webkit, three for firefox (C-OPS-21)', () => {
+test('e2e runs every shard once: two for chromium, three for firefox, four for webkit (C-OPS-21)', () => {
   const shards = {}
   for (const [, project, , shard] of job('e2e').matchAll(
     /- project: (\w+)\n\s+browser: (\w+)\n(?:\s+shard: (\S+)\n)?/g,
@@ -68,7 +68,7 @@ test('e2e runs every shard once: two for chromium and webkit, three for firefox 
   assert.deepEqual(shards, {
     chromium: ['1/2', '2/2'],
     firefox: ['1/3', '2/3', '3/3'],
-    webkit: ['1/2', '2/2'],
+    webkit: ['1/4', '2/4', '3/4', '4/4'],
     mobile: ['all'],
   })
 })

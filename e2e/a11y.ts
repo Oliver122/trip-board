@@ -20,7 +20,7 @@ async function analyze(
   } catch (error) {
     if (!String(error).includes('Execution context was destroyed')) throw error
     try {
-      await page.waitForLoadState()
+      await page.waitForLoadState('load', { timeout: 10_000 })
       if ((await restoreSession(page)) || page.url() !== url)
         await page.goto(url)
       await expect

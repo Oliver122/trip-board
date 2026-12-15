@@ -86,7 +86,10 @@ export function hardenNavigation(page: Page, browserName: string) {
     // let Vite's own reload finish first, or it cuts off the retry as well
     if (webkit) {
       await page.waitForTimeout(500)
-      await page.waitForLoadState().catch(() => undefined)
+      // bounded: after a crash the old load may never finish, which hung a test
+      await page
+        .waitForLoadState('load', { timeout: 10_000 })
+        .catch(() => undefined)
     }
     if (cookies.length > 0) await page.context().addCookies(cookies)
     return again()

@@ -168,9 +168,9 @@ jobs:
       matrix:
         include:
           # Every browser is split over separate runners, so a slow runner or
-          # package download stays far from the 30-minute limit. Software WebGL
-          # fills both vCPUs, so Firefox runs one worker per job and gets a
-          # third shard.
+          # package download stays far from the 30-minute limit. WebKit is the
+          # slowest and gets four. Software WebGL fills both vCPUs, so Firefox
+          # runs one worker per job and gets a third shard.
           - project: chromium
             browser: chromium
             shard: 1/2
@@ -188,10 +188,16 @@ jobs:
             shard: 3/3
           - project: webkit
             browser: webkit
-            shard: 1/2
+            shard: 1/4
           - project: webkit
             browser: webkit
-            shard: 2/2
+            shard: 2/4
+          - project: webkit
+            browser: webkit
+            shard: 3/4
+          - project: webkit
+            browser: webkit
+            shard: 4/4
           # Under a minute of tests: not split.
           - project: mobile
             browser: chromium
