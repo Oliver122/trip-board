@@ -1,11 +1,7 @@
 import { LocateFixed, Minus, Plus } from 'lucide-react'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
-import {
-  getGlobalDispatcher,
-  setWorkerUrl,
-  type Map as MaplibreMap,
-} from 'maplibre-gl'
+import { setWorkerUrl, type Map as MaplibreMap } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {
   useCallback,
@@ -472,11 +468,6 @@ export function TripMap({
           }
           if (isWorkerStartFailure(event.error, instanceLoaded)) {
             workerFailedMap.current = map
-            // Every map makes an RTL plugin object, which takes the shared
-            // worker pool under the global dispatcher and never lets go, so
-            // the dead worker would serve every later map. This app uses no
-            // RTL plugin or custom protocol, the only users of that dispatcher.
-            getGlobalDispatcher().remove()
           }
           setProblem((current) =>
             nextProblem(current, event.error, instanceLoaded),

@@ -34,7 +34,7 @@ type KindRouteOptions = {
   now: () => Date
 }
 
-const uuid = z.string().uuid({ message: 'invalid' })
+const uuid = z.guid({ message: 'invalid' })
 const kindParams = z.object({ id: uuid, kindId: uuid })
 const deleteQuery = z.object({ moveTo: uuid.optional() })
 
@@ -43,7 +43,7 @@ const colorCodes = new Set(['kind_color_contrast', 'kind_color_reserved'])
 
 /** Parses a kind body; a bad color answers with its own error code. */
 function parseKindBody<T>(
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  schema: z.ZodType<T>,
   body: unknown,
   reply: FastifyReply,
 ): T | null {

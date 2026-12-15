@@ -1075,7 +1075,7 @@
   "planMap": {
     "pin": "{{day}}, stop {{stop}}: {{spot}}",
     "card": "{{day}} · {{stops}}",
-    "cardLabel": "{{day}}, {{stops}}: show on the map",
+    "cardAction": "show on the map",
     "dayCards": "Day cards",
     "hint": "Give visits a day to see your route on the map"
   },

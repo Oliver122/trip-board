@@ -27,14 +27,14 @@ export const spotLimits = {
 } as const
 
 const createdBySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   avatar: z.string().nullable(),
 })
 
 export const spotSchema = z.object({
-  id: z.string().uuid(),
-  tripId: z.string().uuid(),
+  id: z.guid(),
+  tripId: z.guid(),
   title: z.string(),
   address: z.string().nullable(),
   lat: z.number(),

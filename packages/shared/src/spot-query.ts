@@ -98,8 +98,8 @@ export function parseSpotListQuery(
     if (!cat.includes(category)) cat.push(category)
   }
   const status = spotListStatusSchema.safeParse(params.get('status'))
-  const by = z.string().uuid().safeParse(params.get('by'))
-  const entry = z.string().uuid().safeParse(params.get('entry'))
+  const by = z.guid().safeParse(params.get('by'))
+  const entry = z.guid().safeParse(params.get('entry'))
   const sort = spotSortSchema.safeParse(params.get('sort'))
   const visibleRaw = params.get('visible')
   let visible = listFollowsMap
@@ -165,12 +165,12 @@ export function strictSpotListQuery(
     else status = parsed.data
   }
   if ('by' in source) {
-    const parsed = z.string().uuid().safeParse(source.by)
+    const parsed = z.guid().safeParse(source.by)
     if (!parsed.success) fields.by = 'invalid'
     else by = parsed.data
   }
   if ('entry' in source) {
-    const parsed = z.string().uuid().safeParse(source.entry)
+    const parsed = z.guid().safeParse(source.entry)
     if (!parsed.success) fields.entry = 'invalid'
     else entry = parsed.data
   }

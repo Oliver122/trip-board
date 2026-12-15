@@ -38,7 +38,7 @@ test('T-50-02 every FROM in the Dockerfile is pinned by digest', () => {
   assert.ok(bases.length >= 2, 'expected at least the node and nginx bases')
   for (const ref of bases) assert.match(ref, digest, ref)
   assert.ok(
-    bases.some((ref) => ref.startsWith('node:22')),
+    bases.some((ref) => ref.startsWith('node:26')),
     'node base',
   )
   assert.ok(

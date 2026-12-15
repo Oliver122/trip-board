@@ -7,7 +7,7 @@ import { z } from 'zod'
 export const apiErrorBodySchema = z
   .object({
     error: z.string(),
-    fields: z.record(z.string()).optional(),
+    fields: z.record(z.string(), z.string()).optional(),
   })
   .passthrough()
 

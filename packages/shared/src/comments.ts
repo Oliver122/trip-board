@@ -39,13 +39,13 @@ export type CreateCommentBody = CommentBody
 export type PatchCommentBody = CommentBody
 
 const authorSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
 })
 
 export const commentSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   body: z.string(),
   createdAt: z.string(),
   editedAt: z.string().nullable(),
@@ -64,7 +64,7 @@ export const commentListSchema = z.object({
 export type CommentList = z.infer<typeof commentListSchema>
 
 export const newsEntrySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   title: z.string(),
   displayCategory: displayCategorySchema,
   kinds: z.array(spotKindRefSchema),
