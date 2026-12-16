@@ -17,18 +17,25 @@ const focusableSelector = [
 const modalStack: object[] = []
 
 const layerClass = { panel: 'z-20', modal: 'z-40', top: 'z-50' } as const
-const sizeClass = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }
+const sizeClass = {
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-lg',
+  lg: 'sm:max-w-2xl',
+  full: '',
+}
 
 export function Modal({
   title,
   closeLabel,
   onClose,
+  onEscape,
   variant = 'center',
   size = 'md',
   layer,
   closeOnBackdrop = true,
   dismissible = true,
   footer,
+  headerExtra,
   initialFocus,
   testId,
   children,
@@ -36,14 +43,18 @@ export function Modal({
   title: string
   closeLabel?: string
   onClose: () => void
+  /** Escape does this instead of `onClose`, e.g. to leave an edit mode first. */
+  onEscape?: () => void
   variant?: 'center' | 'side'
-  /** Center only; full-screen below 640px. */
-  size?: 'sm' | 'md' | 'lg'
+  /** Center only; full-screen below 640px, `full` at every width. */
+  size?: 'sm' | 'md' | 'lg' | 'full'
   layer?: 'panel' | 'modal' | 'top'
   closeOnBackdrop?: boolean
   /** False for forced choices: no close button, no Escape, no backdrop close. */
   dismissible?: boolean
   footer?: ReactNode
+  /** Center only: shown in the header between the title and the close button. */
+  headerExtra?: ReactNode
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
   children: ReactNode
@@ -55,7 +66,10 @@ export function Modal({
   onCloseRef.current = onClose
   const dismissibleRef = useRef(dismissible)
   dismissibleRef.current = dismissible
+  const onEscapeRef = useRef(onEscape)
+  onEscapeRef.current = onEscape
   const side = variant === 'side'
+  const full = !side && size === 'full'
   const layerName = layer ?? (side ? 'panel' : 'modal')
 
   useEffect(() => {
@@ -76,7 +90,9 @@ export function Modal({
           return
         }
         event.preventDefault()
-        if (dismissibleRef.current) onCloseRef.current()
+        if (dismissibleRef.current) {
+          ;(onEscapeRef.current ?? onCloseRef.current)()
+        }
         return
       }
       if (event.key !== 'Tab' || !panel) return
@@ -156,6 +172,7 @@ export function Modal({
       <h2 id={titleId} className="text-lg font-semibold">
         {title}
       </h2>
+      {headerExtra}
       {dismissible ? (
         <button
           type="button"
@@ -199,7 +216,8 @@ export function Modal({
   return (
     <div
       className={cn(
-        'fixed inset-0 flex items-stretch justify-center sm:items-center sm:p-4',
+        'fixed inset-0 flex items-stretch justify-center',
+        !full && 'sm:items-center sm:p-4',
         layerClass[layerName],
       )}
     >
@@ -216,7 +234,8 @@ export function Modal({
         aria-labelledby={titleId}
         data-testid={testId}
         className={cn(
-          'relative flex h-full w-full flex-col bg-card text-foreground shadow-panel sm:h-auto sm:max-h-full sm:rounded-card',
+          'relative flex h-full w-full flex-col bg-card text-foreground shadow-panel',
+          !full && 'sm:h-auto sm:max-h-full sm:rounded-card',
           sizeClass[size],
         )}
       >

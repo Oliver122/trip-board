@@ -9,8 +9,30 @@ import {
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import { UploadPanel } from '../photobook/UploadPanel'
+import { UploadDialog } from '../photobook/UploadDialog'
+import { useUploads } from '../photobook/use-uploads'
 import { Gallery } from './Gallery'
+
+/** The photobook's upload without its toolbar: a file input and the dialog. */
+function PhotobookUpload({ onAuthLost }: { onAuthLost: () => void }) {
+  const uploads = useUploads({
+    tripId: 't',
+    enabled: true,
+    onUploaded: () => undefined,
+    onDone: () => undefined,
+    onAuthLost,
+  })
+  return (
+    <>
+      <input
+        type="file"
+        data-testid="photo-file-input"
+        onChange={(event) => uploads.take([...(event.target.files ?? [])])}
+      />
+      <UploadDialog uploads={uploads} />
+    </>
+  )
+}
 
 type Reply = { status: number; body?: unknown } | 'network'
 
@@ -169,14 +191,7 @@ describe('photobook upload messages', () => {
     async (_name, next, message) => {
       reply = next
       const onAuthLost = vi.fn()
-      render(
-        <UploadPanel
-          tripId="t"
-          enabled
-          onUploaded={() => undefined}
-          onAuthLost={onAuthLost}
-        />,
-      )
+      render(<PhotobookUpload onAuthLost={onAuthLost} />)
       fireEvent.change(screen.getByTestId('photo-file-input'), {
         target: { files: [file()] },
       })

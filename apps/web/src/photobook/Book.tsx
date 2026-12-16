@@ -5,37 +5,15 @@ import { formatSize } from '../images/format'
 import type { AppLocale } from '../lib/locale'
 import { cn } from '../lib/utils'
 import { formatDayLabel } from '../plan/plan-scene'
-import { Collage } from './Collage'
-import type { DayPage, PlaceGroup } from './groups'
-import { formatPoint } from './time'
+import type { DayPage } from './groups'
+import { Place } from './PlaceGroup'
 
-function PlaceLine({
-  group,
-  name,
-}: {
-  group: PlaceGroup
-  name: string | null
-}) {
-  const { t } = useTranslation()
-  const text = group.spotTitle
-    ? group.spotTitle
-    : group.lat === null || group.lng === null
-      ? t('photobook.notPlaced')
-      : name
-        ? t('photobook.near', { place: name })
-        : formatPoint(group.lat, group.lng)
-  return (
-    <h3 data-testid="book-place-line" className="m-0 text-sm font-medium">
-      {text}
-    </h3>
-  )
-}
-
-/** The day pages: a collage per place group (R-47-06). */
+/** The day pages: large photos and captions per place (R-56-02). */
 export function Book({
   days,
   locale,
-  rowHeight,
+  width,
+  maxPhotoHeight,
   highlightId,
   isShown,
   nameOf,
@@ -45,7 +23,9 @@ export function Book({
 }: {
   days: DayPage[]
   locale: AppLocale
-  rowHeight: number
+  /** Content width in px, 0 before the first measurement. */
+  width: number
+  maxPhotoHeight: number
   highlightId: string | null
   isShown: (id: string) => boolean
   nameOf: (lat: number, lng: number) => string | null
@@ -56,7 +36,7 @@ export function Book({
   const { t, i18n } = useTranslation()
   return (
     <>
-      {days.map((day) => {
+      {days.map((day, index) => {
         const held = day.places
           .flatMap((place) => place.photos)
           .filter((photo) => !isShown(photo.id))
@@ -65,12 +45,17 @@ export function Book({
             key={day.key}
             data-testid={`book-day-${day.key}`}
             aria-labelledby={`book-day-title-${day.key}`}
-            className="space-y-3"
+            className={cn(
+              'pt-12 sm:pt-20',
+              // So the last day can be scrolled to the top (R-56-06).
+              days.length > 1 && index === days.length - 1 && 'min-h-[100cqh]',
+            )}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <h2
                 id={`book-day-title-${day.key}`}
-                className="m-0 text-lg font-semibold"
+                tabIndex={-1}
+                className="m-0 scroll-mt-4 rounded-[8px] text-2xl font-semibold focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-accent sm:text-3xl"
               >
                 {day.date
                   ? formatDayLabel(day.date, locale)
@@ -96,29 +81,22 @@ export function Book({
               ) : null}
             </div>
             {day.places.map((group) => (
-              <div
+              <Place
                 key={group.key}
-                data-testid="book-place"
-                className="space-y-1"
-              >
-                <PlaceLine
-                  group={group}
-                  name={
-                    group.lat === null || group.lng === null
-                      ? null
-                      : nameOf(group.lat, group.lng)
-                  }
-                />
-                <Collage
-                  photos={group.photos}
-                  rowHeight={rowHeight}
-                  highlightId={highlightId}
-                  isShown={isShown}
-                  labelOf={labelOf}
-                  onOpen={onOpen}
-                  onLoad={(photo) => onLoad([photo])}
-                />
-              </div>
+                group={group}
+                name={
+                  group.lat === null || group.lng === null
+                    ? null
+                    : nameOf(group.lat, group.lng)
+                }
+                width={width}
+                maxPhotoHeight={maxPhotoHeight}
+                highlightId={highlightId}
+                isShown={isShown}
+                labelOf={labelOf}
+                onOpen={onOpen}
+                onLoad={onLoad}
+              />
             ))}
           </section>
         )

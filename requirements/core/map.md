@@ -46,7 +46,7 @@ The one map of a trip: its style and labels, the region it fits and is limited t
 
 | ID | Rule | Status | Since | Changed by | Tests |
 | --- | --- | --- | --- | --- | --- |
-| C-MAP-21 | While the Photobook tab is active every placed photo is a 40 px round thumbnail marker with a white ring on the shared map; markers cluster with a count, each is a button labelled “Photo <time>, <place>”, a click on a marker scrolls the book to its photo and highlights it, and a click on a photo in the book flies the map to its marker. Leaving the tab removes the markers. <!-- R-47-07 --> | active | 47 | — | T-47-06 |
+| C-MAP-21 | While the Photobook tab is active every placed photo is a 40 px round thumbnail marker with a white ring on the shared map; markers cluster with a count, each is a button labelled “Photo <time>, <place>”, and a click on a marker scrolls the book to its photo and highlights it. From 640 px the map is closed at first: *Map* sets or removes `?view=map` without a history entry, and the open map takes the right 45 % (from 1024 px) or the lower half. Hidden, it stays mounted (C-MAP-16), is `aria-hidden` and not reachable with Tab, and the book keeps the day at the top when it opens or closes. An open map flies to a photo when its viewer closes. Leaving the tab removes the markers. <!-- R-47-07, R-56-07, R-56-08, R-56-09 --> | active | 47 | 56 | T-47-06, T-56-03, T-56-05 |
 
 ## Known gaps
 

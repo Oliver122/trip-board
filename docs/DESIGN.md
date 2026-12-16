@@ -349,6 +349,71 @@ Phone panel (full screen), sections collapsed except *Details*:
  After sending: “Request pending — sent 2 h ago” · after decision: “Approved: +500 MB”
 ```
 
+### 3.13 Photobook
+
+```
+ Desktop ≥ 1024 px, map closed (default)
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 13 Apr │ 18 Apr │ No date                         [+ Add photos]     [Map]   │ toolbar, stays
+├──────────────────────────────────────────────────────────────────────────────┤
+│              ┌──────────────────────────────────────────┐                    │
+│              │               cover photo                │  pages ≤ 960 px    │
+│              └──────────────────────────────────────────┘                    │
+│                               Japan 2026                                     │
+│                          13 Apr – 18 Apr 2026                                │
+│                      4 photos · 2 days · 2 places                            │
+│                  1 photo without a place   [ Show ]                          │
+│                                                                              │
+│              Mon 13 Apr                                                      │
+│              ──────────────────────────────────────────                      │
+│              Shibuya Sky                                                     │
+│              ┌────────────────────────────┐ ┌───────────┐                    │
+│              │                            │ │           │                    │
+│              │        large photo         │ └───────────┘                    │
+│              │                            │ Caption                          │
+│              │                            │ ┌───────────┐                    │
+│              └────────────────────────────┘ │           │                    │
+│              Crossing from above            └───────────┘                    │
+└──────────────────────────────────────────────────────────────────────────────┘
+  the next block beside a column has its large photo on the right
+  a column that would be too narrow becomes one row under a landscape large photo, equally wide
+
+ Desktop with the map (?view=map)                 Phone < 640 px
+┌──────────────────────────────┬─────────────┐   ┌──────────────────┐
+│ 13 Apr │ 18 Apr  [+ Add][Map]│             │   │ 13 Apr │ 18  [+] │
+├──────────────────────────────┤             │   ├──────────────────┤
+│ Mon 13 Apr                   │     MAP     │   │ Mon 13 Apr       │
+│ Shibuya Sky                  │     45 %    │   │ Shibuya Sky      │
+│ ┌──────────────────┐ ┌─────┐ │    (◍) (◍)  │   │ ┌──────────────┐ │
+│ │   large photo    │ └─────┘ │             │   │ │ large photo  │ │
+│ │                  │ ┌─────┐ │             │   │ └──────────────┘ │
+│ └──────────────────┘ └─────┘ │             │   │ Caption          │
+└──────────────────────────────┴─────────────┘   │ ┌──────┐ ┌─────┐ │
+  640–1023 px: the map is the lower half         │ └──────┘ └─────┘ │
+                                                 │            [Map] │
+                                                 ├──────────────────┤
+                                                 │ Map List Plan ⋯  │
+                                                 └──────────────────┘
+```
+
+Viewer (full screen at every width):
+
+```
+ Desktop ≥ 1024 px                                              Phone
+┌─────────────────────────────────────────────────────────┐    ┌──────────────────┐
+│ Photo                                  4 / 48         ✕ │    │ Photo   4 / 48 ✕ │
+├──────────────────────────────────────┬──────────────────┤    ├──────────────────┤
+│                                      │ Caption          │    │                  │
+│  ‹         photo, never           ›  │ Taken            │    │      photo       │
+│            cropped                   │ Place            │    │    swipe ‹ ›     │
+│                                      │ Added by         │    ├──────────────────┤
+│                                      │ [Show on map]    │    │ [‹]          [›] │
+│                                      │ [Edit caption]   │    │ Caption, place,  │
+│                                      │ [Delete photo]   │    │ time, uploader,  │
+└──────────────────────────────────────┴──────────────────┘    │ actions          │
+                                                               └──────────────────┘
+```
+
 ---
 
 ## 4. Key flows
@@ -554,7 +619,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Component | File | Use when | Props summary |
 | --- | --- | --- | --- |
 | Button | [`components/ui/button.tsx`](../apps/web/src/components/ui/button.tsx) | Any clickable action; `buttonVariants()` for links styled as buttons; hover classes in `ui/hover.ts` | `variant` (primary, secondary, ghost, dangerSolid, …), `size`, native button props |
-| Modal | [`components/ui/modal.tsx`](../apps/web/src/components/ui/modal.tsx) | Every dialog: forms, export/import, members, conflict. Centered above 640 px, full-screen below; `variant="side"` for the spot panel (`spots/Dialog.tsx` wraps it) | `title`, `onClose`, `size` (sm/md/lg), `variant` (center/side), `layer` (panel 20 / modal 40 / top 50), `footer`, `closeOnBackdrop`, `initialFocus`, `testId` |
+| Modal | [`components/ui/modal.tsx`](../apps/web/src/components/ui/modal.tsx) | Every dialog: forms, export/import, members, conflict. Centered above 640 px, full-screen below; `variant="side"` for the spot panel (`spots/Dialog.tsx` wraps it) | `title`, `onClose`, `size` (sm/md/lg/full; full is full-screen at every width), `headerExtra` (between title and close button), `onEscape` (Escape does this instead of `onClose`), `variant` (center/side), `layer` (panel 20 / modal 40 / top 50), `footer`, `closeOnBackdrop`, `initialFocus`, `testId` |
 | Menu | [`components/ui/menu.tsx`](../apps/web/src/components/ui/menu.tsx) | A trigger that opens a short list of actions or links (avatar menu) | `Menu`: `label`, `trigger`, `align`; children `MenuItem` (`onSelect`, `danger`) and `MenuLink` (`to`) |
 | Confirm | [`components/ui/confirm.tsx`](../apps/web/src/components/ui/confirm.tsx) | Any "are you sure?" question; never `window.confirm`. Use `danger` for destructive actions | `useConfirm()` returns `(opts: { title, message?, confirmLabel?, cancelLabel?, danger? }) => Promise<boolean>`; `ConfirmProvider` is mounted once in `App.tsx` |
 | Select | [`components/ui/select.tsx`](../apps/web/src/components/ui/select.tsx) | Choosing one of a few options; keeps the native picker | native select props plus `label`, `hideLabel`, `wrapperClassName` |
