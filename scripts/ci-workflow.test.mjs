@@ -254,6 +254,8 @@ test('T-50-04 the image job runs the smoke test on the built images', () => {
   const j = job('image')
   assert.match(j, /IMAGE_TAG: \$\{\{ github\.sha \}\}/)
   assert.match(j, /run: bash scripts\/image-smoke\.sh/)
+  // 80 and 443 can be taken on a runner; compose.test.mjs checks the real ports.
+  assert.match(j, /SMOKE_PORT: '18080'\n\s+SMOKE_TLS_PORT: '18443'/)
 })
 
 test('T-50-01 third-party actions of the image job are pinned by commit SHA', () => {

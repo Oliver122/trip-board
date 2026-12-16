@@ -442,7 +442,12 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           skip-setup-trivy: true
+      # Ports 80 and 443 can be taken on a runner: that stopped the deploy of
+      # step 58. Ports below 32768 are not handed out for outgoing connections.
       - name: Smoke test the images
+        env:
+          SMOKE_PORT: '18080'
+          SMOKE_TLS_PORT: '18443'
         run: bash scripts/image-smoke.sh
       # Only after the scan and the smoke test passed, and only on main.
       - name: Log in to GHCR
