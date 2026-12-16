@@ -9,7 +9,7 @@ Downloading a trip as a CSV, PDF or calendar (`.ics`) file, either the full list
 | C-EXP-01 | `GET /trips/:id/export?format=csv\|pdf\|ics` (any member, visitor included) returns the file as an attachment named `<trip-name-slug>-<yyyy-mm-dd>.<ext>` (date in the trip's timezone) with `cache-control: no-store`; a non-member gets 404 and an unknown `format` gets 400. <!-- R-14-02 --> | active | 14 | — | T-14-07, T-14-09 |
 | C-EXP-02 | The export accepts the same filter, search and sort query params as the spot list and runs them through the same shared list service, so `format=csv&cat=<kind>` contains exactly the spots the list returns, in the same order; an invalid param is 400. <!-- R-14-07 --> | active | 14 | — | T-14-04 |
 | C-EXP-03 | The export dialog offers the scope **Full list** (default) or **Current view** (labelled with the number of active filters, for example "Current view (2 filters)") and the formats CSV, PDF and Calendar, and downloads the chosen file. <!-- R-14-01 --> | active | 14 | — | T-14-09 |
-| C-EXP-04 | A successful export records one `export.download` activity event with the trip name and format in the same transaction. <!-- R-04-09 --> | active | 04 | — | — |
+| C-EXP-04 | A successful export records one `export.download` activity event with the trip name and format in the same transaction. <!-- R-04-09 --> | active | 04 | — | T-14-01 |
 | C-EXP-05 | A generated 500-spot trip exports in under 3 seconds. <!-- R-14-08 --> | active | 14 | — | T-14-08 |
 
 ## CSV
@@ -36,6 +36,5 @@ Downloading a trip as a CSV, PDF or calendar (`.ics`) file, either the full list
 
 ## Known gaps
 
-- C-EXP-04: no test proves the `export.download` activity event; no step file lists it (R-04-09, `apps/api/src/export/store.ts`).
 - C-EXP-01: R-14-02 names the file `japan-2026-<yyyy-mm-dd>.<ext>` as an example; the code derives the slug from the trip's name (`apps/api/src/export/names.ts`), and the rule describes that.
 - C-EXP-09: T-14-10 (the printed PDF looks clean, and the ICS imports into Google and Apple Calendar) is manual and only checked by hand.

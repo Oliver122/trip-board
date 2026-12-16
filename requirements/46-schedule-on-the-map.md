@@ -4,7 +4,7 @@
 **Depends on:** 11, 18, 19, 42
 **Result:** Open *Japan 2026* → *Schedule*. Bucket *Tokyo* opens into one group per day plus *Any day*; on the map each day of Tokyo has its own colour, its visits are pins numbered 1, 2, 3 joined by a dashed line, and a card per day ("Mon 13 Apr · 3 stops") sits over the map at that day's visits. Clicking a card fits the map to that day and fades the others. A visit's ⋯ → *Move to…* → another day moves its pin, number and line at once, and another member's open schedule follows without a reload.
 **Core:** C-PLAN-05, C-PLAN-10, C-PLAN-14, C-PLAN-21, C-PLAN-22, C-MAP-14, C-MAP-19, C-MAP-20
-**Status:** planned
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: a shared day model of the plan; day groups inside buckets; moving a visit to another day or entry (API and UI); drawing the plan on the shared map on the Schedule tab (day colours, numbered pins, day lines); floating day cards with day focus; seed data with dated visits.

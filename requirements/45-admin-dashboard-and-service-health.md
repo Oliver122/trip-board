@@ -4,7 +4,7 @@
 **Depends on:** 17, 44
 **Result:** After a deploy, `kill <api pid>` on the host and `/health` answers again within seconds (step 44's Result, now verified). `/admin` shows three charts (active users, activity by type, storage growth) plus a *Service health* panel: process start time, API starts per day, 5xx and 429 counts per day, and every housekeeping job with its last run, result and an overdue flag — each job with a *Run now* button that runs it at once.
 **Core:** C-ADMIN-28, C-ADMIN-34, C-OPS-56
-**Status:** planned
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: integrating step 44's core changes and verifying its Result on the host after a deploy; removing the signups-per-day, top-10-users and top-10-trips charts (UI, locale keys, and the `topUsers` / `topTrips` queries in `GET /admin/metrics`); new tables `ops_counters` and `job_runs`; counting API starts, 5xx and 429 responses; recording every housekeeping job run; `GET /admin/ops` and the dashboard *Service health* panel; `POST /admin/ops/jobs/:job/run`.

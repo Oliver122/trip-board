@@ -9,7 +9,7 @@ Who belongs to a trip and what they may do: the four trip roles (owner, board ad
 | C-MEMB-01 | `requireTripRole(min)` guards every trip-scoped route with the order visitor < planner < board admin < owner; a non-member gets 404 (never 403) so the trip's existence is not revealed, and a member below the minimum gets 403. <!-- R-04-05, R-26-09, R-28-01 --> | active | 04 | 26, 28 | T-04-07, T-28-01 |
 | C-MEMB-02 | A board admin (`trip_role` value `admin`) can do everything a planner can plus manage the trip's spot kinds, while members, invites and ownership transfer stay owner only. <!-- R-28-01, R-28-02 --> | active | 28 | — | T-28-02 |
 | C-MEMB-03 | Permissions on all routes follow the matrix in `docs/PROJECT_SCOPE.md` §5.6 (owner, board admin, planner, visitor, non-member), so every write route returns the same status for the same role. <!-- R-13-11, R-28-02 --> | active | 13 | 28 | T-13-10, T-28-02 |
-| C-MEMB-04 | Stored role strings are read through one `parseTripRole`; an unknown stored role is treated as a data error and falls back to `visitor` (least privilege) only at the one call site that needs a fallback (`roleOrVisitor`). <!-- R-26-09 --> | active | 26 | — | — |
+| C-MEMB-04 | Stored role strings are read through one `parseTripRole`; an unknown stored role is treated as a data error and falls back to `visitor` (least privilege) only at the one call site that needs a fallback (`roleOrVisitor`). <!-- R-26-09 --> | active | 26 | — | T-26-11 |
 
 ## Members
 
@@ -46,7 +46,6 @@ Who belongs to a trip and what they may do: the four trip roles (owner, board ad
 
 ## Known gaps
 
-- C-MEMB-04: no test proves the `parseTripRole` / `roleOrVisitor` fallback (R-26-09).
 - C-MEMB-13: R-13-02 asks for a use count in the invite list; step 28 replaced `uses` with `used_at`, so the code lists no use count (`packages/shared/src/members.ts` `inviteSchema`); the rule describes the code.
 - C-MEMB-15: expired or revoked codes are checked before the existing-member shortcut, so an existing member opening an expired code gets 410 instead of a redirect (`apps/api/src/members/store.ts` `joinTrip`); R-28-19 only promises the redirect for used and unused codes.
 - C-MEMB-17: T-13-14 (real Discord preview) is manual and has no report yet; the Open Graph HTML is only proven by the api tests.

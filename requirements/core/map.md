@@ -6,7 +6,7 @@ The one map of a trip: its style and labels, the region it fits and is limited t
 
 | ID | Rule | Status | Since | Changed by | Tests |
 | --- | --- | --- | --- | --- | --- |
-| C-MAP-01 | The base map is a low-saturation OpenFreeMap vector style (muted land, pale water, quiet labels), with a dark variant that follows the app theme. The container behind the canvas uses the theme's land color, so the first frame and a tile error never show a black box. <!-- R-05-01, R-18-33 --> | active | 05 | 18 | T-05-09 |
+| C-MAP-01 | The base map is a low-saturation OpenFreeMap vector style (muted land, pale water, quiet labels), with a dark variant that follows the app theme. Its fill layers are drawn in the order land, park, wood, water, building, so water is above parks and woods (the tiles' park layer includes marine reserves, which would otherwise paint the sea green): sea and lakes inside a protected area keep the theme's water colour, parks and woods on land keep the park colour, and buildings, roads and labels stay above the water. The container behind the canvas uses the theme's land color, so the first frame and a tile error never show a black box. <!-- R-05-01, R-18-33, R-52-01, R-52-02 --> | active | 05 | 18, 52 | T-05-09, T-52-01, T-52-02 |
 | C-MAP-02 | Place labels follow the app language: `name:de` / `name_de` in German, `name:en` / `name_en` in English, falling back to the local `name` when the tiles have no translation. <!-- R-05-06 --> | active | 05 | — | T-05-05 |
 | C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. Only the first view is fitted, so spots added later never move the map, a view in the URL hash (C-MAP-15) wins over fitting, and panning is limited to the bbox plus a 50 % margin on every side, clamped to the world. <!-- R-05-02, R-42-07 --> | active | 05 | 42 | T-05-01, T-05-02, T-42-05, T-19-08 |
 | C-MAP-04 | Attribution links to OpenFreeMap and OpenStreetMap (`rel="noopener noreferrer"`) are always visible in the map's bottom-left corner, and no control overlaps them: *Add new* sits above the attribution line at every width. <!-- R-05-07, R-42-09 --> | active | 05 | 42 | T-05-06, T-42-06 |
@@ -24,7 +24,7 @@ The one map of a trip: its style and labels, the region it fits and is limited t
 | C-MAP-11 | More than 30 close pins merge into a cluster bubble showing the count (Supercluster, radius 60 px, up to zoom 16); clicking a bubble zooms in by two levels, to zoom 16 at most. <!-- R-05-05 --> | active | 05 | — | T-05-09 |
 | C-MAP-12 | In add or edit mode a click on the map places the draft pin and the pin can be dragged; the new position fills the address by reverse geocoding. <!-- R-07-05 --> | active | 07 | — | T-07-02 |
 | C-MAP-13 | On the board, an owner, board admin or planner who right-clicks an empty point of the map opens the add panel with the draft pin there and the address from reverse geocoding; the browser's own menu is suppressed only in that case. A right-click on a pin, a cluster or a control starts nothing, and for visitors (and touch long-presses) the browser menu is untouched. <!-- R-25-01, R-25-02 --> | active | 25 | — | T-25-01, T-25-02, T-25-03 |
-| C-MAP-14 | Selecting a plan entry on the schedule fits the map to the entry's spots and highlights their pins; a selected list card on the board flies the map to its pin. <!-- R-11-05, R-18-10 --> | active | 11 | 18 | T-11-04 |
+| C-MAP-14 | Selecting a plan entry on the schedule fits the map to the entry's spots, highlights their pins and shows all its days at full opacity; a selected list card on the board flies the map to its pin. <!-- R-11-05, R-18-10, R-46-07 --> | active | 11 | 18, 46 | T-11-04, T-46-06 |
 
 ## View and lifetime
 
@@ -35,9 +35,22 @@ The one map of a trip: its style and labels, the region it fits and is limited t
 | C-MAP-17 | Switching tabs animates the same map in about 500 ms (instantly with `prefers-reduced-motion`): the schedule fits the trip region or the selected entry, the board returns to its last view or the trip region. Pins, highlights, draft pin and click handlers come from the active page, so a draft pin never carries over. <!-- R-18-30, R-18-31 --> | active | 18 | — | T-18-14, T-18-15, T-18-16 |
 | C-MAP-18 | While low data is on and the map has not been loaded, the board loads no map chunk, style or tiles: at ≥ 640 px the map area shows “Load the map? Uses about 2–5 MB.” with *Load map* / *Karte laden*; on the phone the board opens on *List*, and *Map* shows the same question with *Load map* and *Cancel* (back to *List*). Once loaded, or once low data is off, the map stays for the rest of the page's life. <!-- R-38-09 --> | active | 38 | — | T-38-09, T-38-14 |
 
+## The plan on the map
+
+| ID | Rule | Status | Since | Changed by | Tests |
+| --- | --- | --- | --- | --- | --- |
+| C-MAP-19 | While the Schedule tab is active the shared map draws the plan: each dated visit is a 28 px round pin in its day's colour with its stop number (a spot in several stops gets a pin for each), the stops of a day are joined in order by a dashed 3 px line in that colour, spots without a dated visit are faded to 40 %, and each numbered pin is a button labelled “<day>, stop <n>: <spot>” that selects its row in the list. Leaving the tab removes these layers and the board pins are as before. The 8 day colours are tokens with a light and a dark value, each at least 3:1 against the map's land colour and with white stop numbers at 4.5:1. When no visit has a date a non-blocking hint says “Give visits a day to see your route on the map”, and a plan change from another member redraws pins, numbers, lines and cards without a reload and keeps the map position. <!-- R-46-05, R-46-08, R-46-09 --> | active | 46 | — | T-46-05, T-46-07, T-46-08 |
+| C-MAP-20 | From 1024 px the map shows a card for each day at the centre of its stops (colour bar, “Mon 13 Apr · 3 stops”, the first three spot names), cards that would overlap are moved apart vertically, and a *Day cards* switch on the map hides them (kept in `localStorage` as `scheduleDayCards`, default on); below 1024 px there are no cards and pins and lines stay. Focusing a day (its card, its header in the list or a pin's day) fits the map to that day's stops (48 px padding, at most zoom 16), draws the other days' pins, lines and cards at 30 % opacity and scrolls the list to the day; Escape or a second click on the card ends the focus, and with `prefers-reduced-motion` the fit is instant. <!-- R-46-06, R-46-07, R-46-08 --> | active | 46 | — | T-46-06 |
+
+## Photos on the map
+
+| ID | Rule | Status | Since | Changed by | Tests |
+| --- | --- | --- | --- | --- | --- |
+| C-MAP-21 | While the Photobook tab is active every placed photo is a 40 px round thumbnail marker with a white ring on the shared map; markers cluster with a count, each is a button labelled “Photo <time>, <place>”, a click on a marker scrolls the book to its photo and highlights it, and a click on a photo in the book flies the map to its marker. Leaving the tab removes the markers. <!-- R-47-07 --> | active | 47 | — | T-47-06 |
+
 ## Known gaps
 
-- C-MAP-11: no automated test carries a T-ID for clustering; R-05-05 is only covered by the manual visual review T-05-09 (`apps/web/src/map/clusters.test.ts` exists without a tag).
+- C-MAP-11: no automated test has a T-ID of its own for clustering; R-05-05 is only covered by the manual visual review T-05-09, which `apps/web/src/map/clusters.test.ts` cites.
 - C-MAP-06: no test proves the zoom and locate buttons; T-05-03 only checks the 360 px list column and *Add new*.
-- C-MAP-01: R-05-01 and the dark variant are only checked by the manual review T-05-09.
+- C-MAP-01: R-05-01's muted palette and quiet labels are only checked by the manual review T-05-09; T-52-01 checks the layer order and the water and park colors in both themes and both languages.
 - C-MAP-13: R-25-01 names owners and planners; the code (`apps/web/src/pages/BoardPage.tsx`, `canEdit`) also lets board admins (R-28-01) right-click-add, and the rule describes the code.
