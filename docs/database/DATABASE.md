@@ -5,10 +5,10 @@ PostgreSQL 16. The reference DDL is [`schema.sql`](./schema.sql); [`checks.sql`]
 ```bash
 createdb tripboard_check
 psql -v ON_ERROR_STOP=1 -d tripboard_check -f schema.sql -f checks.sql
-# prints 62 lines "NOTICE:  ok   …", exits 0
+# prints 94 lines "NOTICE:  ok   …", exits 0 (expectedCheckCount in apps/api/src/db/checks.ts)
 ```
 
-The Drizzle schema in `apps/api/src/db/schema.ts` must produce the same tables, constraints and indexes. Triggers and views are added in a hand-written SQL migration, since Drizzle does not model them.
+`schema.sql` is the reference for the finished database; `pnpm db:check` migrates a scratch database and runs the checks. The migrations in `apps/api/drizzle` are plain SQL that `pnpm db:migrate` applies in file order (see §9). The Drizzle schema in `apps/api/src/db/schema.ts` describes the same tables for typed queries. Triggers and views are in the SQL migrations, since Drizzle does not model them.
 
 ---
 
@@ -508,20 +508,35 @@ Expected size is small (hundreds of spots per trip), so B-tree lat/lng is enough
 
 ## 8. Housekeeping jobs
 
+Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on timers, and an admin can run any of them from the dashboard (`POST /admin/ops/jobs/:job/run`, same function). Every run is recorded in `job_runs` (last start, finish, result, message), and the dashboard flags a job that is overdue.
+
 | Job | Schedule | Action |
 | --- | --- | --- |
-| Expired sessions | hourly | `DELETE FROM sessions WHERE expires_at < now()` |
-| Old invites | daily | delete invites expired or revoked > 90 days ago |
-| Geocode cache | daily | delete entries older than 30 days |
-| Blob deletions | every minute | drain `blob_deletions` (see above) |
-| Daily metrics | 00:05 UTC | `SELECT snapshot_daily_metrics(current_date - 1)` |
-| Activity retention | daily | delete `activity_events` older than 180 days |
-| Capacity warning | hourly | if `admin_storage_summary` is over `capacity_warn_pct`, show a banner in the admin area (and optionally post to a Discord webhook) |
+| `sessions` | hourly | `DELETE FROM sessions WHERE expires_at < now()` |
+| `invites` | daily | delete invites that expired or were revoked more than 90 days ago |
+| `geocode` | daily | delete `geocode_cache` entries older than 30 days |
+| `commons` | daily | delete `commons_cache` entries older than 7 days |
+| `activity` | daily | delete `activity_events` older than 180 days |
+| `blobs` | every minute | drain `blob_deletions` (see above) |
+| `metrics` | daily at 00:05 UTC | `snapshot_daily_metrics` for yesterday, then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, the capacity warnings to the webhook (at most one per resource and UTC day, kept in `webhook_notices`) |
+
+The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies.
 
 ---
 
 ## 9. Migrations
 
-- Drizzle Kit generates table migrations from `schema.ts`; one extra hand-written migration (`0001_rules.sql`) adds the triggers, views and the trigram index.
-- CI runs all migrations on an empty Postgres 16, then `checks.sql`. Both must pass.
-- Changes after release are additive first (add column → backfill → enforce), never destructive in one step.
+`apps/api/drizzle/`, applied in file order by `pnpm db:migrate` (and by the `migrate` container on every deploy). The first two were split from `schema.sql`; the rest add what each step needed. Changes after release are additive first (add column → backfill → enforce), never destructive in one step. CI runs all migrations on an empty Postgres 16, then `checks.sql`. Both must pass.
+
+| File | What it does |
+| --- | --- |
+| `0000_tables.sql` | The extensions (`pgcrypto`, `pg_trgm`), the first enums and the core tables |
+| `0001_rules.sql` | Triggers (`updated_at`, last owner, image and blob rules), `snapshot_daily_metrics`, the views and the trigram index |
+| `0002_webhook.sql` | `webhook_notices`: one row per warning kind and day, so a capacity warning goes out once a day |
+| `0003_spot_comments.sql` | `spot_comments` and `spot_comment_reads` (spot discussions) |
+| `0004_spot_kinds.sql` | The `admin` trip role, per-trip `spot_kinds` and `spot_kind_links`, single-use invites (`used_at`, `used_by`), new `spot_category` and `display_category` enums, `spots_view` with kinds |
+| `0005_kind_catalog.sql` | Eight presets and 64 symbols, per-trip kind limit (`max_kinds`), `kind_limit_requests` |
+| `0006_web_photos.sql` | `source_url`, `credit`, `license` on `images`; `commons_cache` |
+| `0007_file_size_limit.sql` | Per-file upload limit: `users.max_file_bytes`, `app_settings.default_max_file_bytes`, the quota view |
+| `0008_service_health.sql` | `ops_counters` and `job_runs` for the dashboard's service health |
+| `0009_photobook.sql` | Photobook: `images.spot_id` nullable, own point, `taken_at`, `place_source`, `caption`, the trip foreign key |
