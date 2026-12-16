@@ -1,5 +1,5 @@
 # Test report — Step 53 (2026-12-16)
-**Verdict:** OPEN — not final. Every automated row passed, but T-53-05 and T-53-12 are `ci` rows and nothing is pushed yet. They are open and need the pull request's CI run. Step 53 stays `planned`, and its own core changes (C-APP-23, C-APP-28, C-OPS-16 modify, C-OPS-72 add) are not applied.
+**Verdict:** PASS. The `ci` rows T-53-05 and T-53-12 passed in the run of pull request 57 (https://github.com/Oliver122/trip-board/actions/runs/49699745748, head `7bcb372`, `static`, `build`, all e2e jobs and `ci-passed` green). Step 53 is integrated, with its core changes applied (C-APP-23, C-APP-28, C-OPS-16 modified, C-OPS-72 added).
 
 | Check | Result |
 | --- | --- |
@@ -11,7 +11,7 @@
 | db:check | 94 passed |
 | e2e (Docker, all four browser projects, CI mode) | 245 passed, 4 skipped, 0 failed |
 
-The 4 skipped e2e tests are the German admin axe checks T-16-16 and T-17-15 in the Firefox and WebKit dev-login projects. No e2e file changed. The e2e run was made **before the last docs and requirements edits**, and it was not rerun.
+The 4 skipped e2e tests are the German admin axe checks T-16-16 and T-17-15 in the Firefox and WebKit dev-login projects. No e2e file changed. The e2e run was made **before the last docs and requirements edits**, and it was not rerun by hand; the full suite then passed in the CI run above.
 
 ## Definition of Done
 | ID | Type | Result | Note |
@@ -20,14 +20,14 @@ The 4 skipped e2e tests are the German admin axe checks T-16-16 and T-17-15 in t
 | T-53-02 | unit | pass | `apps/web/src/session.test.tsx` |
 | T-53-03 | unit | pass | `apps/web/src/api/upload.test.ts`, `apps/web/src/images/upload-messages.test.tsx`. Before/after evidence: `test-results/53/w2-before.txt` (18 passed). |
 | T-53-04 | unit | pass | `apps/web/src/structure-lint.test.ts` |
-| T-53-05 | ci | open, needs the pull request's CI run | `pnpm typecheck` and `pnpm deadcode` pass locally. |
+| T-53-05 | ci | pass | `static` job of https://github.com/Oliver122/trip-board/actions/runs/49699745748; the diff removes `PlanWrite` and the inline body types. |
 | T-53-06 | api | pass | `apps/api/src/http/id-params.test.ts`. Before/after evidence: `test-results/53/w1-before.txt` (4 passed) and `w1-after.txt` (10 passed). |
 | T-53-07 | api | pass | `apps/api/src/http/contract.test.ts` |
-| T-53-08 | e2e | pass | 245 passed, 4 skipped, 0 failed (see above). The run is older than the last docs edits. |
+| T-53-08 | e2e | pass | 245 passed, 4 skipped, 0 failed (see above). The full suite also passed in CI. |
 | T-53-09 | manual | pass | Checklist below. |
 | T-53-10 | unit | pass | `scripts/overview.test.mjs`, part of `pnpm test:req` (226 passed). No file outside `scripts` names this ID. |
 | T-53-11 | manual | pass | Tables below. |
-| T-53-12 | ci | open, needs the pull request's CI run | `pnpm req:check` passes locally. Steps 48 and 49 stay `planned` (see below). |
+| T-53-12 | ci | pass | `static` job of https://github.com/Oliver122/trip-board/actions/runs/49699745748. Steps 48 and 49 stay `planned` (see below). |
 
 ## T-53-09 checklist
 Run on 2026-12-16 against the worktree. Every line below was produced by `node test-results/53/w3-compare.mjs` (full output in `test-results/53/w3-compare-output.txt`); the route list comes from `node test-results/53/w3-routes.mjs`. Each line: what was compared, the command, the resulting difference.
@@ -92,10 +92,10 @@ Command: `python3 test-results/53/w4-counts.py` (counts `| active |` rows and `-
 | import.md | 19 / 4 | 19 / 4 |
 | live.md | 21 / 5 | 21 / 5 |
 | admin.md | 33 / 6 | 34 / 6 |
-| ops.md | 61 / 4 | 63 / 4 |
+| ops.md | 61 / 4 | 64 / 4 |
 
 
-After step 53's own C-OPS-72 is applied, `ops.md` will have 64 active rules and the overview number must be bumped (`python3 test-results/53/w4-counts.py --apply`).
+With step 54 (C-OPS-73) and C-OPS-72 `ops.md` now has 64 active rules, and the overview says the same.
 
 Six Known gaps were stale and are removed. C-EXP-04 (T-14-01), C-SPOT-03 (T-10-04), C-IMG-12 (T-08-11), C-MEMB-04 (T-26-11), C-DISC-24 (T-24-24) and C-HOME-04 (T-12-02) are proven by the named tests. C-HOME-08 stays open for the web ordering; the API order is proven by T-12-02. The gap counts above include these removals.
 
@@ -163,17 +163,17 @@ Steps 50 and 51 (already integrated): their reports now say which `ci` halves ar
 
 Other changes in `requirements/`: `**Status:** integrated 2026-12-16` in steps 45, 46, 47, 52; `## CI evidence (added 2026-12-16, step 53)` appended to reports 45–52; report 52 *Open items* updated; C-OPS-09 says 94 (`expectedCheckCount`), its *Known gaps* bullet too; *Known gaps* C-MAP-01 reworded (T-52-01 now checks layer order and colors in both themes) and C-MAP-11 (the file cites T-05-09). Six stale gaps were removed (see T-53-11). C-ADMIN-28 (open-streams figure) still has no test (`git grep open-streams e2e apps/web` finds only the component). `pnpm req:build` → 55 steps, 418 core rules; `pnpm req:check` OK; `pnpm test:req` 226 pass.
 
-Step 53's own core changes are not applied: C-APP-23, C-APP-28, C-OPS-16 (modify), C-OPS-72 (add). **After C-OPS-72 `ops.md` has 64 active rules**: bump the number in the overview with `python3 test-results/53/w4-counts.py --apply`.
+Step 53's own core changes were applied after the green run: C-APP-23, C-APP-28, C-OPS-16 (modified), C-OPS-72 (added).
 
 
 ## Open manual checks
 T-45-02, T-49-07, T-49-08, and the last box of T-52-02 (the *bridges* box). The ci halves of steps 50 and 51 are unproven: T-50-01 file listing and label, T-50-03 failing half, T-50-04 failing half, and T-51-01 `?url` half.
 
 ## Failures
-None. T-53-05 and T-53-12 are open (see above).
+None.
 
 ## Global DoD (G-1..G-10)
-- G-1: gap. T-53-05 and T-53-12 need the pull request's CI run.
+- G-1: ok. All tests passed; T-53-05 and T-53-12 in CI.
 - G-2: ok. lint, typecheck and test pass.
 - G-3: ok. No new route (step 53 changes no route).
 - G-4: ok. No new UI strings.
