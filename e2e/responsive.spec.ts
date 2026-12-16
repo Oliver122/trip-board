@@ -133,6 +133,7 @@ test('T-15-10 keyboard creates a spot, adds it to a bucket, and exports CSV', as
       .getByTestId('spot-list')
       .getByRole('button', { name: /Keyboard shrine/ }),
   ).toBeVisible()
+  await dialogClosed(page)
 
   await focusByKeyboard(page, page.getByRole('link', { name: 'Schedule' }))
   await page.keyboard.press('Enter')
@@ -150,6 +151,7 @@ test('T-15-10 keyboard creates a spot, adds it to a bucket, and exports CSV', as
   await focusByKeyboard(page, page.getByRole('button', { name: 'Save' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Add spot' })).toBeVisible()
+  await dialogClosed(page)
 
   await focusByKeyboard(page, page.getByRole('button', { name: 'Add spot' }))
   await page.keyboard.press('Enter')
@@ -161,6 +163,7 @@ test('T-15-10 keyboard creates a spot, adds it to a bucket, and exports CSV', as
   await focusByKeyboard(page, page.getByRole('button', { name: 'Add visit' }))
   await page.keyboard.press('Enter')
   await expect(page.getByText('Keyboard shrine').first()).toBeVisible()
+  await dialogClosed(page)
 
   await focusByKeyboard(
     page,
@@ -175,6 +178,14 @@ test('T-15-10 keyboard creates a spot, adds it to a bucket, and exports CSV', as
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe(`keyboard-trip-${tokyoDate()}.csv`)
 })
+
+/**
+ * Live updates can show a saved item before its dialog closes. Closing moves
+ * focus back to the button that opened it, so a Tab walk must not start earlier.
+ */
+async function dialogClosed(page: Page) {
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
 
 function tokyoDate(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
