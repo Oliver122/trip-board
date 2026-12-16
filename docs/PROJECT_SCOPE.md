@@ -61,7 +61,7 @@ Only libraries that are in a `package.json` are listed.
 | Images | S3-compatible blob storage (MinIO; `@aws-sdk/client-s3`) + `sharp` for resize/WebP | Small files, quota-friendly |
 | Export and import | CSV, PDF (`pdfkit`, server-rendered), `.ics`; the import parses CSV, GeoJSON and KML in the browser | See §8 |
 | Dev infra | Docker Compose: Postgres + MinIO (`docker-compose.yml`) | One command local setup |
-| Production | Docker Compose on one server (`deploy/compose.yaml`): `web` (nginx), `api`, `migrate`, `postgres`, `minio`; images built by CI | See the README |
+| Production | Docker Compose on one server (`deploy/compose.yaml`): `web` (nginx), `api`, `migrate`, `postgres`, `minio`; images built by CI; HTTPS behind Cloudflare once [`HTTPS.md`](HTTPS.md) is done | See the README |
 | Quality | Vitest, Playwright, ESLint, Prettier, knip, `pnpm req:check` | CI gates |
 | Monorepo | pnpm workspaces | `web`, `api`, `shared` |
 
@@ -107,7 +107,7 @@ trip-board/
 ├─ packages/shared/src/            # Zod schemas and types: admin, comments, errors, geocode,
 │                                  # google-maps, images, kinds, live, members, places,
 │                                  # plan-days, plans, regions, spot-query, spots, trips
-├─ deploy/                         # compose.yaml, nginx.conf, trip-board-deploy (production)
+├─ deploy/                         # compose.yaml, nginx.conf, nginx/ (site, TLS), trip-board-deploy (production)
 ├─ Dockerfile                      # builds the api and web images
 ├─ docker-compose.yml              # local postgres + minio
 ├─ e2e/                            # Playwright specs

@@ -4,7 +4,7 @@ This is the runbook for step 50 ([`requirements/50-containers-and-locked-down-ho
 
 > **Warning: openSUSE Leap 15.6 gets no security updates.** It has had none since 30 April 2026, so the automatic updates that `scripts/host-setup.sh` turns on do nothing there. Move the host to Leap 16 (or another supported system) **first**. `host-setup.sh` also runs on Leap 16 and on Debian 12 / Ubuntu (it uses `apt` there).
 
-**What changes.** Before: the server holds a checkout, runs the API as a systemd unit (`trip-board`), and serves the web app with nginx on the host. After: the server holds three files in `/opt/trip-board` (`compose.yaml`, `.env`, `IMAGE_TAG`), runs five containers, and CI sends only `compose.yaml` and `.env`. Postgres and MinIO keep their data: the volumes `trip-board_tripboard-postgres` and `trip-board_tripboard-minio` are reused, because the Compose project is still called `trip-board`.
+**What changes.** Before: the server holds a checkout, runs the API as a systemd unit (`trip-board`), and serves the web app with nginx on the host. After: the server holds three files in `/opt/trip-board` (`compose.yaml`, `.env`, `IMAGE_TAG`; since step 58 also the folder `tls`, see [`HTTPS.md`](HTTPS.md)), runs five containers, and CI sends only `compose.yaml` and `.env`. Postgres and MinIO keep their data: the volumes `trip-board_tripboard-postgres` and `trip-board_tripboard-minio` are reused, because the Compose project is still called `trip-board`.
 
 **Downtime.** Expect 15 to 30 minutes between step 5 (the old site stops) and the end of the first container deploy: after the merge, CI first builds, scans and tests the images, then deploys. Have the pull request green and up to date with `main` before you start, so the merge does not run the full test suite again. Pick a quiet time.
 
@@ -112,7 +112,7 @@ If `admin ok` does not appear, fix it from the root session. Only close it when 
 
 If the script stops with a message about `sshd`, it has left sshd as it was. Read the message: usually the main `/etc/ssh/sshd_config` sets a value before its `Include`.
 
-**Check:** `sudo ss -tlnp` shows `sshd`; the four commands above behave as written. From now on `ssh root@<host>` is refused, so nothing else can deploy until step 5. From your laptop, `nmap -p- <host>` (after step 5) shows only 22 and 80.
+**Check:** `sudo ss -tlnp` shows `sshd`; the four commands above behave as written. From now on `ssh root@<host>` is refused, so nothing else can deploy until step 5. From your laptop, `nmap -p- <host>` (after step 5) shows only 22, 80 and 443 (443 since step 58, see [`HTTPS.md`](HTTPS.md)).
 
 ## 5. Stop the old site and deploy
 
@@ -158,7 +158,7 @@ Run the T-50-09 checklist and write the result in `requirements/reports/50-repor
 
 1. `ssh root@<host>` and `ssh -o PubkeyAuthentication=no admin@<host>` are refused.
 2. `ssh deploy@<host> ls` runs the deploy script, not `ls`.
-3. `nmap -p- <host>` shows only 22 and 80.
+3. `nmap -p- <host>` shows only 22, 80 and 443 (443 since step 58).
 4. `docker compose ps` shows five services, `migrate` exited 0, the rest healthy.
 5. `sudo docker inspect -f '{{.Name}} user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}}' trip-board-api-1 trip-board-web-1` shows a non-root user and `ro=true`.
 6. Kill the API process: `sudo kill -9 "$(sudo docker inspect -f '{{.State.Pid}}' trip-board-api-1)"`. Within 20 seconds `curl http://<host>/api/health` answers 200 again. (`docker kill` counts as a stop by hand, so the restart policy may not bring the container back. Use `kill -9`.)
@@ -182,7 +182,7 @@ sudo rm -f docker-compose.yml package.json pnpm-lock.yaml pnpm-workspace.yaml RE
 ls -A        # only compose.yaml, .env and IMAGE_TAG are left
 ```
 
-The names above are examples: remove what the old deploy put there, and never `compose.yaml`, `.env` or `IMAGE_TAG`. Then delete the unused settings from step 1.6 and remove `/root/move-backup` on the server (`sudo rm -rf /root/move-backup`) (keep your laptop copy until you are sure).
+The names above are examples: remove what the old deploy put there, and never `compose.yaml`, `.env`, `IMAGE_TAG` or `tls` (the HTTPS certificate, since step 58). Then delete the unused settings from step 1.6 and remove `/root/move-backup` on the server (`sudo rm -rf /root/move-backup`) (keep your laptop copy until you are sure).
 
 The old nginx and unit file may have different names on your host; check `systemctl list-unit-files | grep -E 'trip|nginx'`.
 

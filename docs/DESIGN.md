@@ -590,7 +590,7 @@ flowchart LR
         Web["React SPA<br/>MapLibre · i18next<br/>calls only through src/api/"]
     end
     subgraph Server["One server (Docker Compose)"]
-        Nginx["web: nginx<br/>static app + /api proxy<br/>port 80 to 8080"]
+        Nginx["web: nginx<br/>static app + /api proxy<br/>ports 80 to 8080, 443 to 8443"]
         API["api: Fastify<br/>auth · role guard · quota · export · live events<br/>housekeeping jobs"]
         Migrate["migrate (one-shot)<br/>node dist/cli.mjs migrate"]
         PG[(postgres 16)]

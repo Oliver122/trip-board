@@ -19,6 +19,7 @@ import { URL, fileURLToPath } from 'node:url'
 // step 49 site). Runs the pinned nginx-unprivileged image the way compose does
 // (read-only, /tmp tmpfs, 64 MB) with a stub API reachable as `api`.
 const conf = fileURLToPath(new URL('../deploy/nginx.conf', import.meta.url))
+const confDir = fileURLToPath(new URL('../deploy/nginx', import.meta.url))
 const nginx =
   'nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e'
 const node =
@@ -141,6 +142,8 @@ before(
     const mounts = [
       '-v',
       `${conf}:/etc/nginx/conf.d/default.conf:ro`,
+      '-v',
+      `${confDir}:/etc/nginx/trip-board:ro`,
       '-v',
       `${html}:/usr/share/nginx/html:ro`,
     ]
@@ -388,6 +391,8 @@ test(
         `127.0.0.1:${port}:8080`,
         '-v',
         `${conf}:/etc/nginx/conf.d/default.conf:ro`,
+        '-v',
+        `${confDir}:/etc/nginx/trip-board:ro`,
         '-v',
         `${html}:/usr/share/nginx/html:ro`,
         nginx,

@@ -32,11 +32,33 @@ test('T-50-05 the file has the five services and the project name', () => {
   assert.match(text, /^name: trip-board$/m)
 })
 
-test('T-50-05 only web publishes a port: 80:8080', () => {
+// The entries under one four-space key of a service, comments left out.
+const entries = (svc, k) =>
+  (
+    services[svc].match(
+      new RegExp(`^ {4}${k}:\\n((?: {6}.*\\n)*)`, 'm'),
+    )?.[1] ?? ''
+  )
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+
+test('T-50-05 only web publishes ports: 80:8080 and 443:8443', () => {
   for (const n of names) {
     assert.equal(!!key(n, 'ports'), n === 'web', `${n} ports`)
   }
-  assert.match(services.web, /- '80:8080'/)
+  assert.deepEqual(entries('web', 'ports'), ["- '80:8080'", "- '443:8443'"])
+})
+
+test('T-58-01 web mounts the certificate folder read-only and gets WEB_ORIGIN only', () => {
+  assert.deepEqual(entries('web', 'volumes'), [
+    '- /opt/trip-board/tls:/etc/nginx/tls:ro',
+  ])
+  assert.deepEqual(entries('web', 'environment'), [
+    'WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is not set}',
+  ])
+  assert.match(services.web, /^ {4}read_only: true$/m)
+  assert.match(services.web, /^ {4}cap_drop: \[ALL\]$/m)
 })
 
 test('T-55-06 the api trusts exactly one proxy hop', () => {
