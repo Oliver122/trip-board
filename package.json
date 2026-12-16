@@ -44,15 +44,15 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@eslint/js": "^9.36.0",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "chrome-launcher": "^1.2.3",
     "concurrently": "^10.1.0",
-    "eslint": "^9.36.0",
-    "knip": "5.64.1",
+    "eslint": "^10.17.0",
+    "knip": "6.55.0",
     "lighthouse": "^13.8.0",
     "prettier": "^3.10.2",
-    "typescript": "^5.9.2",
+    "typescript": "^7.0.2",
     "typescript-eslint": "^8.75.0"
   }
 }
