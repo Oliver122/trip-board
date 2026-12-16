@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { URL, fileURLToPath } from 'node:url'
@@ -187,6 +188,47 @@ test('T-50-01 nothing is pushed on pull requests and the push comes last, after 
   assert.ok(at('name: Log in to GHCR') < at('name: Push the images'))
   assert.match(j, /password: \$\{\{ github\.token \}\}/)
   assert.match(j, /manifest inspect "\$image:\$GITHUB_SHA"/)
+})
+
+test('T-50-01 a failed image push is tried three times, and :<sha> is pushed last', () => {
+  const step = job('image').split('name: Push the images')[1]
+  const script = step.split('run: |\n')[1].replace(/^ {10}/gm, '')
+  // `fails` pushes fail before the first one works; `present` is on GHCR.
+  const run = (fails, present = '') => {
+    const stub = `
+      fails=${fails}
+      sleep() { :; }
+      docker() {
+        case "$1" in
+          manifest) [ "$3" = "${present}" ] ;;
+          push)
+            echo "push $2"
+            if [ "$fails" -gt 0 ]; then fails=$((fails - 1)); return 1; fi ;;
+        esac
+      }
+    `
+    const r = spawnSync('bash', ['-e', '-c', stub + script], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        API_IMAGE: 'api',
+        WEB_IMAGE: 'web',
+        GITHUB_SHA: 'abc',
+      },
+    })
+    return { status: r.status, pushes: r.stdout.match(/^push .*$/gm) ?? [] }
+  }
+  const all = ['push api:main', 'push api:abc', 'push web:main', 'push web:abc']
+  assert.deepEqual(run(0), { status: 0, pushes: all })
+  assert.deepEqual(run(2), {
+    status: 0,
+    pushes: ['push api:main', 'push api:main', ...all],
+  })
+  assert.deepEqual(run(3), {
+    status: 1,
+    pushes: ['push api:main', 'push api:main', 'push api:main'],
+  })
+  assert.deepEqual(run(0, 'api:abc'), { status: 0, pushes: all.slice(2) })
 })
 
 test('T-50-03 Trivy writes the table to the summary before the gate, and the gate ignores unfixed findings (R-50-04)', () => {

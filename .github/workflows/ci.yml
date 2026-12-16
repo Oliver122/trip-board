@@ -455,15 +455,25 @@ jobs:
       - name: Push the images
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
         run: |
+          # GHCR sometimes ends an upload with an error such as "unknown blob".
+          push() {
+            for try in 1 2 3; do
+              docker push "$1" && return
+              [ "$try" = 3 ] || sleep $((try * 15))
+            done
+            echo "::error::$1 could not be pushed in 3 tries."
+            return 1
+          }
           for image in "$API_IMAGE" "$WEB_IMAGE"; do
             # A :<sha> tag is never overwritten: a re-run keeps the first push.
             if docker manifest inspect "$image:$GITHUB_SHA" >/dev/null 2>&1; then
               echo "$image:$GITHUB_SHA already exists, not pushed again."
               continue
             fi
-            docker push "$image:$GITHUB_SHA"
+            # :<sha> goes last, so a re-run that finds it has nothing left to do.
             docker tag "$image:$GITHUB_SHA" "$image:main"
-            docker push "$image:main"
+            push "$image:main"
+            push "$image:$GITHUB_SHA"
           done
 
   ci-passed:
