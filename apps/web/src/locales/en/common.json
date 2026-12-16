@@ -1083,7 +1083,6 @@
     "cluster": "{{count}} photos",
     "toggleMap": "Map",
     "toggleBook": "Book",
-    "title": "Photobook",
     "loadError": "The photobook could not be loaded.",
     "empty": "No photos yet — drop your trip photos here",
     "noDate": "No date",
@@ -1091,8 +1090,6 @@
     "markerLabel": "Photo {{time}}, {{place}}",
     "notPlacedShort": "not placed",
     "notPlaced": "Not placed yet",
-    "notPlacedHint": "These photos have no place. Put them on the map or pick a spot.",
-    "openPhoto": "Open photo",
     "placeOnMap": "Place on map",
     "pickSpot": "Pick a spot",
     "placingHint": "Click where this photo was taken",
@@ -1106,13 +1103,10 @@
     "uploader": "Added by",
     "uploaderGone": "Unknown",
     "caption": "Caption",
-    "captionSave": "Save caption",
     "delete": "Delete photo",
     "spotPickerTitle": "Pick a spot",
     "spotPickerSearch": "Search spots",
     "spotPickerEmpty": "No spot matches.",
-    "dropLabel": "Drop your trip photos here or choose files",
-    "dropHint": "Up to {{max}} photos at once",
     "tooMany": "Only the first {{max}} photos were taken.",
     "upload": {
       "reading": "Reading your photos…",
@@ -1124,9 +1118,39 @@
       "done": "Uploaded",
       "failed": "Failed",
       "start": "Upload",
-      "clear": "Clear list",
       "withSkipped": " · {{count}} skipped",
-      "fileSize": " · {{size}}"
+      "fileSize": " · {{size}}",
+      "progress": "Uploading {{current}} of {{total}}",
+      "added_one": "{{count}} photo added",
+      "added_other": "{{count}} photos added",
+      "busy": "Wait until this upload is done, then add more photos."
+    },
+    "days": "Days",
+    "addPhotos": "Add photos",
+    "dropOverlay": "Drop photos to add them",
+    "cover": {
+      "photos_one": "{{count}} photo",
+      "photos_other": "{{count}} photos",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "places_one": "{{count}} place",
+      "places_other": "{{count}} places"
+    },
+    "withoutPlace_one": "{{count}} photo without a place",
+    "withoutPlace_other": "{{count}} photos without a place",
+    "showUnplaced": "Show",
+    "hideUnplaced": "Hide",
+    "deleteTitle": "Delete this photo?",
+    "deleteMessage": "It is removed for everyone, also from the gallery of its spot.",
+    "viewer": {
+      "previous": "Previous",
+      "next": "Next",
+      "counter": "{{position}} / {{total}}",
+      "announce": "{{position}} of {{total}}: {{label}}",
+      "showOnMap": "Show on map",
+      "editCaption": "Edit caption",
+      "addCaption": "Add caption",
+      "save": "Save"
     }
   }
 }

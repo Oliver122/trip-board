@@ -1,13 +1,12 @@
 // Justified collage (R-47-06): rows of about `target` px, aspect ratios kept,
-// every row but the last filling the width. Pure, so it is unit-tested.
+// every row but the last filling the width. Sizes are not rounded, so ratios
+// are exact. Pure, so it is unit-tested.
 
 type CollageItem = { id: string; ratio: number }
 
 type CollageCell = { id: string; width: number; height: number }
 
 type CollageRow = { height: number; cells: CollageCell[] }
-
-export const collageGap = 4
 
 function rowHeight(
   sumRatio: number,
@@ -22,7 +21,7 @@ export function layoutCollage(
   items: CollageItem[],
   width: number,
   target: number,
-  gap = collageGap,
+  gap: number,
 ): CollageRow[] {
   if (width <= 0 || target <= 0) return []
   const rows: CollageRow[] = []
@@ -32,18 +31,12 @@ export function layoutCollage(
   const flush = (stretch: boolean) => {
     if (row.length === 0) return
     const height = stretch ? rowHeight(sum, row.length, width, gap) : target
-    const used = width - gap * (row.length - 1)
-    let left = stretch ? used : Infinity
-    const cells = row.map((item, index) => {
-      const last = index === row.length - 1
-      const cell = Math.min(
-        left,
-        last && stretch ? left : Math.floor(item.ratio * height),
-      )
-      left -= cell
-      return { id: item.id, width: cell, height: Math.round(height) }
-    })
-    rows.push({ height: Math.round(height), cells })
+    const cells = row.map((item) => ({
+      id: item.id,
+      width: item.ratio * height,
+      height,
+    }))
+    rows.push({ height, cells })
     row = []
     sum = 0
   }
