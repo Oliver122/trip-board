@@ -3,22 +3,15 @@ import {
   planEntryUpdateSchema,
   planLinkSchema,
   planListSchema,
+  type AddPlanSpotInput,
+  type CreatePlanEntryInput,
+  type PatchPlanSpotInput,
+  type PatchPlanEntry,
   type PlanEntry,
   type PlanEntryUpdate,
   type PlanLink,
 } from '@tripboard/shared'
 import { request, requestJson } from '../api/http'
-
-export type PlanWrite = {
-  type?: 'bucket' | 'single'
-  title: string
-  date?: string
-  startDate: string
-  endDate: string | null
-  startTime: string | null
-  endTime: string | null
-  info: string | null
-}
 
 export async function listPlan(
   tripId: string,
@@ -32,7 +25,7 @@ export async function listPlan(
 
 export async function createPlanEntry(
   tripId: string,
-  body: PlanWrite,
+  body: CreatePlanEntryInput,
 ): Promise<PlanEntry> {
   return requestJson(`/api/trips/${tripId}/plan`, planEntrySchema, {
     method: 'POST',
@@ -42,7 +35,7 @@ export async function createPlanEntry(
 
 export async function updatePlanEntry(
   entryId: string,
-  body: PlanWrite,
+  body: PatchPlanEntry,
   expectedUpdatedAt?: string,
 ): Promise<PlanEntryUpdate> {
   return requestJson(`/api/plan/${entryId}`, planEntryUpdateSchema, {
@@ -59,12 +52,7 @@ export async function deletePlanEntry(entryId: string): Promise<void> {
 
 export async function addPlanSpot(
   entryId: string,
-  body: {
-    spotId: string
-    visitDate?: string | null
-    visitTime?: string | null
-    info?: string | null
-  },
+  body: AddPlanSpotInput,
 ): Promise<PlanLink> {
   return requestJson(`/api/plan/${entryId}/spots`, planLinkSchema, {
     method: 'POST',
@@ -93,7 +81,7 @@ export async function reorderPlanSpots(
 export async function movePlanSpot(
   entryId: string,
   linkId: string,
-  body: { planEntryId: string; visitDate: string | null },
+  body: PatchPlanSpotInput,
 ): Promise<PlanLink> {
   return requestJson(`/api/plan/${entryId}/spots/${linkId}`, planLinkSchema, {
     method: 'PATCH',

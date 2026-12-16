@@ -1,17 +1,17 @@
-import { spotSchema, type Spot, type SpotImportBody } from '@tripboard/shared'
-import { request } from '../api/http'
+import {
+  spotImportReplySchema,
+  type SpotImportInput,
+  type SpotImportReply,
+} from '@tripboard/shared'
+import { requestJson } from '../api/http'
 
-export async function importSpots(
+export function importSpots(
   tripId: string,
-  body: SpotImportBody,
-): Promise<{ created: number; spots: Spot[] }> {
-  const response = await request(`/api/trips/${tripId}/spots/import`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-  const json = (await response.json()) as { created: number; spots: unknown[] }
-  return {
-    created: json.created,
-    spots: json.spots.map((spot) => spotSchema.parse(spot)),
-  }
+  body: SpotImportInput,
+): Promise<SpotImportReply> {
+  return requestJson(
+    `/api/trips/${tripId}/spots/import`,
+    spotImportReplySchema,
+    { method: 'POST', body: JSON.stringify(body) },
+  )
 }

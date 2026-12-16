@@ -1,10 +1,10 @@
 import {
   defaultSpotListQuery,
+  type LiveChange,
   type PlanEntry,
   type Spot,
   type Trip,
 } from '@tripboard/shared'
-import type { LiveChange } from '../live/events'
 import { keepNewer } from '../live/keep-newer'
 import { useTripEvents } from '../live/use-trip-events'
 import { useTripKinds } from '../kinds/store'

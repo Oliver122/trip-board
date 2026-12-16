@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createEventBatcher, type LiveChange } from './events'
+import type { LiveChange } from '@tripboard/shared'
+import { createEventBatcher } from './events'
 
 const spot = (id: string, clientId: string | null): LiveChange => ({
   resource: 'spot',

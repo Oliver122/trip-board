@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { isAuth, requestJson } from './api/http'
 import { syncLocale } from './i18n'
 import { browserLanguages, detectLocale } from './lib/locale'
 
@@ -34,27 +35,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const load = async () => {
       try {
-        const response = await fetch('/api/me', {
-          credentials: 'include',
+        const user = await requestJson('/api/me', meResponseSchema, {
           signal: controller.signal,
         })
-        if (response.status === 401) {
+        await syncLocale(user.locale)
+        if (!controller.signal.aborted) setState({ status: 'ready', user })
+      } catch (error) {
+        if (controller.signal.aborted) return
+        if (isAuth(error)) {
           await syncLocale(detectLocale(undefined, browserLanguages()))
           if (!controller.signal.aborted) {
             setState({ status: 'anonymous', user: null })
           }
           return
         }
-        if (!response.ok) {
-          if (!controller.signal.aborted)
-            setState({ status: 'error', user: null })
-          return
-        }
-        const user = meResponseSchema.parse(await response.json())
-        await syncLocale(user.locale)
-        if (!controller.signal.aborted) setState({ status: 'ready', user })
-      } catch {
-        if (controller.signal.aborted) return
         setState({ status: 'error', user: null })
       }
     }

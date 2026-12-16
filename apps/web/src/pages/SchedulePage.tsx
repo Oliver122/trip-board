@@ -3,6 +3,7 @@ import {
   normalizePlanDraft,
   normalizeSpotLink,
   planEntrySchema,
+  type CreatePlanEntryInput,
   type PlanDraft,
   type PlanEntry,
   type PlanEntryType,
@@ -29,7 +30,6 @@ import {
   removePlanSpot,
   reorderPlanSpots,
   updatePlanEntry,
-  type PlanWrite,
 } from '../plan/client'
 import { moveLink } from '../plan/day-groups'
 import { buildPlanScene } from '../plan/plan-scene'
@@ -80,7 +80,7 @@ export function SchedulePage() {
   const [conflict, setConflict] = useState<{
     current: PlanEntry
     updatedByName: string
-    body: PlanWrite
+    body: CreatePlanEntryInput
   } | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToastState] = useState<ToastMessage | null>(null)
@@ -619,12 +619,12 @@ function draftFromEntry(entry: PlanEntry): PlanDraft {
 
 function planConflictRows(
   t: (key: string) => string,
-  mine: PlanWrite,
+  mine: CreatePlanEntryInput,
   theirs: PlanEntry,
 ): ConflictRow[] {
   const pairs: Array<[string, string, string]> = [
     [t('schedule.fieldTitle'), mine.title, theirs.title],
-    [t('schedule.startDate'), mine.startDate, theirs.startDate],
+    [t('schedule.startDate'), mine.startDate ?? '', theirs.startDate],
     [t('schedule.endDate'), mine.endDate ?? '', theirs.endDate ?? ''],
     [t('schedule.startTime'), mine.startTime ?? '', theirs.startTime ?? ''],
     [t('schedule.endTime'), mine.endTime ?? '', theirs.endTime ?? ''],
@@ -635,7 +635,7 @@ function planConflictRows(
     .map(([label, left, right]) => ({ label, mine: left, theirs: right }))
 }
 
-function writeBody(draft: PlanDraft): PlanWrite {
+function writeBody(draft: PlanDraft): CreatePlanEntryInput {
   const normalized = normalizePlanDraft(draft)
   return {
     type: normalized.type,

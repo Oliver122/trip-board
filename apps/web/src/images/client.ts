@@ -1,17 +1,16 @@
 import {
-  apiErrorBodySchema,
   fileSizeLimits,
   imageListSchema,
   imageSchema,
   photoSuggestionListSchema,
   quotaSchema,
-  type ApiErrorBody,
   type ImageList,
   type PhotoSuggestion,
   type Quota,
   type SpotImage,
 } from '@tripboard/shared'
 import { ApiError, request, requestJson } from '../api/http'
+import { uploadJson } from '../api/upload'
 
 export async function listImages(
   spotId: string,
@@ -39,54 +38,29 @@ export function imageSrc(url: string): string {
   return url.startsWith('/api/') ? url : `/api${url}`
 }
 
-function readErrorBody(text: string): ApiErrorBody | null {
-  try {
-    const parsed = apiErrorBodySchema.safeParse(JSON.parse(text))
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
-}
+/** Failures the gallery tells apart; any other upload failure is the generic one. */
+const uploadStatuses = new Set([401, 413, 503])
 
-export function uploadImage(
+export async function uploadImage(
   spotId: string,
   file: File,
   onProgress: (ratio: number) => void,
 ): Promise<SpotImage> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', `/api/spots/${spotId}/images`)
-    xhr.withCredentials = true
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        onProgress(event.loaded / event.total)
-      }
+  const body = new FormData()
+  body.append('file', file)
+  try {
+    return await uploadJson(
+      `/api/spots/${spotId}/images`,
+      body,
+      imageSchema,
+      onProgress,
+    )
+  } catch (error) {
+    if (error instanceof ApiError && uploadStatuses.has(error.status)) {
+      throw error
     }
-    xhr.onload = () => {
-      if (xhr.status === 401) {
-        reject(new ApiError(401))
-        return
-      }
-      if (xhr.status === 201) {
-        resolve(imageSchema.parse(JSON.parse(xhr.responseText)))
-        return
-      }
-      if (xhr.status === 503) {
-        reject(new Error('paused'))
-        return
-      }
-      if (xhr.status === 413) {
-        reject(new ApiError(413, readErrorBody(xhr.responseText)))
-        return
-      }
-      reject(new Error('upload'))
-    }
-    xhr.onerror = () => reject(new Error('upload'))
-    const body = new FormData()
-    body.append('file', file)
-    onProgress(0)
-    xhr.send(body)
-  })
+    throw new Error('upload')
+  }
 }
 
 export async function deleteImage(imageId: string): Promise<void> {
