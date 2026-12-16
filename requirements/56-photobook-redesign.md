@@ -4,7 +4,7 @@
 **Depends on:** 47, 53
 **Result:** open *Japan 2026* → *Photobook* on a desktop: the book fills the width, with a cover (trip name, dates, “4 photos”) and a page per day with one large photo and the captions printed under the photos. The day bar jumps to “18 Apr”. A click on a photo opens it full-screen, and the arrow keys go to the next one. *Map* brings the map next to the book, and *Add photos* or a drop anywhere on the page starts an upload.
 **Core:** C-APP-25, C-IMG-25, C-IMG-26, C-IMG-27, C-IMG-28, C-IMG-29, C-IMG-30, C-MAP-21
-**Status:** planned
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: the look and layout of `/trips/:id/photos` at all widths: cover, day pages, toolbar with day bar, map on demand, upload entry and review dialog, the *not placed* strip, the photo viewer.
