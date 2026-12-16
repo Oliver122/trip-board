@@ -26,6 +26,7 @@ Steps on parallel branches of the graph can be built in any order; the **Depends
 5. **Integrate:** apply the core changes to the core files, set `**Status:** integrated YYYY-MM-DD` and the `**Core:**` line in the step, run `pnpm req:build` and `pnpm req:check`.
 6. **Stack and PR:** every part of a run (step or `+` task) is committed as atomic, individually green commits on its own branch and opened as its own pull request, based on the previous part's branch (stacked PRs). The head agent pushes only green parts and never merges. `pnpm req:stack` plans branches and bases.
 7. **`/req-test-report NN`** writes `requirements/reports/NN-report.md`.
+8. **`pnpm req:integrate`** (in a herdr pane) merges the finished pull requests into `main` one after another: it brings each up to date, waits for `ci-passed`, merges and checks the deploy. It needs no agent until something conflicts or fails; then it starts a fresh `/req-integrate <pr>` worker in its own tab. Nothing else merges, and a draft pull request is left alone. `pnpm req:queue` shows the order.
 
 Step header, under the title:
 ```
