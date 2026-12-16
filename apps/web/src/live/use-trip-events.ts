@@ -1,5 +1,7 @@
 import {
   defaultSpotListQuery,
+  liveChangeSchema,
+  type LiveChange,
   type PlanEntry,
   type Trip,
 } from '@tripboard/shared'
@@ -12,11 +14,7 @@ import { listSpots } from '../spots/client'
 import { isNotFound } from '../api/http'
 import { getTrip } from '../trips/client'
 import { emitMembersRefresh } from './bus'
-import {
-  createEventBatcher,
-  type FoldedChanges,
-  type LiveChange,
-} from './events'
+import { createEventBatcher, type FoldedChanges } from './events'
 
 const debounceMs = 300
 const pollMs = 15_000
@@ -140,8 +138,15 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
         failures = 0
       }
       next.addEventListener('change', (event) => {
-        const data = JSON.parse((event as MessageEvent).data) as LiveChange
-        batcher.push(data)
+        // A change that is not JSON or not a change is skipped; the stream stays open.
+        try {
+          const data = liveChangeSchema.parse(
+            JSON.parse((event as MessageEvent<string>).data),
+          )
+          batcher.push(data)
+        } catch {
+          return
+        }
       })
       next.addEventListener('resync', () => {
         void loadAll().catch((error: unknown) => {

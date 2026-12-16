@@ -18,16 +18,20 @@ Companion to [`PROJECT_SCOPE.md`](./PROJECT_SCOPE.md). Wireframes are low-fideli
 | `cat-home` | Home spot | `#F5A524` (amber) | `#FFC53D` |
 | `accent` | Primary buttons, focus | `zinc-900` | `zinc-50` |
 
-Spot kinds (step 28) have no tokens: each trip stores a `#RRGGBB` color and one of 12 white symbols per kind, and the UI uses that stored color in light and dark mode alike (no dark variant; every kind color has at least 3:1 contrast against white, and `#3E63DD` / `#F5A524` are reserved for *Planned* and *Home*). The two preset kinds start as *Must go* `#E5484D` with `!` and *Maybe* `#30A46C` with `?`.
+Spot kinds (step 28) have no tokens: each trip stores a `#RRGGBB` color and one of 64 white symbols per kind, and the UI uses that stored color in light and dark mode alike (no dark variant; every kind color has at least 3:1 contrast against white, and `#3E63DD` / `#F5A524` are reserved for *Planned* and *Home*). A new trip starts with the kinds *Must go* `#E5484D` with `!`, *Maybe* `#30A46C` with `?`, *Food* and *Sights*; eight presets exist.
 
-Pins: circle with the kind color + the kind's white symbol (`!` must go, `?` maybe, then star, heart, food, coffee, camera, shopping, nature, temple, cat, dot), calendar planned, house home. A spot with two kinds gets a circle split vertically: left half the primary (first in kind order) kind's color, right half the second's, with the primary kind's symbol in the middle. The list strip splits the same way top / bottom, and the badge shows both names, each with its own dot. *Planned* and *Home* pins stay as they are, also for a spot with two kinds. The selected pin grows and gets a ring; hovering a list item does the same.
+Pins: circle with the kind color + the kind's white symbol (`!` must go, `?` maybe, and 62 more symbols chosen in the kind editor), calendar planned, house home. A spot with two kinds gets a circle split vertically: left half the primary (first in kind order) kind's color, right half the second's, with the primary kind's symbol in the middle. The list strip splits the same way top / bottom, and the badge shows both names, each with its own dot. *Planned* and *Home* pins stay as they are, also for a spot with two kinds. The selected pin grows and gets a ring; hovering a list item does the same.
 
 ---
 
 ## 2. Screen map
 
+Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
+
 ```mermaid
 flowchart LR
+    Home["/ Home<br/>API and database status"]
+    NotFound["* Not found<br/>link home"]
     Login["Login<br/>Continue with Discord"] --> Trips["My trips"]
     Join["/join/CODE"] -->|not logged in| Login
     Join -->|valid code| Board
@@ -38,14 +42,16 @@ flowchart LR
     Board --> SpotNew["Spot panel: add"]
     Board --> SpotEdit["Spot panel: edit / view"]
     Board --> Schedule["Schedule view"]
+    Board --> Photos["Photobook<br/>/trips/:id/photos"]
+    Share["/share<br/>Web Share Target"] -->|pick a trip| Board
     Board --> Members["Members & invites"]
     Board --> Export["Export dialog"]
-    Board --> Settings["Trip settings<br/>name, dates, map scope, home base"]
+    Board --> Settings["Trip settings<br/>name, dates, map scope, spot kinds"]
     Trips --> Account["Account<br/>language, quota usage,<br/>request more storage"]
     Trips -->|admins only| Admin["Admin area"]
     Admin --> ADash["Dashboard<br/>KPIs + graphs"]
     Admin --> AUsers["Users"] --> AUser["User detail<br/>extend storage, suspend, role"]
-    Admin --> ATrips["Trips"]
+    Admin --> ATrips["Trips"] --> ATrip["Trip detail"]
     Admin --> AAct["Activity feed"]
     Admin --> AStore["Storage<br/>DB + blob usage"]
     Admin --> AReq["Quota requests"]
@@ -61,7 +67,7 @@ flowchart LR
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ ◧ Trip Board   Japan 2026 ▾         [Board] [Schedule]     👥 4   EN|DE  (◉) │
+│ ◧ Trip Board   Japan 2026 ▾  [Board] [Schedule] [Photobook] 👥 4  EN|DE  (◉) │
 ├───────────────────────────────────────────────────┬──────────────────────────┤
 │                                                   │ Things to do        12   │
 │                                   ●               │ [🔍] [⚲ Filter] [⇅] [⇩] │
@@ -79,11 +85,11 @@ flowchart LR
 │                                                   │ └──────────────────────┘ │
 │  [ + Add new ]                         [+][-][⌖]  │ ☐ only visible on map    │
 └───────────────────────────────────────────────────┴──────────────────────────┘
- ▌ = category color strip    ⌂ = home spot    toolbar: search · filter · sort · export
+ ▌ = kind color strip    ⌂ = home spot    toolbar: search · filter · sort · export
 ```
 
-- The list shows spots inside the map viewport (toggle at the bottom turns this off).
-- Default sort is **scheduled first**: scheduled items by date/time, a divider, then the rest by category.
+- The list shows every spot that matches search and filters. The toggle at the bottom (the account setting *List follows map*, off by default) limits it to the map viewport.
+- Default sort is **scheduled first**: scheduled items by date/time, a divider, then the rest by kind order.
 - Hovering a card highlights its pin; clicking a pin scrolls to and highlights its card.
 
 ### 3.2 Toolbar popovers
@@ -92,7 +98,7 @@ flowchart LR
  Search ────────────────────     Filter ──────────────────────    Sort ─────────────────
 ┌──────────────────────────┐    ┌──────────────────────────────┐ ┌───────────────────────┐
 │ 🔍 ramen_                 │    │ Category                     │ │ ◉ Scheduled first     │
-│ searches title, address, │    │ [● Must go] [● Maybe]        │ │ ○ Date / time         │
+│ searches title, address, │    │ [● Must go] [● Food] […]   │ │ ○ Date / time         │
 │ info                     │    │ [● Planned] [● Home]         │ │ ○ Category            │
 └──────────────────────────┘    │ Status                       │ │ ○ A – Z               │
                                 │ ○ All ○ Scheduled ○ Not yet  │ │ ○ Newest              │
@@ -103,7 +109,7 @@ flowchart LR
                                 └──────────────────────────────┘
 ```
 
-Active filters show as removable chips under the toolbar: `Must go ✕` `“ramen” ✕`.
+The category chips are the trip's own spot kinds (any number can be on), followed by *Planned* and *Home*. Active filters show as removable chips under the toolbar: `Must go ✕` `“ramen” ✕`.
 
 ### 3.3 Spot panel (add / edit)
 
@@ -115,7 +121,7 @@ Active filters show as removable chips under the toolbar: `Must go ✕` `“rame
 │ [ 68 Fukakusa Yabunouchicho, Kyoto    ] [⧉]    │
 │   or click on the map to place the pin         │
 │ Category                     Status            │
-│ [ ● Must go            ▾ ]   📅 Planned (2)    │
+│ [● Must go] [● Food] [⌂ Home]   📅 Planned (2) │
 │ Info                                           │
 │ [ Opens 24h. Go before 7:00 to avoid crowds. ] │
 │ [                                            ] │
@@ -175,7 +181,7 @@ Active filters show as removable chips under the toolbar: `Must go ✕` `“rame
 └───────────────────────────────────────────┘
 ```
 
-Only the owner sees role dropdowns, remove buttons and the invite section.
+Only the owner sees role dropdowns, remove buttons and the invite section. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
 
 ### 3.6 Export dialog
 
@@ -376,29 +382,29 @@ sequenceDiagram
     W-->>U: open trip board
 ```
 
-### 4.2 Category and “Planned” status
+### 4.2 Kinds and “Planned” status
+
+A spot has one or two of its trip's kinds, or is a home spot. *Planned* is computed, never chosen.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> MustGo: created as Must go
-    [*] --> Maybe: created as Maybe
+    [*] --> Kinds: created with 1 or 2 kinds
     [*] --> Home: created as Home
-    MustGo --> Maybe: user changes category
-    Maybe --> MustGo: user changes category
-    MustGo --> Planned: added to first plan entry
-    Maybe --> Planned: added to first plan entry
-    Planned --> MustGo: removed from last entry (base = Must go)
-    Planned --> Maybe: removed from last entry (base = Maybe)
+    Kinds --> Kinds: user changes the kinds
+    Kinds --> Home: user picks Home (kinds cleared)
+    Home --> Kinds: user picks a kind (Home cleared)
+    Kinds --> Planned: added to first plan entry
+    Planned --> Kinds: removed from last entry (own kinds shown again)
     Home --> Home: can be in plans, stays Home
 ```
 
-Home spots keep their house icon even when they appear in a plan entry.
+A planned spot keeps its kinds; only the badge and pin show *Planned*. Home spots keep their house icon even when they appear in a plan entry.
 
 ### 4.3 Image upload with quota
 
 ```mermaid
 flowchart TD
-    A[User drops image in spot panel] --> B{Role is owner or planner?}
+    A[User drops image in spot panel] --> B{Role is planner, board admin or owner?}
     B -- no --> X1[403 Forbidden]
     B -- yes --> C{Type is jpg / png / webp / heic<br/>and size ≤ 10 MB?}
     C -- no --> X2[Error: unsupported or too large]
@@ -511,29 +517,39 @@ See [`database/DATABASE.md`](./database/DATABASE.md) for the full ER diagram, ta
 
 ## 6. Architecture
 
+Production runs on one server with Docker Compose (`deploy/compose.yaml`, images built from the `Dockerfile` by CI). Only `web` publishes a port.
+
 ```mermaid
 flowchart LR
     subgraph Browser
-        Web["React SPA<br/>MapLibre · TanStack Query · i18next"]
+        Web["React SPA<br/>MapLibre · i18next<br/>calls only through src/api/"]
     end
-    subgraph Server
-        API["Fastify API<br/>auth · role guard · quota · export"]
+    subgraph Server["One server (Docker Compose)"]
+        Nginx["web: nginx<br/>static app + /api proxy<br/>port 80 to 8080"]
+        API["api: Fastify<br/>auth · role guard · quota · export · live events<br/>housekeeping jobs"]
+        Migrate["migrate (one-shot)<br/>node dist/cli.mjs migrate"]
+        PG[(postgres 16)]
+        Blob[(minio<br/>S3-compatible)]
     end
-    Admin["Admin area (/admin)<br/>same SPA, admin layout, charts"] -- "REST, admin role" --> API
-    Web -- "REST + session cookie" --> API
+    Web -- "HTTP: app, /api/*, SSE" --> Nginx
+    Nginx -- "/api/ without the prefix" --> API
+    Migrate --> PG
+    API --> PG
+    API --> Blob
     Web -- "vector tiles" --> Tiles[(OpenFreeMap tiles)]
-    API --> PG[(PostgreSQL)]
-    API --> Blob[(S3-compatible blob storage)]
     API -- "cached, rate-limited" --> Nom[Nominatim geocoder]
+    API -- "photo suggestions" --> Commons[Wikimedia Commons]
     API -- OAuth2 --> Discord[Discord]
-    Jobs["Scheduled jobs<br/>metrics, cleanup, capacity warning"] --> PG
+    API -- "capacity warnings, requests" --> Hook[Discord webhook]
 ```
+
+The admin area (`/admin`) is the same SPA with its own layout; its API routes need the platform admin role. The housekeeping jobs run inside the API process on timers.
 
 ---
 
 ## Components
 
-Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, `fetch(` outside `api/`, and `navigator.clipboard` or `execCommand` outside `lib/copy-text.ts`.
+Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, a checkbox list for a trip's kinds, `navigator.clipboard` or `execCommand` outside `lib/copy-text.ts`, and, outside `apps/web/src/api/`, on `fetch(`, `new XMLHttpRequest` and `.json()`, each reported with the file name. There is no allow-list: every call goes through `request`, `requestJson` or `uploadJson` in `api/`, and the reply is parsed with a schema from `packages/shared`.
 
 | Component | File | Use when | Props summary |
 | --- | --- | --- | --- |
@@ -543,6 +559,10 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Confirm | [`components/ui/confirm.tsx`](../apps/web/src/components/ui/confirm.tsx) | Any "are you sure?" question; never `window.confirm`. Use `danger` for destructive actions | `useConfirm()` returns `(opts: { title, message?, confirmLabel?, cancelLabel?, danger? }) => Promise<boolean>`; `ConfirmProvider` is mounted once in `App.tsx` |
 | Select | [`components/ui/select.tsx`](../apps/web/src/components/ui/select.tsx) | Choosing one of a few options; keeps the native picker | native select props plus `label`, `hideLabel`, `wrapperClassName` |
 | Chip group | [`components/ui/chip-group.tsx`](../apps/web/src/components/ui/chip-group.tsx) | Choosing any number of options from a few or many (filter categories, a spot's kinds, the import kind): toggle chips with `aria-pressed`, color dot or symbol, label and count. Never a checkbox list for a trip's kinds (guarded in `structure-lint.ts`) | `options` (`value`, `label`, `mark`, `count`, `disabled`), `value`, `onChange`, `label`, `max` + `maxHint` (unpressed chips disabled at the max), `searchLabel` (search field appears above 8 options); Tab enters the group, arrows move, Space/Enter toggle |
+| Empty state | [`components/ui/empty-state.tsx`](../apps/web/src/components/ui/empty-state.tsx) | A whole-page empty or error block (`EmptyState` of `states.tsx` is the small in-page one): not found, an invalid invite, the phone admin notice. One heading, one line, one primary button of at least 44 px | `title`, `body`, `action`, `testId` |
+| Switch | [`components/ui/switch.tsx`](../apps/web/src/components/ui/switch.tsx) | An on/off setting: a `role="switch"` button in a label row of at least 44 px; the whole row toggles it | `checked`, `onChange`, `children` (the label), `disabled`, `testId` |
+| Setting row | [`components/ui/setting-row.tsx`](../apps/web/src/components/ui/setting-row.tsx) | A choice setting (theme, language, low data) as a row that opens its options as a radio list; `SettingControlRow` shows the control inline | `label`, `hint`, `value`, `options`, `onChange` |
+| Hover classes | [`components/ui/hover.ts`](../apps/web/src/components/ui/hover.ts) | The one set of hover classes (`hoverClass.item`, `.secondary`, …); a lint fails a clickable element without one | not a component: class names |
 | Notice | [`components/notice.tsx`](../apps/web/src/components/notice.tsx) | Inline form feedback: `FieldError` under a field, `ErrorNotice` for a failed action | `message`, optional `id` / retry handler |
 | Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
@@ -554,68 +574,66 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 
 ## 7. Translation files
 
-`apps/web/src/locales/en/common.json`
+`apps/web/src/locales/en/common.json` and `de/common.json` hold every user-visible string under namespaced keys (`board`, `trips`, `members`, `invite`, `category`, `kinds`, `admin`, `photobook`, and others). Both files have the same keys; a test fails when they differ. An excerpt:
+
+`en/common.json`
 
 ```json
 {
   "board": {
     "thingsToDo": "Things to do",
     "addNew": "Add new",
-    "onlyVisible": "Only visible on map",
-    "unscheduled": "Unscheduled"
+    "onlyVisible": "Only visible on map"
   },
   "category": {
-    "must_go": "Need to go there",
-    "maybe": "Maybe go there",
+    "must-go": "Must go",
+    "maybe": "Maybe",
     "planned": "Planned",
-    "home": "Home spot"
-  },
-  "spot": {
-    "title": "Title",
-    "address": "Address",
-    "info": "Info",
-    "infoPlaceholder": "e.g. opens at 12, closed Mondays",
-    "photos": "Photos",
-    "quota": "{{images}}/{{maxImages}} · {{mb}} MB"
+    "home": "Home"
   },
   "invite": {
     "expiresIn_one": "expires in {{count}} day",
     "expiresIn_other": "expires in {{count}} days",
     "expired": "This invite has expired. Ask the trip owner for a new link."
   },
-  "role": { "owner": "Owner", "planner": "Planner", "visitor": "Visitor" }
+  "trips": {
+    "roles": {
+      "owner": "Owner",
+      "admin": "Board admin",
+      "planner": "Planner",
+      "visitor": "Visitor"
+    }
+  }
 }
 ```
 
-`apps/web/src/locales/de/common.json`
+`de/common.json`
 
 ```json
 {
   "board": {
     "thingsToDo": "Aktivitäten",
     "addNew": "Neu hinzufügen",
-    "onlyVisible": "Nur auf der Karte sichtbare",
-    "unscheduled": "Nicht eingeplant"
+    "onlyVisible": "Nur auf der Karte sichtbar"
   },
   "category": {
-    "must_go": "Muss ich hin",
+    "must-go": "Muss hin",
     "maybe": "Vielleicht",
-    "planned": "Eingeplant",
+    "planned": "Geplant",
     "home": "Unterkunft"
-  },
-  "spot": {
-    "title": "Titel",
-    "address": "Adresse",
-    "info": "Info",
-    "infoPlaceholder": "z. B. öffnet um 12, montags geschlossen",
-    "photos": "Fotos",
-    "quota": "{{images}}/{{maxImages}} · {{mb}} MB"
   },
   "invite": {
     "expiresIn_one": "läuft in {{count}} Tag ab",
     "expiresIn_other": "läuft in {{count}} Tagen ab",
     "expired": "Diese Einladung ist abgelaufen. Bitte den Reise-Owner um einen neuen Link."
   },
-  "role": { "owner": "Owner", "planner": "Planer", "visitor": "Gast" }
+  "trips": {
+    "roles": {
+      "owner": "Besitzer",
+      "admin": "Board-Admin",
+      "planner": "Planer",
+      "visitor": "Besucher"
+    }
+  }
 }
 ```

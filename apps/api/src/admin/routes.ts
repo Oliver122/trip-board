@@ -10,6 +10,8 @@ import {
   adminKindLimitSchema,
   adminTripListSchema,
   adminUserDetailSchema,
+  okReplySchema,
+  openStreamsSchema,
   adminUserListSchema,
   appSettingsSchema,
   auditListSchema,
@@ -127,7 +129,7 @@ export function registerAdminRoutes(
   app.get('/admin/streams', async (request, reply) => {
     const user = await admin(request, reply)
     if (!user) return
-    return { openStreams: app.tripHub.openCount() }
+    return openStreamsSchema.parse({ openStreams: app.tripHub.openCount() })
   })
 
   app.get('/admin/stats', async (request, reply) => {
@@ -494,7 +496,7 @@ export function registerAdminRoutes(
       hooks,
     )
     if (!result.ok) return sendError(reply, result.status, result.error)
-    return { ok: true }
+    return okReplySchema.parse({ ok: true })
   })
 
   app.post('/admin/kind-limit-requests/:id/reject', async (request, reply) => {
@@ -516,7 +518,7 @@ export function registerAdminRoutes(
       hooks,
     )
     if (!result.ok) return sendError(reply, result.status, result.error)
-    return { ok: true }
+    return okReplySchema.parse({ ok: true })
   })
 
   app.get('/admin/settings', async (request, reply) => {

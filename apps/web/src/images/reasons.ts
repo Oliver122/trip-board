@@ -39,8 +39,5 @@ export function photoErrorMessage(error: unknown, t: TFunction): string {
     if (error.status === 503) return t('board.uploadsPaused')
     return t('board.imageError')
   }
-  const code = error instanceof Error ? error.message : ''
-  if (code === 'paused') return t('board.uploadsPaused')
-  if (code === 'quota') return t('board.imageLimit')
   return t('board.imageError')
 }

@@ -2,7 +2,7 @@ import { apiErrorBodySchema, type ApiErrorBody } from '@tripboard/shared'
 import { writeInit } from './write'
 
 /** Structural subset of a zod schema, so the web app needs no direct zod dependency. */
-type Schema<T> = { parse: (data: unknown) => T }
+export type Schema<T> = { parse: (data: unknown) => T }
 
 export class ApiError extends Error {
   readonly status: number
@@ -21,10 +21,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The error body of a failed reply, or null when it is not one. */
+export function parseErrorBody(raw: unknown): ApiErrorBody | null {
+  const parsed = apiErrorBodySchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
 async function readBody(response: Response): Promise<ApiErrorBody | null> {
   try {
-    const parsed = apiErrorBodySchema.safeParse(await response.json())
-    return parsed.success ? parsed.data : null
+    return parseErrorBody(await response.json())
   } catch {
     return null
   }

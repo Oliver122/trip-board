@@ -18,7 +18,8 @@ import { Select } from '../components/ui/select'
 import { useDataSaver } from '../lib/data-saver'
 import { onMembersRefresh } from '../live/bus'
 import { useSession } from '../session'
-import { isAuth, request } from '../api/http'
+import { isAuth } from '../api/http'
+import { getTrip } from '../trips/client'
 import { DialogFrame } from '../trips/CreateTripDialog'
 import { roleName } from '../trips/TripCard'
 import {
@@ -67,11 +68,8 @@ export function MembersDialog({
     setError('')
     void (async () => {
       try {
-        const tripResponse = await request(`/api/trips/${tripId}`, {
-          signal: controller.signal,
-        })
-        const trip = (await tripResponse.json()) as { role?: TripRole }
-        const nextRole = trip.role ?? 'visitor'
+        const trip = await getTrip(tripId, controller.signal)
+        const nextRole = trip.role
         const nextMembers = await listMembers(tripId, controller.signal)
         const nextInvites =
           nextRole === 'owner'

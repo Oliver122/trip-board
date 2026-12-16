@@ -57,3 +57,14 @@ None.
 - G-8: ok — README, `.env.example`, `deploy.env.example`, `docs/SYSTEM_OVERVIEW.md`, `docs/SERVER_MOVE.md` updated.
 - G-9: ok — no schema change; `db:check` 94 passed.
 - G-10: ok — no user writes added.
+
+## CI evidence (added 2026-12-16, step 53)
+Step 50 is integrated. The runs that cover its `ci` tests:
+
+| Test | Run | What it shows |
+| --- | --- | --- |
+| T-50-01, first half | [49642633767](https://github.com/Oliver122/trip-board/actions/runs/49642633767) | Pull request 34, head `9213ff6`: the `image` job builds both targets; *Log in to GHCR* and *Push the images* are skipped, nothing is pushed |
+| T-50-01, GHCR half | [49646177790](https://github.com/Oliver122/trip-board/actions/runs/49646177790) | Merge on `main` (`2ccf422`): the `image` job pushed `trip-board-api:<sha>` and `trip-board-web:<sha>` (tags not listed here, not checked against the registry) |
+| T-50-01, file listing | none | **Not proven in CI.** No workflow step lists `/app`, runs `id -u` or checks the `revision` label; the local result in this report is the only evidence |
+| T-50-03 | [49642633767](https://github.com/Oliver122/trip-board/actions/runs/49642633767) | The *Gate the api image* and *Gate the web image* steps pass. **The failing half is not proven:** no `image` job has failed, so no run shows the job failing on a fixed `HIGH` vulnerability and naming the CVE |
+| T-50-04 | [49642633767](https://github.com/Oliver122/trip-board/actions/runs/49642633767), [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | *Smoke test the images* passes (`ok /@vite/client is 404`, `Image smoke test passed.`). **The failing half is not proven:** no run has the smoke test failing |

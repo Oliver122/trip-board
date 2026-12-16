@@ -39,3 +39,13 @@ Not step-46 defects; re-run after installing the webkit deps (or via `pnpm test:
 - G-8: ok — docs modified (PROJECT_SCOPE, SYSTEM_OVERVIEW, DATABASE)
 - G-9: ok — no schema change
 - G-10: ok — `plan.spot_move` asserted in T-46-03
+
+## CI evidence (added 2026-12-16, step 53)
+Rule: a step is integrated when all its tests except `manual` ones have passed. Step 46 has no `ci` or `manual` test.
+
+| Tests | Run | What it shows |
+| --- | --- | --- |
+| T-46-01 to T-46-09 | [45283882871](https://github.com/Oliver122/trip-board/actions/runs/45283882871) | Pull request 28, head `39aeadc`: `static`, `build`, `e2e` on chromium, firefox, webkit and mobile, and `ci-passed` green. The 41 WebKit failures of this report were local (missing system libraries); WebKit passed here |
+| the merge | [46953398263](https://github.com/Oliver122/trip-board/actions/runs/46953398263) | `main` at `3070cc7`: all jobs and `deploy` green |
+
+Open manual checks: none.

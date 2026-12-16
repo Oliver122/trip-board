@@ -138,10 +138,7 @@ export function Gallery({
       await work()
       await refresh()
     } catch (reason) {
-      if (
-        (reason instanceof Error && reason.message === 'paused') ||
-        (reason instanceof ApiError && reason.status === 503)
-      ) {
+      if (reason instanceof ApiError && reason.status === 503) {
         setUploadsEnabled(false)
       }
       setError(photoErrorMessage(reason, t))

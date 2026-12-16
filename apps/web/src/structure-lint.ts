@@ -2,13 +2,6 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const fetchAllowList = [
-  'session.tsx',
-  'use-locale.ts',
-  'pages/LoginPage.tsx',
-  'dev-login.tsx',
-]
-
 // Files whose category section must pick kinds with the chip group (R-29-15).
 const kindPickerFiles = [
   'spots/SpotToolbar.tsx',
@@ -48,12 +41,13 @@ export function structureViolations(source: string, file: string): string[] {
   if (/<select\b/.test(source) && file !== 'components/ui/select.tsx') {
     found.push('<select')
   }
-  if (
-    /\bfetch\(/.test(source) &&
-    !file.startsWith('api/') &&
-    !fetchAllowList.includes(file)
-  ) {
-    found.push('fetch(')
+  // Every call goes through src/api/ (R-53-04).
+  if (!file.startsWith('api/')) {
+    if (/\bfetch\(/.test(source)) found.push('fetch(')
+    if (/\bnew\s+XMLHttpRequest\b/.test(source)) {
+      found.push('new XMLHttpRequest')
+    }
+    if (/\.json\(\)/.test(source)) found.push('.json()')
   }
   if (
     /\bnavigator\.clipboard\b|\bexecCommand\b/.test(source) &&

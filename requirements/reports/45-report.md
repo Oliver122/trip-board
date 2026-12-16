@@ -39,3 +39,13 @@ None.
 - G-8: ok (docs and requirements modified)
 - G-9: ok (migration 0008, schema.sql and checks.sql updated, 86 checks pass)
 - G-10: n/a (admin run-now writes `admin_audit_log`, covered by T-45-11)
+
+## CI evidence (added 2026-12-16, step 53)
+Rule: a step is integrated when all its tests except `manual` ones have passed. Step 45 has no `ci` test.
+
+| Tests | Run | What it shows |
+| --- | --- | --- |
+| T-45-03 to T-45-11 (e2e, unit, api, db) | [43829990236](https://github.com/Oliver122/trip-board/actions/runs/43829990236) | Pull request 26, head `7886b1f`: `static` (migrate, `db:check`, lint, `req:check`, typecheck, `pnpm test`), `build`, all e2e projects and `ci-passed` green |
+| the merge | [44706751110](https://github.com/Oliver122/trip-board/actions/runs/44706751110) | `main` at `d74318a`: `pr-verified` and `ci-passed` green, `deploy` failed (host); [44710144539](https://github.com/Oliver122/trip-board/actions/runs/44710144539) (pull request 27) is the next green run on `main`, with `deploy` green |
+
+Still open (manual): T-45-02, the `kill <api pid>` check on the host, was not run and is not recorded anywhere. Step 45 is integrated 2026-12-16 with this check open.

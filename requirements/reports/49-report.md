@@ -55,3 +55,14 @@ None.
 - G-10: ok, no new user writes
 
 Decision recorded: cookies get `Secure` only when `NODE_ENV=production` and `WEB_ORIGIN` is https (`apps/api/src/auth/cookies.ts`, tested in `secure-cookie.test.ts`). The step's Out scope says the cookie still travels over plain HTTP, so check that the requirement text matches.
+
+## CI evidence (added 2026-12-16, step 53)
+Rule: a step is integrated when all its tests except `manual` ones have passed. Step 49 stays `planned`: one `ci` test is not proven.
+
+| Test | Run | What it shows |
+| --- | --- | --- |
+| T-49-01 | [49398500833](https://github.com/Oliver122/trip-board/actions/runs/49398500833), [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | The `build` job's step *Start the production build and check /health* is green: `scripts/ci-start-check.sh` gets `ok` from `/health` and fails when a `vite`, `tsx` or `esbuild` process runs |
+| T-49-06, stub part | none needed | `scripts/uptime.test.mjs` (8 tests) passes in `pnpm test` of every `static` job |
+| T-49-06, `workflow_dispatch` part | none | **Not proven.** `gh run list --workflow uptime.yml` shows one run, [49583826590](https://github.com/Oliver122/trip-board/actions/runs/49583826590), a green scheduled one. No run was started by hand and none failed, so no run shows the workflow failing against a stopped API or posting one Discord message |
+
+Open manual checks: T-49-07 (new server) and T-49-08 (rebuild and rotation), both unticked above. Needed to integrate: *Uptime* by `workflow_dispatch` against a stopped API, twice, then once after a green run.

@@ -49,3 +49,15 @@ Not step 48 defects. From the head agent's full run `pnpm test:e2e --project chr
 - G-8: ok (I-33 updated; check that README/docs mention `pnpm deadcode`)
 - G-9: ok, no schema change; checks.sql not run
 - G-10: ok, no new writes
+
+## CI evidence (added 2026-12-16, step 53)
+Rule: a step is integrated when all its tests except `manual` ones have passed. Step 48 stays `planned`: one `ci` test is not proven.
+
+| Test | Run | What it shows |
+| --- | --- | --- |
+| T-48-03 | [49675996437](https://github.com/Oliver122/trip-board/actions/runs/49675996437), then [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | Pull request 54 (step 52): the first run had one flaky test, `T-15-10` in the Firefox job (`1 flaky`), which failed that job and `ci-passed`; after the test was fixed the next run is green. This is a real flaky test, not a throwaway spec, and the job that failed is Firefox, not Chromium. I did not find the *flaky* line in the `e2e-report` log, so that part of the row is not seen |
+| T-48-06 | [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | `static` runs `pnpm req:check` and passes |
+| T-48-08, first half | [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | `static` runs `pnpm deadcode` and passes |
+| T-48-08, second half | none | **Not proven.** No run has `pnpm deadcode` failing on an unused export. Every `static` job that failed since the step was merged failed elsewhere (stale `INDEX.md` in [47081007275](https://github.com/Oliver122/trip-board/actions/runs/47081007275), `typescript-eslint` against TypeScript 7 in the `static` job of [49676536075](https://github.com/Oliver122/trip-board/actions/runs/49676536075), a Microsoft apt source in [49646350159](https://github.com/Oliver122/trip-board/actions/runs/49646350159) and [49646376133](https://github.com/Oliver122/trip-board/actions/runs/49646376133), a type error in [49649585193](https://github.com/Oliver122/trip-board/actions/runs/49649585193)); in the other failed runs `pnpm deadcode` printed nothing. |
+
+Open manual checks: none. Needed to integrate: a pull request with a throwaway unused export that turns `static` red.

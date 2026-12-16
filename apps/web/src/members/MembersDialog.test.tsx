@@ -21,11 +21,9 @@ vi.mock('./client', async (importOriginal) => ({
     },
   ]),
 }))
-vi.mock('../api/http', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/http')>()),
-  request: vi.fn().mockResolvedValue({
-    json: () => Promise.resolve({ role: 'owner' }),
-  }),
+vi.mock('../trips/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../trips/client')>()),
+  getTrip: vi.fn().mockResolvedValue({ role: 'owner' }),
 }))
 const reload = vi.fn()
 vi.mock('../session', () => ({ useSession: () => ({ reload }) }))

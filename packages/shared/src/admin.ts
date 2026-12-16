@@ -485,6 +485,13 @@ export const adminStorageSchema = z.object({
 
 export type AdminStorage = z.infer<typeof adminStorageSchema>
 
+/** Reply of `GET /admin/streams` (R-53-01). */
+export const openStreamsSchema = z.object({
+  openStreams: z.number().int().nonnegative(),
+})
+
+export type OpenStreams = z.infer<typeof openStreamsSchema>
+
 /** More than two calendar years, inclusive of leap days. */
 export const metricsMaxSpanDays = 731
 

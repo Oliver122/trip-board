@@ -31,7 +31,7 @@ import {
   type MemberFailure,
 } from './store.js'
 import { sendError } from '../http/errors.js'
-import { idUserParams, parseParams } from '../http/params.js'
+import { idParams, idUserParams, parseParams } from '../http/params.js'
 import { secureCookies } from '../auth/cookies.js'
 
 type MemberRouteOptions = {
@@ -48,10 +48,6 @@ const knownMessages = new Set([
   'owner',
 ])
 
-const idSchema = z.object({
-  id: z.guid({ message: 'invalid' }),
-})
-
 const codeParams = z.object({
   code: z.string().regex(inviteCodePattern, { message: 'invalid' }),
 })
@@ -66,7 +62,7 @@ export function registerMemberRoutes(
   app.get('/trips/:id/members', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)
     if (!user) return
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const result = await listMembers(pool, params.id, user.id)
     if (!result.ok) return sendFailure(reply, result)
@@ -118,7 +114,7 @@ export function registerMemberRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const result = await leaveTrip(pool, user.id, params.id)
     if (!result.ok) return sendFailure(reply, result)
@@ -131,7 +127,7 @@ export function registerMemberRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const input = parseBody(
       transferOwnershipSchema,
@@ -153,7 +149,7 @@ export function registerMemberRoutes(
   app.get('/trips/:id/invites', async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)
     if (!user) return
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const result = await listInvites(pool, params.id, user.id, now())
     if (!result.ok) return sendFailure(reply, result)
@@ -166,7 +162,7 @@ export function registerMemberRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const input = parseBody(
       createInviteSchema,
@@ -192,7 +188,7 @@ export function registerMemberRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseId(request.params, reply)
+    const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const result = await revokeInvite(pool, user.id, params.id, now())
     if (!result.ok) return sendFailure(reply, result)
@@ -251,15 +247,6 @@ function sendFailure(reply: FastifyReply, result: MemberFailure) {
     })
   }
   return deny(reply, result.status)
-}
-
-function parseId(params: unknown, reply: FastifyReply): { id: string } | null {
-  const parsed = idSchema.safeParse(params)
-  if (!parsed.success) {
-    sendError(reply, 400, 'invalid_request', { fields: { id: 'invalid' } })
-    return null
-  }
-  return parsed.data
 }
 
 function headerValue(value: string | string[] | undefined): string | undefined {

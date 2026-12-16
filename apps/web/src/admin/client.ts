@@ -13,6 +13,7 @@ import {
   appSettingsSchema,
   auditListSchema,
   jobRunResponseSchema,
+  openStreamsSchema,
   quotaRequestListSchema,
   quotaRequestSchema,
   type AdminKindLimit,
@@ -27,9 +28,12 @@ import {
   type AuditEntry,
   type HousekeepingJobName,
   type JobRunResponse,
+  type KindLimitApprove,
   type KindLimitPatch,
+  type QuotaApprove,
   type QuotaPatch,
   type QuotaRequest,
+  type QuotaRequestCreate,
   type SettingsPatch,
 } from '@tripboard/shared'
 import { ApiError, request, requestJson } from '../api/http'
@@ -166,7 +170,7 @@ export async function listKindLimitRequests(
 
 export async function approveKindLimitRequest(
   id: string,
-  body: { maxKinds?: number; note?: string },
+  body: KindLimitApprove,
 ) {
   await request(`/api/admin/kind-limit-requests/${id}/approve`, {
     method: 'POST',
@@ -192,10 +196,7 @@ export async function patchKindLimit(
   )
 }
 
-export async function approveRequest(
-  id: string,
-  body: { images?: number; bytes?: number; note?: string },
-) {
+export async function approveRequest(id: string, body: QuotaApprove) {
   await request(`/api/admin/quota-requests/${id}/approve`, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -233,11 +234,9 @@ export async function listMyQuotaRequests(signal?: AbortSignal) {
   })
 }
 
-export async function createQuotaRequest(body: {
-  images?: number
-  bytes?: number
-  message?: string
-}): Promise<QuotaRequest> {
+export async function createQuotaRequest(
+  body: QuotaRequestCreate,
+): Promise<QuotaRequest> {
   return mapped(
     () =>
       requestJson('/api/me/quota-requests', quotaRequestSchema, {
@@ -280,9 +279,10 @@ export function activityExportPath(search: string): string {
 }
 
 export async function getOpenStreams(signal?: AbortSignal): Promise<number> {
-  const response = await request('/api/admin/streams', { signal })
-  const body = (await response.json()) as { openStreams?: unknown }
-  return typeof body.openStreams === 'number' ? body.openStreams : 0
+  const body = await requestJson('/api/admin/streams', openStreamsSchema, {
+    signal,
+  })
+  return body.openStreams
 }
 
 export async function getStorage(signal?: AbortSignal): Promise<AdminStorage> {

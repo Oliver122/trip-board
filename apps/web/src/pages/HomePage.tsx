@@ -1,7 +1,7 @@
 import { healthResponseSchema, type HealthResponse } from '@tripboard/shared'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../api/http'
+import { ApiError, requestJson } from '../api/http'
 
 export function HomePage() {
   const { t } = useTranslation()
@@ -13,10 +13,13 @@ export function HomePage() {
       for (let attempt = 0; attempt < 20; attempt += 1) {
         if (controller.signal.aborted) return
         try {
-          const response = await request('/api/health', {
-            signal: controller.signal,
-          })
-          const parsed = healthResponseSchema.parse(await response.json())
+          const parsed = await requestJson(
+            '/api/health',
+            healthResponseSchema,
+            {
+              signal: controller.signal,
+            },
+          )
           setHealth(parsed)
           return
         } catch (error) {

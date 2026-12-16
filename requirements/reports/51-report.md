@@ -45,3 +45,11 @@ Written by the head agent from its own runs, on top of step 50 (`9213ff6`).
 - G-8: ok — README and `docs/SYSTEM_OVERVIEW.md`.
 - G-9: ok — no schema change.
 - G-10: ok — no user write added.
+
+## CI evidence (added 2026-12-16, step 53)
+Step 51 is integrated. The runs that cover its `ci` test:
+
+| Test | Run | What it shows |
+| --- | --- | --- |
+| T-51-01, passing half | [49656668332](https://github.com/Oliver122/trip-board/actions/runs/49656668332), [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | Pull request 44, head `36abef3`: the `build` job step *Open the production build in a browser* is green; in the second run its log shows `T-51-01 the production build draws the map from one bundled worker` passing. Merge on `main`: [49659481475](https://github.com/Oliver122/trip-board/actions/runs/49659481475) |
+| T-51-01, `?url` half | none | **Not proven.** The step's report links no run with the `?url` import put back, and no `build` job has failed on this check: the two failed `build` jobs ([49649585193](https://github.com/Oliver122/trip-board/actions/runs/49649585193), [49676536075](https://github.com/Oliver122/trip-board/actions/runs/49676536075)) failed on a TypeScript error (zod bump) and on a build tool error (`Cannot read properties of undefined (reading 'Latest')`, TypeScript 7 bump) |

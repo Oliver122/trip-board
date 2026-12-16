@@ -5,10 +5,10 @@ import {
   spotListSchema,
   spotListSearchParams,
   spotSchema,
-  type CreateSpotBody,
+  type CreateSpotInput,
   type GeocodeLang,
   type GeocodePlace,
-  type PatchSpotBody,
+  type PatchSpotInput,
   type Spot,
   type SpotDetail,
   type SpotListQuery,
@@ -32,7 +32,7 @@ export async function listSpots(
 
 export async function createSpot(
   tripId: string,
-  body: CreateSpotBody,
+  body: CreateSpotInput,
 ): Promise<Spot> {
   return requestJson(`/api/trips/${tripId}/spots`, spotSchema, {
     method: 'POST',
@@ -42,7 +42,7 @@ export async function createSpot(
 
 export async function updateSpot(
   spotId: string,
-  body: PatchSpotBody,
+  body: PatchSpotInput,
   expectedUpdatedAt?: string,
 ): Promise<Spot> {
   return requestJson(`/api/spots/${spotId}`, spotSchema, {

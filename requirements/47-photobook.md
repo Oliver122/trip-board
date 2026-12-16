@@ -4,7 +4,7 @@
 **Depends on:** 08, 38, 43
 **Result:** Open *Japan 2026* → *Photobook*. Drop five phone photos: the ones with GPS appear as round thumbnails on the map at the place they were taken (one next to a spot shows that spot's name), and the book shows them on a page per day ("Mon 13 Apr"). A photo without GPS waits under *Not placed yet*; *Place on map* → click the map pins it. The spot's gallery shows the photo linked to it, and the stored file still has no EXIF.
 **Core:** C-APP-01, C-APP-03, C-APP-25, C-IMG-09, C-IMG-23, C-IMG-24, C-IMG-25, C-IMG-26, C-IMG-27, C-IMG-28, C-MAP-21
-**Status:** planned
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: photo location and capture time on `images`; photos that belong to the trip without a spot; reading GPS and capture time in the browser before upload; linking to the nearest spot; placing or moving a photo by hand; the *Photobook* tab with day pages, a collage layout, map markers and a bulk upload; low-data behaviour; seed photos.

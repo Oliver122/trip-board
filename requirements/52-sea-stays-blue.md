@@ -4,7 +4,7 @@
 **Depends on:** 05
 **Result:** open the map around Sardinia and Corsica: the sea between them is blue, both islands and the La Maddalena archipelago have a clear coastline, and the parks on land (e.g. the middle of Corsica) are still green. The same holds in the dark theme.
 **Core:** C-MAP-01
-**Status:** planned
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: the order of the fill layers in `apps/web/src/map/style.ts`, for both themes and both languages.
