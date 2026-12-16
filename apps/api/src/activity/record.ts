@@ -1,4 +1,6 @@
+import { liveChangeSchema, type LiveChange } from '@tripboard/shared'
 import type { PoolClient } from 'pg'
+import { z } from 'zod'
 import { currentClientId } from './client.js'
 
 const liveResources = new Set([
@@ -11,6 +13,11 @@ const liveResources = new Set([
   'comment',
   'kind',
 ])
+
+/** The `trip_events` notification: a live change plus the trip it belongs to. */
+export const liveNoticeSchema = liveChangeSchema.extend({ tripId: z.string() })
+
+export type LiveNotice = LiveChange & { tripId: string }
 
 type TripNotice = {
   tripId: string
@@ -25,7 +32,7 @@ export async function notifyTrip(
   tx: PoolClient,
   notice: TripNotice,
 ): Promise<void> {
-  const payload = JSON.stringify({
+  await pgNotify(tx, {
     tripId: notice.tripId,
     resource: notice.resource,
     id: notice.id ?? null,
@@ -33,7 +40,12 @@ export async function notifyTrip(
     actorId: notice.actorId ?? null,
     clientId: currentClientId(),
   })
-  await tx.query(`SELECT pg_notify('trip_events', $1)`, [payload])
+}
+
+async function pgNotify(tx: PoolClient, notice: LiveNotice): Promise<void> {
+  await tx.query(`SELECT pg_notify('trip_events', $1)`, [
+    JSON.stringify(notice),
+  ])
 }
 
 type ActivityInput = {
@@ -61,7 +73,7 @@ async function record(tx: PoolClient, input: ActivityInput): Promise<void> {
   )
   const resource = resourceFor(input.action, input.resource)
   if (!input.trip || !resource) return
-  const payload = JSON.stringify({
+  await pgNotify(tx, {
     tripId: input.trip,
     resource,
     id: input.entityId ?? null,
@@ -69,7 +81,6 @@ async function record(tx: PoolClient, input: ActivityInput): Promise<void> {
     actorId: input.actor,
     clientId: currentClientId(),
   })
-  await tx.query(`SELECT pg_notify('trip_events', $1)`, [payload])
 }
 
 function resourceFor(action: string, explicit?: string): string | null {

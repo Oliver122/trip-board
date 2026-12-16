@@ -2,11 +2,12 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { sendError } from './errors.js'
 
-const uuid = z.guid({ message: 'invalid' })
+export const uuid = z.guid({ message: 'invalid' })
 
 export const idParams = z.object({ id: uuid })
 export const idLinkParams = z.object({ id: uuid, linkId: uuid })
 export const idUserParams = z.object({ id: uuid, userId: uuid })
+export const idKindParams = z.object({ id: uuid, kindId: uuid })
 
 export function parseParams<S extends z.ZodTypeAny>(
   schema: S,

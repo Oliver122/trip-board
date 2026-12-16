@@ -2,6 +2,7 @@ import {
   createSpotSchema,
   patchSpotSchema,
   spotDetailSchema,
+  spotImportReplySchema,
   spotImportSchema,
   spotListSchema,
   strictSpotListQuery,
@@ -111,9 +112,12 @@ export function registerSpotRoutes(
       if (!input) return
       const result = await importSpots(pool, user.id, params.id, input)
       if (!result.ok) return spotFailure(reply, result)
-      return reply
-        .code(201)
-        .send({ created: result.created, spots: result.spots })
+      return reply.code(201).send(
+        spotImportReplySchema.parse({
+          created: result.created,
+          spots: result.spots,
+        }),
+      )
     },
   )
 

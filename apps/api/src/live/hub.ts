@@ -1,4 +1,6 @@
 import pg from 'pg'
+import { liveChangeSchema } from '@tripboard/shared'
+import { liveNoticeSchema, type LiveNotice } from '../activity/record.js'
 import { authenticate } from '../auth/login.js'
 
 declare module 'fastify' {
@@ -11,15 +13,6 @@ const channel = 'trip_events'
 const maxStreamsPerUser = 5
 const initialBackoffMs = 200
 const maxBackoffMs = 10_000
-
-type TripNotice = {
-  tripId: string
-  resource: string
-  id: string | null
-  action: string
-  actorId: string | null
-  clientId: string | null
-}
 
 type LiveStream = {
   tripId: string
@@ -158,7 +151,7 @@ export class TripHub {
     client.on('notification', (message) => {
       if (message.channel !== channel || !message.payload) return
       try {
-        this.dispatch(JSON.parse(message.payload) as TripNotice)
+        this.dispatch(liveNoticeSchema.parse(JSON.parse(message.payload)))
       } catch {
         this.log('trip events listener dropped a malformed payload')
       }
@@ -210,7 +203,7 @@ export class TripHub {
     }, wait)
   }
 
-  private dispatch(event: TripNotice): void {
+  private dispatch(event: LiveNotice): void {
     if (!event.tripId) return
     const targets = [...this.streams].filter(
       (stream) => stream.tripId === event.tripId,
@@ -221,13 +214,17 @@ export class TripHub {
         : null
     for (const stream of targets) {
       if (removed && stream.userId === removed) continue
-      this.send(stream, 'change', {
-        resource: event.resource,
-        id: event.id,
-        action: event.action,
-        actorId: event.actorId,
-        clientId: event.clientId,
-      })
+      this.send(
+        stream,
+        'change',
+        liveChangeSchema.parse({
+          resource: event.resource,
+          id: event.id,
+          action: event.action,
+          actorId: event.actorId,
+          clientId: event.clientId,
+        }),
+      )
     }
     if (removed) {
       for (const stream of targets) {
