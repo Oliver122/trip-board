@@ -1,5 +1,6 @@
 import {
   planDays,
+  type AddPlanSpotInput,
   type PlanDays,
   type PlanEntry,
   type PlanLink,
@@ -90,15 +91,7 @@ export function ScheduleList({
   /** A day header was clicked: the page toggles the focus (R-46-07). */
   onFocusDay?: (date: string | null) => void
   onEdit: (entry: PlanEntry) => void
-  onAddSpot: (
-    entryId: string,
-    body: {
-      spotId: string
-      visitDate: string | null
-      visitTime: string | null
-      info: string | null
-    },
-  ) => Promise<void>
+  onAddSpot: (entryId: string, body: AddPlanSpotInput) => Promise<void>
   onRemoveSpot: (entryId: string, linkId: string) => Promise<void>
   onReorder: (entryId: string, linkIds: string[]) => Promise<void>
   onMoveSpot?: (
@@ -434,15 +427,7 @@ function BucketSpots({
 }: Shared & {
   entry: PlanEntry
   announce: (message: string) => void
-  onAddSpot: (
-    entryId: string,
-    body: {
-      spotId: string
-      visitDate: string | null
-      visitTime: string | null
-      info: string | null
-    },
-  ) => Promise<void>
+  onAddSpot: (entryId: string, body: AddPlanSpotInput) => Promise<void>
   onRemoveSpot: (entryId: string, linkId: string) => Promise<void>
   onReorder: (entryId: string, linkIds: string[]) => Promise<void>
   onCreateSpot: (entryId: string, query: string) => void
@@ -836,15 +821,7 @@ function SpotAdder({
   entry: PlanEntry
   spots: Spot[]
   createdSpotId: string | null
-  onAdd: (
-    entryId: string,
-    body: {
-      spotId: string
-      visitDate: string | null
-      visitTime: string | null
-      info: string | null
-    },
-  ) => Promise<void>
+  onAdd: (entryId: string, body: AddPlanSpotInput) => Promise<void>
   onCreate: (entryId: string, query: string) => void
 }) {
   const { t } = useTranslation()
@@ -888,12 +865,7 @@ function AddSpotForm({
   spots: Spot[]
   createdSpotId: string | null
   onCancel: () => void
-  onAdd: (body: {
-    spotId: string
-    visitDate: string | null
-    visitTime: string | null
-    info: string | null
-  }) => Promise<void>
+  onAdd: (body: AddPlanSpotInput) => Promise<void>
   onCreate: (query: string) => void
 }) {
   const { t } = useTranslation()

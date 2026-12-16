@@ -25,6 +25,16 @@ export const meResponseSchema = z.object({
 
 export type MeResponse = z.infer<typeof meResponseSchema>
 
+/** `{ ok: true }`: the kind-limit decisions of `/admin` and `GET /test/ping`. */
+export const okReplySchema = z.object({ ok: z.literal(true) })
+
+/** Body of `PATCH /me` (R-53-01). */
+export const patchMeSchema = z
+  .object({ locale: meResponseSchema.shape.locale })
+  .strict()
+
+export type PatchMeBody = z.infer<typeof patchMeSchema>
+
 export const devUserSchema = z.object({
   discordId: z.string(),
   username: z.string(),
@@ -172,6 +182,7 @@ export {
   spotImportBaseCategories,
   spotImportBaseCategorySchema,
   spotImportLimit,
+  spotImportReplySchema,
   spotImportSchema,
   spotImportSources,
   spotImportSourceSchema,
@@ -182,13 +193,17 @@ export {
 } from './spots.js'
 export type {
   CreateSpotBody,
+  CreateSpotInput,
   DisplayCategory,
   PatchSpotBody,
+  PatchSpotInput,
   Spot,
   SpotCategory,
   SpotCategoryInput,
   SpotImportBaseCategory,
   SpotImportBody,
+  SpotImportInput,
+  SpotImportReply,
   SpotImportRow,
   SpotImportSource,
 } from './spots.js'
@@ -213,9 +228,12 @@ export {
 } from './plans.js'
 export type {
   AddPlanSpot,
+  AddPlanSpotInput,
   CreatePlanEntry,
+  CreatePlanEntryInput,
   PatchPlanEntry,
   PatchPlanSpot,
+  PatchPlanSpotInput,
   PlanDraft,
   PlanEntry,
   PlanEntryType,
@@ -284,6 +302,8 @@ export type {
   WebImageErrorCode,
 } from './images.js'
 export * from './google-maps.js'
+export { liveChangeSchema } from './live.js'
+export type { LiveChange } from './live.js'
 export * from './places.js'
 export {
   bboxSchema,
@@ -362,6 +382,7 @@ export {
   metricsMaxSpanDays,
   metricsQuerySchema,
   metricsSeriesSchema,
+  openStreamsSchema,
   quotaApproveSchema,
   quotaPatchSchema,
   quotaRejectSchema,
@@ -398,6 +419,7 @@ export type {
   JobRunResponse,
   JobStatus,
   AdminStats,
+  OpenStreams,
   AdminStorage,
   AdminTrip,
   AdminTripDetail,

@@ -1,7 +1,7 @@
 # Trip Board — Project Structure & Feature Scope
 
-Status: **v4, admin area added.** This is the original scope; for how the built system works today, its outside services and known issues, see [`SYSTEM_OVERVIEW.md`](./SYSTEM_OVERVIEW.md).
-Wireframes and diagrams: [`DESIGN.md`](./DESIGN.md). Database: [`database/`](./database/DATABASE.md). Build steps: [`../requirements/`](../requirements/README.md). Stitch prompt: [`STITCH_DESIGN_GUIDE.md`](./STITCH_DESIGN_GUIDE.md).
+Status: **built and deployed.** This is the scope of the system as built; for how it works end to end, its outside services and known issues, see [`SYSTEM_OVERVIEW.md`](./SYSTEM_OVERVIEW.md). The rules per area are in [`../requirements/core/`](../requirements/core/), the steps in [`../requirements/INDEX.md`](../requirements/INDEX.md).
+Wireframes and diagrams: [`DESIGN.md`](./DESIGN.md). Database: [`database/`](./database/DATABASE.md). Requirements: [`../requirements/`](../requirements/README.md). Stitch prompt: [`STITCH_DESIGN_GUIDE.md`](./STITCH_DESIGN_GUIDE.md).
 
 ![Original sketch](./sketch.png)
 
@@ -17,15 +17,15 @@ A shared, map-first travel planning board: create a trip (e.g. *Japan 2026*), pi
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Top-right toolbar | **Search**, **Filter** (category / scheduled state / member), **Sort** (scheduled first by time, then the rest), **Export** (full list) |
+| 1 | Top-right toolbar | **Search**, **Filter** (category / scheduled state / member), **Sort** (scheduled first by time, then the rest), **Export** (full list or current view), **Import** (Google Maps lists, planners and owners) |
 | 2 | “Planned” category | **Automatic**: a spot becomes *Planned* as soon as it is in at least one plan entry |
 | 3 | Spot in multiple plans | **Yes**: many-to-many between spots and plan entries |
 | 4 | Home spot | **Option D (hybrid)**: home category + optional stay period + one primary home base (§6) |
-| 5 | Roles | **owner** (everything), **planner** (add/edit spots & plans), **visitor** (read only) |
+| 5 | Roles | **owner** (everything), **admin** (board admin: a planner who also manages the trip's spot kinds), **planner** (add/edit spots & plans), **visitor** (read and comment). Platform admins are separate (§5.10) |
 | 6 | Invite codes | **Expire after 7 days**; owner can regenerate/revoke any time |
 | 7 | Map scope | One trip, any number of areas: the map scope is a bounding box that **auto-expands to fit all spots** (+ padding) and can be adjusted manually |
 | 8 | Times | Specific times are **optional**; every spot and plan entry has a free-text **info** field (“opens at 12”, “closed Mondays”) |
-| 9 | Images | **Uploads only**, stored in blob storage (S3-compatible). **Per-user quota** on image count and total MB |
+| 9 | Images | Uploads (also from a web address or Wikimedia Commons), stored in blob storage (S3-compatible). **Per-user quota** on image count and total MB |
 | 10 | Language | **English + German** via translation files |
 | 11 | Design | **Minimal**: neutral surfaces, category color only as accent |
 | 12 | Mobile | **Responsive** from day one; below 640 px a phone layout (bottom tab bar, one view per tab, fewer features) from step 38, with a *Low data* mode and an *Open in Google Maps* link on every spot |
@@ -33,31 +33,36 @@ A shared, map-first travel planning board: create a trip (e.g. *Japan 2026*), pi
 | 14 | Invite role | Owner picks the role per invite; **default visitor** |
 | 15 | Quotas | 100 images / 200 MB per user, 10 MB per file by default; the platform admin sets the per-file limit per user and as a platform default (1–50 MB, step 43). No trip-wide cap for now |
 | 16 | Owners | **Exactly one owner** per trip, transferable |
-| 17 | Export v1 | **CSV, PDF, iCal**. JSON / GPX / KML later |
-| 18 | Extras | None in v1; backlog in §10 |
+| 17 | Export | **CSV, PDF, iCal**. JSON / GPX / KML are not built |
+| 18 | Extras | Only what is built is described in this document; ideas that are not built are in §10 |
 | 19 | Admin | Platform admins get an admin area: dashboard with graphs, users, trips, activity log (“who does what”), database & storage usage, quota extension and requests, settings (§5.10) |
 
 ---
 
 ## 3. Tech stack
 
+Only libraries that are in a `package.json` are listed.
+
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Frontend | React + TypeScript + Vite | SPA, fast dev loop |
-| UI | Tailwind CSS + shadcn/ui | Minimal, accessible primitives |
-| Charts | shadcn/ui charts (Recharts) | Admin graphs in the same design system |
-| i18n | `react-i18next` + JSON translation files (`en`, `de`) | Simple key-based translations, browser-language detection |
-| Map | MapLibre GL JS (`react-map-gl/maplibre`) | Custom-styled OpenStreetMap vector tiles |
-| Map tiles | OpenFreeMap (no key) with a custom minimal style; MapTiler/Stadia as option | OSM data with a clean look |
+| Frontend | React 19 + TypeScript + Vite, `react-router` | SPA, fast dev loop |
+| UI | Tailwind CSS with small own components in `components/ui/` (`class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react` icons) | Minimal, accessible primitives |
+| Charts | Own SVG components (`Sparkline`, `InsightChart`) | Admin graphs without a chart library |
+| i18n | `i18next` + `react-i18next` + JSON translation files (`en`, `de`) | Simple key-based translations, browser-language detection |
+| Map | MapLibre GL JS (`maplibre-gl`, `react-map-gl`) with `supercluster` for clusters | Custom-styled OpenStreetMap vector tiles |
+| Map tiles | OpenFreeMap (no key) with a custom minimal style | OSM data with a clean look |
 | Geocoding | Nominatim (search + reverse), proxied & cached by the API | Free OSM geocoder, respects rate limits |
-| Data fetching | TanStack Query | Caching + optimistic updates |
-| Backend | Node.js + TypeScript + Fastify | Fast, schema-validated routes |
-| Validation | Zod in `packages/shared` | One schema for forms and endpoints |
-| Database | PostgreSQL + Drizzle ORM | Typed SQL + migrations |
-| Auth | Discord OAuth2 (`arctic`) + HTTP-only session cookie in Postgres | No passwords |
-| Images | S3-compatible blob storage (MinIO locally) + `sharp` for resize/WebP | Small files, quota-friendly |
-| Export | CSV, PDF (server-rendered), `.ics` | See §8 |
-| Dev infra | Docker Compose: Postgres + MinIO | One command local setup |
+| Data fetching | `fetch` and `XMLHttpRequest` only in `apps/web/src/api/` (`request`, `requestJson`, `uploadJson`); replies are parsed with the shared schemas | One way to call the API |
+| Photos | `exifr` reads GPS and capture time in the browser | Photobook (§5.7) |
+| Backend | Node.js + TypeScript + Fastify (`@fastify/multipart` for uploads) | Fast, schema-validated routes |
+| Validation | Zod in `packages/shared` | One schema for forms, endpoints and live events |
+| Database | PostgreSQL 16 with `pg`, Drizzle ORM and hand-written SQL migrations | Typed SQL + migrations |
+| Auth | Discord OAuth2 (authorization code with PKCE, own code on `fetch`) + HTTP-only session cookie in Postgres | No passwords |
+| Images | S3-compatible blob storage (MinIO; `@aws-sdk/client-s3`) + `sharp` for resize/WebP | Small files, quota-friendly |
+| Export and import | CSV, PDF (`pdfkit`, server-rendered), `.ics`; the import parses CSV, GeoJSON and KML in the browser | See §8 |
+| Dev infra | Docker Compose: Postgres + MinIO (`docker-compose.yml`) | One command local setup |
+| Production | Docker Compose on one server (`deploy/compose.yaml`): `web` (nginx), `api`, `migrate`, `postgres`, `minio`; images built by CI | See the README |
+| Quality | Vitest, Playwright, ESLint, Prettier, knip, `pnpm req:check` | CI gates |
 | Monorepo | pnpm workspaces | `web`, `api`, `shared` |
 
 ---
@@ -68,42 +73,53 @@ A shared, map-first travel planning board: create a trip (e.g. *Japan 2026*), pi
 trip-board/
 ├─ apps/
 │  ├─ web/
+│  │  ├─ public/                   # manifest, service worker, textures
 │  │  └─ src/
-│  │     ├─ locales/
-│  │     │  ├─ en/common.json      # translation files
-│  │     │  └─ de/common.json
-│  │     ├─ app/                   # routes, providers, layout, i18n setup
-│  │     ├─ features/
-│  │     │  ├─ auth/               # login, session hook
-│  │     │  ├─ trips/              # trip list, create trip, settings, home base
-│  │     │  ├─ board/              # map + spot list (main screen)
-│  │     │  ├─ toolbar/            # search, filter, sort, export
-│  │     │  ├─ spots/              # add/edit panel, category select, image upload
-│  │     │  ├─ schedule/           # buckets & single entries, timeline
-│  │     │  ├─ photobook/          # day pages, collage, bulk upload, EXIF reader
-│  │     │  ├─ members/            # roles, invite dialog, join page
-│  │     │  ├─ account/            # profile, language, storage quota usage, request more
-│  │     │  └─ admin/              # dashboard, users, trips, activity, storage, settings
-│  │     ├─ components/ui/         # shadcn/ui
-│  │     └─ lib/                   # api client, map style, permissions, formatters
+│  │     ├─ locales/               # en and de translation files
+│  │     ├─ api/                   # the only place that calls fetch or XMLHttpRequest
+│  │     ├─ admin/                 # dashboard, users, trips, activity, storage, settings
+│  │     ├─ comments/              # spot discussions, News
+│  │     ├─ components/            # shell, header, toast, states; phone/ and ui/ (shared parts)
+│  │     ├─ images/                # gallery, drop zone, suggestions, upload messages
+│  │     ├─ import/                # Google Maps import dialog and parsers
+│  │     ├─ kinds/                 # spot kinds, symbols, textures
+│  │     ├─ lib/                   # formatters, data saver, media helpers
+│  │     ├─ list/                  # spot cards
+│  │     ├─ live/                  # live event hook, conflict dialog
+│  │     ├─ map/                   # MapLibre views, pins, clusters, plan layer
+│  │     ├─ members/               # members dialog
+│  │     ├─ pages/                 # one file per screen (login, trips, board, schedule, photobook, ...)
+│  │     ├─ photobook/             # book, collage, lightbox, EXIF reader
+│  │     ├─ plan/                  # schedule entries, days, move dialog
+│  │     ├─ share/                 # Web Share Target page
+│  │     ├─ spots/                 # add/edit panel
+│  │     └─ trips/                 # trip list, create trip, settings
 │  └─ api/
+│     ├─ drizzle/                  # SQL migrations
 │     └─ src/
-│        ├─ routes/                # auth, trips, spots, plan, members, invites,
-│        │                         # uploads, export, geocode, admin/*
-│        ├─ db/schema.ts + migrations/
-│        ├─ auth/                  # Discord OAuth, sessions, role guard
-│        ├─ services/              # permissions, quota, storage, geocode, export,
-│        │                         # activity log, admin audit, metrics
-│        └─ server.ts
-├─ packages/shared/                # Zod schemas, enums (roles, categories), types
-├─ docker-compose.yml              # postgres + minio
+│        ├─ activity/ admin/ auth/ comments/ export/ geocode/ images/
+│        ├─ kinds/ live/ members/ ops/ places/ plan/ spots/ trips/
+│        │                         # one folder per area: routes.ts plus its store and helpers
+│        ├─ db/                    # schema, migrate, seed, checks, test databases
+│        ├─ housekeeping/          # timed jobs and their run log
+│        ├─ http/                  # errors, id parameters, headers, rate limit
+│        └─ app.ts config.ts db.ts server.ts process-guards.ts
+├─ packages/shared/src/            # Zod schemas and types: admin, comments, errors, geocode,
+│                                  # google-maps, images, kinds, live, members, places,
+│                                  # plan-days, plans, regions, spot-query, spots, trips
+├─ deploy/                         # compose.yaml, nginx.conf, trip-board-deploy (production)
+├─ Dockerfile                      # builds the api and web images
+├─ docker-compose.yml              # local postgres + minio
+├─ e2e/                            # Playwright specs
+├─ scripts/                        # deploy, host setup, requirements tooling, checks
+├─ .github/workflows/              # ci.yml, uptime.yml
 ├─ .env.example
-├─ requirements/                  # build steps 00–15 with Definitions of Done
+├─ requirements/                   # core rules, steps, INDEX.md
 └─ docs/
-   ├─ PROJECT_SCOPE.md
-   ├─ DESIGN.md
-   ├─ STITCH_DESIGN_GUIDE.md
+   ├─ PROJECT_SCOPE.md DESIGN.md SYSTEM_OVERVIEW.md STITCH_DESIGN_GUIDE.md
+   ├─ INCIDENT-2026-12-03.md SERVER_MOVE.md UI_REVIEW.md MOBILE_SKETCH.md
    ├─ database/                    # DATABASE.md, schema.sql, checks.sql
+   ├─ textures/ ui-review/
    └─ sketch.png
 ```
 
@@ -127,16 +143,16 @@ trip-board/
 | --- | --- |
 | title | required |
 | address + lat/lng | geocoder search or click on map (reverse geocode); copy button |
-| category | `must_go`, `maybe`, `planned` (automatic), `home` |
+| kinds | one or two of the trip's own spot kinds (preset or custom, each with a colour and symbol), or the system category `home`; `planned` is automatic |
 | info | free text: opening hours, tips, “opens at 12” |
 | link | optional URL (website, booking) |
 | images | 0..n uploads, count against the uploader's quota |
 | created_by | shown in the panel |
 
 **Planned is automatic** (decision #2):
-- A spot in ≥ 1 plan entry is shown as *Planned*; its own category (must go / maybe) is kept in the background as `base_category`.
-- Removing it from its last plan entry shows `base_category` again.
-- *Planned* can't be picked by hand in the dropdown; it shows as a status badge.
+- A spot in ≥ 1 plan entry is shown as *Planned*; its own kinds are kept in the background.
+- Removing it from its last plan entry shows its kinds again.
+- *Planned* can't be picked by hand; it shows as a status badge.
 
 ### 5.4 Planning
 Two plan entry types; a spot can be in **many** entries (decision #3):
@@ -156,11 +172,11 @@ Two plan entry types; a spot can be in **many** entries (decision #3):
 | Button | Behavior |
 | --- | --- |
 | **Search** | Text search over title, address, info |
-| **Filter** | Category (multi-select), status (scheduled / unscheduled), plan entry, created by, “only visible on map” toggle (on by default) |
-| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by category (must go → maybe → home). Also: A–Z, newest, category |
+| **Filter** | Category (multi-select), status (scheduled / unscheduled), plan entry, created by, “only visible on map” toggle (follows the *List follows map* account setting, off by default) |
+| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by kind order, then home. Also: A–Z, newest, category |
 | **Export** | Opens the export dialog (§8) |
 
-Filters and sort are kept in the URL query (`?q=ramen&cat=must_go&sort=scheduled`) so a filtered view can be shared.
+Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=scheduled`) so a filtered view can be shared.
 
 ### 5.6 Members, roles & invites
 | Action | owner | board admin | planner | visitor |
@@ -195,7 +211,7 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=must_go&sort=scheduled
 - **Photobook** (step 47, `/trips/:id/photos`, tab after *Schedule*, in the phone's *More* sheet): photos that belong to the trip, not only to a spot (`images.spot_id` is nullable). Planners drop up to 50 files; the browser reads GPS and `DateTimeOriginal` with `exifr` and shows a review ("4 with location · 1 without") before the upload. The switch *Use photo locations* (on by default, kept per device) turns GPS off. The server still strips all metadata from the stored file; the point (`lat`, `lng`, `place_source` `exif` or `manual`) and the camera's wall-clock `taken_at` live in the row. A photo within 150 m of a spot is linked to the nearest one and also shows in its gallery. The book has one collage page per day, then *No date*, with a place line (spot title or "Near …"), a lightbox with an editable caption, and *Not placed yet* with *Place on map* and *Pick a spot*. Every placed photo is a round thumbnail marker (clustered, draggable for planners). Low data shows icons and placeholders with *Load all*. Deleting a spot deletes its photos without a point of their own and keeps the others.
 
 ### 5.8 Internationalisation
-- `en` and `de` JSON files, namespaced keys (`board.addNew`, `spot.category.must_go`, …).
+- `en` and `de` JSON files, namespaced keys (`board.addNew`, `spot.category`, …).
 - Language comes from the browser, can be switched in the header, and is saved to the user profile.
 - Dates/times are formatted with `Intl` for the active locale; category labels are translated, user content is not.
 
@@ -272,65 +288,128 @@ Key points:
 
 ---
 
-## 9. API sketch
+## 9. API routes
 
-```
-GET    /auth/discord                     GET  /auth/discord/callback
-POST   /auth/logout                      GET  /me          PATCH /me (locale)
-GET    /me/quota
+Every route the API registers. Paths are written as the API registers them, without the `/api` prefix: the web server proxies `/api/*` to the API and removes the prefix, so `/api/me` reaches `GET /me`.
 
-GET    /trips                            POST /trips
-GET    /trips/:id                        PATCH /trips/:id         DELETE /trips/:id
-GET    /trips/:id/members                PATCH /trips/:id/members/:userId (role)
-DELETE /trips/:id/members/:userId        POST  /trips/:id/leave
-POST   /trips/:id/transfer {userId}
-GET    /trips/:id/invites                POST  /trips/:id/invites {role = visitor}
-DELETE /invites/:id
-GET    /join/:code (preview)             POST  /join/:code
+*Minimum role:* **signed in** (or *session*) is any valid session; **visitor**, **planner**, **board admin** (trip role `admin`) and **owner** are trip roles, each including the roles above it, and someone who is not a member gets `404`; **platform admin** is `users.app_role = admin`, everyone else gets `404` (`401` when signed out). Routes that change data also check that `Origin` equals `WEB_ORIGIN`. *Dev only* routes exist only with `DEV_LOGIN=1`, *test only* routes only with `NODE_ENV=test`.
 
-GET    /trips/:id/spots?q=&cat=&status=&entry=&by=&bbox=&sort=
-POST   /trips/:id/spots                  GET/PATCH/DELETE /spots/:id
-POST   /spots/:id/images (multipart)     DELETE /images/:id
-POST   /trips/:id/photos (multipart: file, lat?, lng?, takenAt?, spotId?, caption?)
-GET    /trips/:id/photos                 PATCH /images/:id {lat?, lng?, spotId?, caption?}
+| Method | Path | Minimum role | Purpose |
+| --- | --- | --- | --- |
+| GET | `/health` | public | API and database status; 503 when Postgres is down |
+| GET | `/auth/discord` | public | Start the Discord login (PKCE); sets the state cookie and redirects |
+| GET | `/auth/discord/callback` | public | Finish the login, create the session, redirect to `next` |
+| POST | `/auth/logout` | session | Needs a session (401 and a cleared cookie without one); deletes it and closes its live streams (204) |
+| GET | `/me` | signed in | The current user; 401 means signed out |
+| PATCH | `/me` | signed in | Set the profile language `{locale}` |
+| GET | `/me/quota` | signed in | Images and bytes used against the limits |
+| GET | `/me/quota-requests` | signed in | The user's own storage requests and how many are pending |
+| POST | `/me/quota-requests` | signed in | Ask for more storage; one pending request at a time |
+| GET | `/trips` | signed in | The user's trips (My trips) |
+| POST | `/trips` | signed in | Create a trip; the creator becomes owner |
+| GET | `/trips/:id` | visitor | One trip; 404 for non-members |
+| PATCH | `/trips/:id` | planner | Change name, dates or region box |
+| DELETE | `/trips/:id` | owner | Delete the trip with its spots, plans and members |
+| GET | `/trips/:id/members` | visitor | Members with their roles |
+| PATCH | `/trips/:id/members/:userId` | owner | Change a member's role to admin, planner or visitor |
+| DELETE | `/trips/:id/members/:userId` | owner | Remove a member |
+| POST | `/trips/:id/leave` | visitor | Leave the trip; the owner must transfer first (409) |
+| POST | `/trips/:id/transfer` | owner | Hand ownership to a member; the old owner becomes planner |
+| GET | `/trips/:id/invites` | owner | Invites that are unused, unrevoked and unexpired |
+| POST | `/trips/:id/invites` | owner | Create an invite for planner or visitor |
+| DELETE | `/invites/:id` | owner | Revoke an invite |
+| GET | `/join/:code` | public | Invite preview as JSON; HTML with Open Graph tags for link-preview bots |
+| POST | `/join/:code` | signed in | Join with the code; the code is used up |
+| GET | `/trips/:id/kinds` | visitor | The trip's spot kinds with spot counts and the kind limit |
+| POST | `/trips/:id/kinds` | board admin | Add a custom kind or a preset kind |
+| PUT | `/trips/:id/kinds/order` | board admin | Reorder the kinds |
+| PATCH | `/trips/:id/kinds/:kindId` | board admin | Rename a kind or change its colour or symbol |
+| DELETE | `/trips/:id/kinds/:kindId` | board admin | Delete a kind, moving its spots to `moveTo` |
+| POST | `/trips/:id/kind-limit-requests` | board admin | Ask the platform admin for a higher kind limit |
+| GET | `/trips/:id/kind-limit-requests/latest` | board admin | The newest limit request with its decision |
+| GET | `/trips/:id/spots` | visitor | The spot list with search, filter and sort; `{spots, total}` |
+| POST | `/trips/:id/spots` | planner | Create a spot |
+| POST | `/trips/:id/spots/import` | planner | Create up to 500 spots in one transaction |
+| GET | `/spots/:id` | visitor | One spot with the plan entries it is in |
+| PATCH | `/spots/:id` | planner | Change a spot; may send `expectedUpdatedAt` |
+| DELETE | `/spots/:id` | planner | Delete a spot |
+| GET | `/spots/:id/comments` | visitor | Comments of a spot, 50 per page |
+| POST | `/spots/:id/comments` | visitor | Add a comment (20 a minute per user) |
+| PATCH | `/comments/:id` | visitor (author) | Edit your own comment |
+| DELETE | `/comments/:id` | visitor (author), owner | Delete your own comment; the owner deletes any |
+| PUT | `/spots/:id/comments/read` | visitor | Mark a spot's thread as read |
+| GET | `/trips/:id/news` | visitor | Spots with unread comments |
+| POST | `/trips/:id/news/read` | visitor | Mark all of the trip's threads as read |
+| GET | `/trips/:id/events` | visitor | Live changes as a Server-Sent Events stream (`stream`) |
+| GET | `/trips/:id/plan` | visitor | Plan entries with their spots and homes |
+| POST | `/trips/:id/plan` | planner | Create a bucket or a single |
+| PATCH | `/plan/:id` | planner | Change an entry |
+| DELETE | `/plan/:id` | planner | Delete an entry; its spots stay |
+| POST | `/plan/:id/spots` | planner | Add a spot to an entry |
+| PATCH | `/plan/:id/spots/:linkId` | planner | Change a visit's date, time or info, or move it to another entry (`planEntryId`) |
+| DELETE | `/plan/:id/spots/:linkId` | planner | Remove a visit |
+| PUT | `/plan/:id/spots/order` | planner | Set the order of an entry's visits |
+| GET | `/trips/:id/export` | visitor | Download CSV, PDF or iCal (`?format=csv`, `pdf` or `ics`, same list parameters as the spot list) |
+| GET | `/geocode/search` | signed in | Nominatim search, cached; with `tripId` it is biased to the trip and needs membership (404 otherwise) |
+| GET | `/geocode/reverse` | signed in | Nominatim reverse lookup, cached |
+| POST | `/trips/:id/places/from-link` | planner | Turn a Google Maps link into a place (20 a minute per user) |
+| GET | `/spots/:id/images` | visitor | A spot's images with signed file URLs |
+| POST | `/spots/:id/images` | planner | Upload one image (multipart `file`) |
+| POST | `/spots/:id/images/from-url` | planner | Fetch an image from a web address and store it |
+| POST | `/spots/:id/images/from-commons` | planner | Store a Wikimedia Commons suggestion with credit |
+| GET | `/trips/:id/photo-suggestions` | planner | Commons photo suggestions around the `lat` and `lng` in the query |
+| GET | `/trips/:id/photos` | visitor | The photobook: every image of the trip |
+| POST | `/trips/:id/photos` | planner | Upload a photobook photo (multipart `file`, optional point, time, spot, caption) |
+| GET | `/images/:id` | visitor | One image with a signed file URL |
+| PATCH | `/images/:id` | planner | Place, move, link or caption an image |
+| DELETE | `/images/:id` | planner | Delete an image |
+| GET | `/images/:id/file` | signed URL | The image bytes; the signature in the query replaces the session (`file`) |
+| GET | `/admin/streams` | platform admin | Live streams open on this API process |
+| GET | `/admin/stats` | platform admin | Dashboard counts |
+| GET | `/admin/metrics` | platform admin | Daily metrics for the graphs |
+| GET | `/admin/ops` | platform admin | Service health and the housekeeping jobs |
+| POST | `/admin/ops/jobs/:job/run` | platform admin | Run one housekeeping job now |
+| GET | `/admin/activity` | platform admin | The activity feed with filters |
+| GET | `/admin/activity/export` | platform admin | The same feed as CSV |
+| GET | `/admin/storage` | platform admin | Database and image storage against capacity |
+| GET | `/admin/users` | platform admin | Users with search, filter and sort |
+| GET | `/admin/users/:id` | platform admin | One user with trips, usage and requests |
+| PATCH | `/admin/users/:id/quota` | platform admin | Set or clear a user's quota override |
+| POST | `/admin/users/:id/suspend` | platform admin | Suspend a user and delete their sessions |
+| POST | `/admin/users/:id/unsuspend` | platform admin | Lift a suspension |
+| PATCH | `/admin/users/:id/role` | platform admin | Make or remove a platform admin |
+| POST | `/admin/users/:id/logout-all` | platform admin | Delete all of a user's sessions |
+| GET | `/admin/trips` | platform admin | Trips with counts and storage |
+| GET | `/admin/trips/:id` | platform admin | One trip's members, counts and activity |
+| GET | `/admin/quota-requests` | platform admin | Storage requests by status |
+| POST | `/admin/quota-requests/:id/approve` | platform admin | Approve a storage request |
+| POST | `/admin/quota-requests/:id/reject` | platform admin | Reject a storage request |
+| PATCH | `/admin/trips/:id/kind-limit` | platform admin | Set or clear a trip's kind limit |
+| GET | `/admin/kind-limit-requests` | platform admin | Kind-limit requests by status |
+| POST | `/admin/kind-limit-requests/:id/approve` | platform admin | Approve a kind-limit request |
+| POST | `/admin/kind-limit-requests/:id/reject` | platform admin | Reject a kind-limit request |
+| GET | `/admin/settings` | platform admin | Default quota, capacities, kill switches |
+| PATCH | `/admin/settings` | platform admin | Change those settings |
+| GET | `/admin/audit` | platform admin | The admin audit log |
+| GET | `/auth/dev/users` | dev only | Seeded users for the dev login; only with `DEV_LOGIN=1` |
+| POST | `/auth/dev/login` | dev only | Sign in as a seeded user; only with `DEV_LOGIN=1` |
+| POST | `/test/login` | test only | Sign in by Discord id; only with `NODE_ENV=test` |
+| GET | `/test/ping` | test only | Returns `{ok: true}`; only with `NODE_ENV=test` |
+| GET | `/test/boom` | test only | Throws, to test the error shape; only with `NODE_ENV=test` |
+| GET | `/test/fixtures/:name` | test only | Fixture image files for the web-photo tests; only with `NODE_ENV=test` |
 
-GET    /trips/:id/plan                   POST /trips/:id/plan
-PATCH  /plan/:id                         DELETE /plan/:id
-POST   /plan/:id/spots                   PATCH/DELETE /plan/:id/spots/:linkId
-PUT    /plan/:id/spots/order
-
-GET    /trips/:id/export?format=csv|pdf|ics&<list params>
-
-GET    /geocode/search?q=&tripId=        GET /geocode/reverse?lat=&lng=
-
-POST   /me/quota-requests                GET  /me/quota-requests
-
-# admin (app_role = admin)
-GET    /admin/stats?range=30d            GET  /admin/metrics?from=&to=
-GET    /admin/users?q=&filter=&sort=     GET  /admin/users/:id
-PATCH  /admin/users/:id/quota {maxImages?, maxBytes?, reason}
-POST   /admin/users/:id/suspend {reason} POST /admin/users/:id/unsuspend
-PATCH  /admin/users/:id/role {appRole}   POST /admin/users/:id/logout-all
-GET    /admin/trips?q=&sort=             GET  /admin/trips/:id
-GET    /admin/activity?user=&trip=&action=&from=&to=&cursor=
-GET    /admin/activity/export.csv?<same filters>
-GET    /admin/storage
-GET    /admin/quota-requests?status=     POST /admin/quota-requests/:id/approve {images?, bytes?, note?}
-POST   /admin/quota-requests/:id/reject {note?}
-GET    /admin/settings                   PATCH /admin/settings
-GET    /admin/audit?cursor=
-```
-
-Every trip-scoped route runs a role guard (`requireTripRole('visitor' | 'planner' | 'owner')`); every `/admin/*` route runs `requireAppRole('admin')`.
+Every trip-scoped route runs a role guard (`requireTripRole`); every `/admin/*` route runs `requireAppRole('admin')`. Request and reply shapes are the Zod schemas in `packages/shared`.
 
 ---
 
-## 10. Extra features backlog (not in v1)
+## 10. Not built
 
-Live updates (WebSocket) · voting on spots · activity feed · route lines + travel times within a bucket · paste Google Maps link to auto-fill · custom categories · budget per person · Discord bot/webhook · public read-only link · offline PWA · packing checklist · “visited” + photo journal · per-bucket participants · distance from home base · JSON / GPX / KML export · trip-wide storage cap.
+Voting on spots · route lines with travel times between visits · budget per person · Discord bot · public read-only link · offline mode · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
+
+Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), the installable app and the photo journal (Photobook).
 
 ---
 
 ## 11. Build plan
 
-The build is split into 18 checkable steps with test-based Definitions of Done in [`../requirements/`](../requirements/README.md). The visual direction for Stitch is in [`STITCH_DESIGN_GUIDE.md`](./STITCH_DESIGN_GUIDE.md).
+The build is split into checkable steps with test-based Definitions of Done in [`../requirements/`](../requirements/README.md). Which steps exist and which are integrated is in [`../requirements/INDEX.md`](../requirements/INDEX.md). The visual direction for Stitch is in [`STITCH_DESIGN_GUIDE.md`](./STITCH_DESIGN_GUIDE.md).

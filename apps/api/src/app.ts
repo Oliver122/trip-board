@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { enterClientId } from './activity/client.js'
-import { healthResponseSchema, fileSizeLimits } from '@tripboard/shared'
+import {
+  fileSizeLimits,
+  healthResponseSchema,
+  okReplySchema,
+} from '@tripboard/shared'
 import Fastify from 'fastify'
 import type { Pool } from 'pg'
 import { readCookie, SESSION_COOKIE } from './auth/cookies.js'
@@ -53,6 +57,8 @@ type BuildAppOptions = {
   /** Pool for the service-health counters; tests pass a failing one (R-45-06). */
   opsPool?: Pool
   logStream?: { write: (message: string) => void }
+  /** Called for every route the app registers; the contract test lists them (R-53-07). */
+  onRoute?: (route: { method: string; url: string }) => void
 }
 
 export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
@@ -71,6 +77,16 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     genReqId: () => randomUUID(),
     bodyLimit: fileSizeLimits.default + 2 * 1024 * 1024,
   })
+
+  const onRoute = options.onRoute
+  if (onRoute) {
+    app.addHook('onRoute', (route) => {
+      const methods = Array.isArray(route.method)
+        ? route.method
+        : [route.method]
+      for (const method of methods) onRoute({ method, url: route.url })
+    })
+  }
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const statusCode = statusCodeOf(error)
@@ -182,7 +198,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
   })
 
   if (config.NODE_ENV === 'test') {
-    app.get('/test/ping', async () => ({ ok: true }))
+    app.get('/test/ping', async () => okReplySchema.parse({ ok: true }))
     app.get('/test/boom', async () => {
       throw new Error('boom secret')
     })

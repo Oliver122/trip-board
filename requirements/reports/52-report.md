@@ -44,8 +44,8 @@ The remaining points are roads, ferry lines, labels and edges drawn above water.
 None.
 
 ## Open items
-- Core change C-MAP-01 not yet applied to `requirements/core/map.md`.
-- Step status is still `planned`.
+- Core change C-MAP-01 applied to `requirements/core/map.md` on 2026-12-16 (step 53).
+- Step status is `integrated 2026-12-16`.
 
 ## Global DoD (G-1..G-10)
 - G-1: ok (T-52-01 passes; T-52-02 manual, checked)
@@ -58,3 +58,13 @@ None.
 - G-8: ok (DESIGN.md updated)
 - G-9: ok (no schema change)
 - G-10: ok (no new writes)
+
+## CI evidence (added 2026-12-16, step 53)
+Rule: a step is integrated when all its tests except `manual` ones have passed. Step 52 has no `ci` test.
+
+| Tests | Run | What it shows |
+| --- | --- | --- |
+| T-52-01 | [49684761440](https://github.com/Oliver122/trip-board/actions/runs/49684761440) | Pull request 54, head `9676249`: `static` (`pnpm test` runs `apps/web/src/map/style.test.ts`), `build`, all e2e projects, `image` and `ci-passed` green |
+| the merge | [49686480651](https://github.com/Oliver122/trip-board/actions/runs/49686480651) | `main` at `8cab317`: `pr-verified`, `image`, `ci-passed` and `deploy` green |
+
+Open manual checks: T-52-02 was checked by the head agent, not a person, and its last box (bridges viewed separately) is open.

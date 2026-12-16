@@ -54,6 +54,5 @@ Spot comments (the "Discussion" thread in the spot panel) and the News feature t
 
 ## Known gaps
 
-- C-DISC-24: no test proves the "3 new comments" text on a My trips card (R-24-29); only the tab title is covered by T-24-24 and T-24-25.
 - C-DISC-25: the "other tabs update on next refetch or resync" half of R-24-30 has no test.
 - C-DISC-08: R-24-06 and the tests name only the owner as deleter; board admins (step 28) are not covered by any comment test and the code gives them no delete right (`apps/api/src/comments/store.ts`).

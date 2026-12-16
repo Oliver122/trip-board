@@ -62,26 +62,45 @@ describe('structure lint', () => {
     expect(structureViolations(source, 'components/ui/select.tsx')).toEqual([])
   })
 
-  it('T-26-14 flags fetch outside api/ and the allow-list', () => {
-    const source = 'const r = await fetch("/x")'
-    expect(structureViolations(source, 'spots/panel.ts')).toEqual(['fetch('])
-    expect(structureViolations(source, 'api/http.ts')).toEqual([])
-    expect(structureViolations(source, 'spots/api/client.ts')).toEqual([
-      'fetch(',
-    ])
-    for (const file of [
-      'session.tsx',
-      'use-locale.ts',
-      'pages/LoginPage.tsx',
-      'dev-login.tsx',
-    ]) {
-      expect(structureViolations(source, file)).toEqual([])
-    }
-  })
-
-  it('T-26-14 the app has no duplicated dialog, confirm, select or fetch code', () => {
+  it('T-26-14 the app has no duplicated dialog, confirm or select code', () => {
     const root = new URL('.', import.meta.url).pathname
     expect(structureViolationsInTree(root)).toEqual([])
+  })
+
+  it('T-53-04 flags fetch, new XMLHttpRequest and .json() outside api/', () => {
+    const flagged: Array<[string, string]> = [
+      ['const r = await fetch("/x")', 'fetch('],
+      ['const r = await window.fetch("/x")', 'fetch('],
+      ['const x = new XMLHttpRequest()', 'new XMLHttpRequest'],
+      ['const body = await response.json()', '.json()'],
+    ]
+    for (const [source, label] of flagged) {
+      expect(structureViolations(source, 'spots/panel.ts')).toEqual([label])
+      for (const file of [
+        'session.tsx',
+        'use-locale.ts',
+        'pages/LoginPage.tsx',
+        'dev-login.tsx',
+      ]) {
+        expect(structureViolations(source, file)).toEqual([label])
+      }
+    }
+    const all = 'fetch("/x"); new XMLHttpRequest(); r.json()'
+    expect(structureViolations(all, 'images/client.ts')).toEqual([
+      'fetch(',
+      'new XMLHttpRequest',
+      '.json()',
+    ])
+  })
+
+  it('T-53-04 accepts them inside api/ and ignores similar names', () => {
+    const source =
+      'await fetch("/x"); new XMLHttpRequest(); const v = (await r.json())'
+    expect(structureViolations(source, 'api/http.ts')).toEqual([])
+    expect(structureViolations(source, 'api/upload.ts')).toEqual([])
+    const similar =
+      'refetch(); prefetch("a"); JSON.parse(text); const XMLHttpRequestLike = 1; res.json'
+    expect(structureViolations(similar, 'spots/panel.ts')).toEqual([])
   })
 
   it('T-27-02 flags setLocale in a test that logs in as a seeded user', () => {

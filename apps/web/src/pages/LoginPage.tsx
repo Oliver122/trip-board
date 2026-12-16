@@ -2,6 +2,7 @@ import { safeNextPath } from '@tripboard/shared'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { request } from '../api/http'
 import { LanguageSwitch } from '../components/Preferences'
 import { ErrorNotice } from '../components/notice'
 import { Button, buttonVariants } from '../components/ui/button'
@@ -21,16 +22,10 @@ export function LoginPage() {
     setFailed(false)
     setPendingId(discordId)
     try {
-      const response = await fetch('/api/auth/dev/login', {
+      await request('/api/auth/dev/login', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ discordId }),
       })
-      if (!response.ok) {
-        setFailed(true)
-        return
-      }
       window.location.assign(next)
     } catch {
       setFailed(true)

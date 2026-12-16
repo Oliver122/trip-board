@@ -375,6 +375,7 @@ export const createSpotSchema = z
   .transform((data) => withCategory(withNormalizedLink(data)))
 
 export type CreateSpotBody = z.infer<typeof createSpotSchema>
+export type CreateSpotInput = z.input<typeof createSpotSchema>
 
 export const patchSpotSchema = z
   .object({
@@ -432,6 +433,7 @@ export const patchSpotSchema = z
   .transform((data) => withCategory(withNormalizedLink(data)))
 
 export type PatchSpotBody = z.infer<typeof patchSpotSchema>
+export type PatchSpotInput = z.input<typeof patchSpotSchema>
 
 export const spotImportSources = [
   'google_csv',
@@ -485,6 +487,15 @@ export const spotImportSchema = z
   .transform((data) => withCategory(data))
 
 export type SpotImportBody = z.infer<typeof spotImportSchema>
+export type SpotImportInput = z.input<typeof spotImportSchema>
+
+/** Reply of `POST /trips/:id/spots/import` (R-53-01). */
+export const spotImportReplySchema = z.object({
+  created: z.number().int().nonnegative(),
+  spots: z.array(spotSchema),
+})
+
+export type SpotImportReply = z.infer<typeof spotImportReplySchema>
 
 const padRatio = 0.1
 

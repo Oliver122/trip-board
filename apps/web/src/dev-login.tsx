@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { requestJson } from './api/http'
 
 type DevUser = DevUsersResponse['users'][number]
 
@@ -30,15 +31,11 @@ export function DevLoginProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const load = async () => {
       try {
-        const response = await fetch('/api/auth/dev/users', {
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          if (!controller.signal.aborted)
-            setState({ status: 'off', users: null })
-          return
-        }
-        const body = devUsersResponseSchema.parse(await response.json())
+        const body = await requestJson(
+          '/api/auth/dev/users',
+          devUsersResponseSchema,
+          { signal: controller.signal },
+        )
         if (!controller.signal.aborted)
           setState({ status: 'on', users: body.users })
       } catch {

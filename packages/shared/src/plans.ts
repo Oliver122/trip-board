@@ -238,6 +238,7 @@ export const createPlanEntrySchema = createShape
   .transform((data) => draftFromCreate(data))
 
 export type CreatePlanEntry = z.infer<typeof createPlanEntrySchema>
+export type CreatePlanEntryInput = z.input<typeof createPlanEntrySchema>
 
 function checkOptionalDate(
   value: string | null | undefined,
@@ -346,6 +347,7 @@ export const addPlanSpotSchema = z
   }))
 
 export type AddPlanSpot = z.infer<typeof addPlanSpotSchema>
+export type AddPlanSpotInput = z.input<typeof addPlanSpotSchema>
 
 export const patchPlanSpotSchema = z
   .object({
@@ -393,6 +395,7 @@ export const patchPlanSpotSchema = z
   }))
 
 export type PatchPlanSpot = z.infer<typeof patchPlanSpotSchema>
+export type PatchPlanSpotInput = z.input<typeof patchPlanSpotSchema>
 
 export const reorderPlanSpotsSchema = z.object({
   linkIds: z.array(z.guid({ message: 'invalid' })),

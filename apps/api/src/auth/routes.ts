@@ -1,6 +1,7 @@
 import {
   devUsersResponseSchema,
   meResponseSchema,
+  patchMeSchema,
   safeNextPath,
 } from '@tripboard/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -54,12 +55,6 @@ const callbackQuery = z.object({
 const testLoginBody = z.object({
   discordId: z.string().regex(/^[0-9]{5,25}$/),
 })
-
-const patchMeBody = z
-  .object({
-    locale: z.enum(['en', 'de']),
-  })
-  .strict()
 
 export function registerAuthRoutes(
   app: FastifyInstance,
@@ -173,7 +168,7 @@ export function registerAuthRoutes(
     if (!token) return sendError(reply, 401, 'unauthenticated')
     const session = await authenticate(pool, token, now())
     if (!session) return sendError(reply, 401, 'unauthenticated')
-    const body = patchMeBody.safeParse(request.body)
+    const body = patchMeSchema.safeParse(request.body)
     if (!body.success) return sendError(reply, 400, 'invalid_request')
     const user = await updateLocale(
       pool,

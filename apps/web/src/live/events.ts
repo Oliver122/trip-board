@@ -1,10 +1,4 @@
-export type LiveChange = {
-  resource: string
-  id: string | null
-  action: string
-  actorId: string | null
-  clientId: string | null
-}
+import type { LiveChange } from '@tripboard/shared'
 
 export type FoldedChanges = {
   resources: string[]

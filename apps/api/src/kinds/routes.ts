@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { originAllowed, requireUser } from '../auth/require-user.js'
 import type { AppConfig } from '../config.js'
 import { sendError } from '../http/errors.js'
-import { idParams, parseParams } from '../http/params.js'
+import { idKindParams, idParams, parseParams, uuid } from '../http/params.js'
 import { deny, fieldErrors, parseBody } from '../http/validate.js'
 import {
   createKind,
@@ -34,8 +34,6 @@ type KindRouteOptions = {
   now: () => Date
 }
 
-const uuid = z.guid({ message: 'invalid' })
-const kindParams = z.object({ id: uuid, kindId: uuid })
 const deleteQuery = z.object({ moveTo: uuid.optional() })
 
 const knownMessages = new Set(['empty', 'too_long', 'invalid'])
@@ -136,7 +134,7 @@ export function registerKindRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseParams(kindParams, request.params, reply)
+    const params = parseParams(idKindParams, request.params, reply)
     if (!params) return
     const input = parseKindBody(patchKindSchema, request.body, reply)
     if (!input) return
@@ -157,7 +155,7 @@ export function registerKindRoutes(
     if (!originAllowed(request, config)) {
       return sendError(reply, 403, 'forbidden_origin')
     }
-    const params = parseParams(kindParams, request.params, reply)
+    const params = parseParams(idKindParams, request.params, reply)
     if (!params) return
     const query = deleteQuery.safeParse(request.query)
     if (!query.success) {
