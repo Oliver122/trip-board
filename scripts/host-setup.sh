@@ -358,8 +358,8 @@ fi
 
 # ------------------------------------------------------------ 11. firewall
 # Only ssh and http. Keep ssh before the firewall is switched on.
-# For HTTPS later: firewall-cmd --permanent --add-service=https  /  ufw allow https
-# (kept as a comment on purpose: R-50-10 prepares https but leaves it closed)
+# HTTPS (step 58) needs no rule here: Docker publishes 80 and 443 through its own
+# firewall rules, which go past firewalld and ufw.
 if [[ $NO_SYSTEMD != 1 ]]; then
   # The `ssh` firewall service opens port 22 only. If sshd listens elsewhere, the
   # firewall would lock the owner out: stop before changing it.
@@ -488,7 +488,7 @@ fi
 
 # ------------------------------------------- 13. published ports (Docker)
 # Docker publishes ports through its own firewall rules, so the firewall above
-# cannot see them. Only port 80 may be reachable from outside.
+# cannot see them. Only ports 80 and 443 may be reachable from outside.
 if [[ $NO_SYSTEMD != 1 ]] && command -v docker >/dev/null && docker info >/dev/null 2>&1; then
   ids=$(docker ps -q)
   if [[ -n $ids ]]; then
@@ -501,12 +501,12 @@ bad = []
 for c in json.load(sys.stdin):
     for port, binds in (c["NetworkSettings"].get("Ports") or {}).items():
         for b in binds or []:
-            if b["HostPort"] != "80" and b["HostIp"] not in ("127.0.0.1", "::1"):
+            if b["HostPort"] not in ("80", "443") and b["HostIp"] not in ("127.0.0.1", "::1"):
                 bad.append("%s publishes %s on %s:%s" % (c["Name"].lstrip("/"), port, b["HostIp"] or "0.0.0.0", b["HostPort"]))
 print("\n".join(bad))
 ')
     if [[ -n $bad ]]; then
-      printf 'host-setup: containers publish ports other than 80 to the network:\n%s\n' "$bad" >&2
+      printf 'host-setup: containers publish ports other than 80 and 443 to the network:\n%s\n' "$bad" >&2
       exit 1
     fi
   fi

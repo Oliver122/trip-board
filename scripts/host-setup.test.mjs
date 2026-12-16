@@ -310,7 +310,12 @@ exit 0
   docker: `#!/bin/bash
 echo "docker $*" >> /tmp/calls.log
 case $1 in
-  ps) [[ " $* " == *" -q "* ]] || cat /tmp/containers 2>/dev/null ;;
+  ps)
+    if [[ " $* " != *" -q "* ]]; then cat /tmp/containers 2>/dev/null
+    elif [[ -f /tmp/inspect.json ]]; then echo abc123
+    fi
+    ;;
+  inspect) cat /tmp/inspect.json ;;
 esac
 exit 0
 `,
@@ -359,7 +364,9 @@ function runFull(env = {}) {
 const keys = () => ({ ADMIN_SSH_KEY: adminKey, DEPLOY_SSH_KEY: deployKey })
 const calls = () => sh('cat /tmp/calls.log').stdout.trim().split('\n')
 const reset = () =>
-  sh('rm -f /tmp/calls.log /tmp/lose; printf "" > /tmp/containers')
+  sh(
+    'rm -f /tmp/calls.log /tmp/lose /tmp/inspect.json; printf "" > /tmp/containers',
+  )
 const dropLiveRestore = () =>
   sh(
     `python3 -c "import json;p='/etc/docker/daemon.json';d=json.load(open(p));d.pop('live-restore');json.dump(d,open(p,'w'))"`,
@@ -465,5 +472,57 @@ test(
     } finally {
       sh("sed -i '/^Port 2222$/d' /etc/ssh/sshd_config")
     }
+  },
+)
+
+// What `docker inspect` says about one container's published ports.
+function publish(ports) {
+  const container = {
+    Name: '/trip-board-web-1',
+    NetworkSettings: {
+      Ports: Object.fromEntries(
+        ports.map(([inside, HostIp, HostPort]) => [
+          `${inside}/tcp`,
+          [{ HostIp, HostPort }],
+        ]),
+      ),
+    },
+  }
+  writeFileSync(join(tmp, 'inspect.json'), JSON.stringify([container]))
+  const r = sh('cp /work/inspect.json /tmp/inspect.json')
+  assert.equal(r.status, 0, r.stderr)
+}
+
+const site = [
+  [8080, '0.0.0.0', '80'],
+  [8443, '0.0.0.0', '443'],
+]
+
+test(
+  'T-58-01 published ports 80 and 443 pass, also next to loopback ports',
+  { skip, timeout: 120_000 },
+  () => {
+    reset()
+    publish([...site, [5432, '127.0.0.1', '5432'], [9000, '::1', '9000']])
+    const r = runFull(keys())
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.ok(calls().includes('docker inspect abc123'), 'ports were read')
+  },
+)
+
+test(
+  'T-58-01 any other published port fails the run and is named',
+  { skip, timeout: 120_000 },
+  () => {
+    reset()
+    publish([...site, [9001, '0.0.0.0', '8080']])
+    const r = runFull(keys())
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(
+      r.stderr,
+      /trip-board-web-1 publishes 9001\/tcp on 0\.0\.0\.0:8080/,
+    )
+    assert.doesNotMatch(r.stderr, /:(80|443)$/m)
+    reset()
   },
 )
