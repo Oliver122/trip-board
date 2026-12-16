@@ -1,13 +1,15 @@
 import type { ActivityEvent } from '@tripboard/shared'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
+import { ErrorNotice } from '../components/notice'
 import { ErrorState, EmptyState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { formatDate, formatTime } from '../lib/format'
 import { activeLocale } from '../i18n'
+import { isAuth } from '../api/http'
 import { activitySentence } from './activity-text'
 import { activityExportPath, listActivity } from './client'
 
@@ -22,6 +24,10 @@ export function ActivityPage() {
   const [watermark, setWatermark] = useState(0)
   const [pending, setPending] = useState(0)
   const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [moreError, setMoreError] = useState(false)
+  // Bumped when the filter changes, so a late answer for the old list is dropped.
+  const generation = useRef(0)
   const [draft, setDraft] = useState({
     user: params.get('user') ?? '',
     trip: params.get('trip') ?? '',
@@ -42,9 +48,12 @@ export function ActivityPage() {
 
   useEffect(() => {
     const controller = new AbortController()
+    generation.current += 1
     setEvents(null)
     setError(false)
     setPending(0)
+    setBusy(false)
+    setMoreError(false)
     void listActivity(query, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return
@@ -87,12 +96,33 @@ export function ActivityPage() {
     setParams(next)
   }
 
-  async function showNew() {
-    const page = await listActivity(query)
-    setEvents(page.events)
-    setCursor(page.nextCursor)
-    setWatermark(page.events[0]?.id ?? 0)
-    setPending(0)
+  // Runs one extra request for "n new" or "Load more"; the rows stay if it fails.
+  function extra<T>(request: Promise<T>, done: (page: T) => void) {
+    const mine = generation.current
+    setBusy(true)
+    void request
+      .then((page) => {
+        if (mine !== generation.current) return
+        done(page)
+        setMoreError(false)
+        setBusy(false)
+      })
+      .catch((reason: unknown) => {
+        if (mine !== generation.current) return
+        setBusy(false)
+        // Like a failed first load.
+        if (isAuth(reason)) setError(true)
+        else setMoreError(true)
+      })
+  }
+
+  function showNew() {
+    extra(listActivity(query), (page) => {
+      setEvents(page.events)
+      setCursor(page.nextCursor)
+      setWatermark(page.events[0]?.id ?? 0)
+      setPending(0)
+    })
   }
 
   return (
@@ -141,7 +171,7 @@ export function ActivityPage() {
         <Button type="submit">{t('admin.activity.apply')}</Button>
       </form>
       {pending > 0 ? (
-        <Button className="mb-4" onClick={() => void showNew()}>
+        <Button className="mb-4" disabled={busy} onClick={showNew}>
           {t('admin.activity.newCount', { count: pending })}
         </Button>
       ) : null}
@@ -175,18 +205,25 @@ export function ActivityPage() {
           ))}
         </ul>
       ) : null}
+      {moreError ? (
+        <ErrorNotice className="mt-4">{t('admin.moreError')}</ErrorNotice>
+      ) : null}
       {cursor ? (
         <Button
           variant="outline"
           className="mt-4"
-          onClick={() => {
-            void listActivity(
-              `${query}${query ? '&' : '?'}cursor=${encodeURIComponent(cursor)}`,
-            ).then((page) => {
-              setEvents((current) => [...(current ?? []), ...page.events])
-              setCursor(page.nextCursor)
-            })
-          }}
+          disabled={busy}
+          onClick={() =>
+            extra(
+              listActivity(
+                `${query}${query ? '&' : '?'}cursor=${encodeURIComponent(cursor)}`,
+              ),
+              (page) => {
+                setEvents((current) => [...(current ?? []), ...page.events])
+                setCursor(page.nextCursor)
+              },
+            )
+          }
         >
           {t('admin.more')}
         </Button>

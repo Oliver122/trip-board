@@ -176,7 +176,7 @@ export function ImportDialog({
         onAuthError()
         return
       }
-      setSubmitError(t('board.saveError'))
+      setSubmitError(t('board.importError'))
       setStage({ name: 'preview' })
     }
   }

@@ -808,7 +808,7 @@ export function BoardPage() {
       }
       updateSpots(() => fullSnapshot)
       setFiltered(remote ? { spots: snapshot, total: snapshot.length } : null)
-      setToast(t('board.saveError'))
+      setToast(t('board.deleteError'))
     } finally {
       setSaving(false)
     }

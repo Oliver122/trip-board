@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Check, ChevronLeft, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { request } from '../api/http'
+import { isAuth, request } from '../api/http'
 import { cn } from '../lib/utils'
 import { DevLoginBadge } from '../dev-login'
 import { useDataSaver } from '../lib/data-saver'
 import { useMediaQuery } from '../lib/media'
 import { useSession } from '../session'
 import { useTheme, type ThemeChoice } from '../theme'
+import { Toast, type ToastMessage } from './Toast'
 import { DataSaverBadge, DataSaverMenuItem } from './DataSaver'
 import { ThemeSwitch } from './Preferences'
 import { hoverClass } from './ui/hover'
@@ -95,69 +96,78 @@ function AvatarMenu() {
   const { theme, setTheme } = useTheme()
   // The header's own theme switch takes over from 1024 px (R-42-10).
   const narrow = useMediaQuery('(max-width: 1023.98px)')
+  // Outside the menu: its content unmounts when an item is selected.
+  const [toast, setToast] = useState<ToastMessage | null>(null)
 
   if (!user) return null
 
   async function logout() {
     try {
       await request('/api/auth/logout', { method: 'POST' })
-      window.location.assign('/login')
-    } catch {
-      /* stay signed in */
+    } catch (error) {
+      // An expired session is already logged out.
+      if (!isAuth(error)) {
+        setToast({ message: t('header.logoutError'), kind: 'error' })
+        return
+      }
     }
+    window.location.assign('/login')
   }
 
   return (
-    <Menu
-      label={t('header.account')}
-      triggerLabel={`${t('header.account')}: ${user.username}`}
-      triggerClassName="rounded-full px-1"
-      trigger={
-        <>
-          {user.avatarUrl && !lowData ? (
-            <img
-              src={user.avatarUrl}
-              alt=""
-              width={28}
-              height={28}
-              className="size-7 rounded-full object-cover"
-            />
-          ) : (
-            <span
-              aria-hidden="true"
-              data-initial={user.username.slice(0, 1).toUpperCase()}
-              className="inline-flex size-7 items-center justify-center rounded-full bg-border text-sm before:content-[attr(data-initial)]"
-            />
-          )}
-          <span data-testid="username" className="max-lg:sr-only">
-            {user.username}
-          </span>
-        </>
-      }
-    >
-      <MenuLink to="/account">{t('account.title')}</MenuLink>
-      <DataSaverMenuItem />
-      {narrow ? (
-        <div role="group" aria-label={t('header.theme')}>
-          <p className="px-3 pt-1 text-xs text-muted">{t('header.theme')}</p>
-          {themeChoices.map(([choice, key]) => (
-            <MenuItem
-              key={choice}
-              testId={`menu-theme-${choice}`}
-              onSelect={() => setTheme(choice)}
-            >
-              <span className="flex-1">{t(key)}</span>
-              {theme === choice ? (
-                <Check aria-hidden="true" className="size-4" />
-              ) : null}
-            </MenuItem>
-          ))}
-        </div>
-      ) : null}
-      {user.appRole === 'admin' ? (
-        <MenuLink to="/admin">{t('header.admin')}</MenuLink>
-      ) : null}
-      <MenuItem onSelect={() => void logout()}>{t('header.logout')}</MenuItem>
-    </Menu>
+    <>
+      <Menu
+        label={t('header.account')}
+        triggerLabel={`${t('header.account')}: ${user.username}`}
+        triggerClassName="rounded-full px-1"
+        trigger={
+          <>
+            {user.avatarUrl && !lowData ? (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                width={28}
+                height={28}
+                className="size-7 rounded-full object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                data-initial={user.username.slice(0, 1).toUpperCase()}
+                className="inline-flex size-7 items-center justify-center rounded-full bg-border text-sm before:content-[attr(data-initial)]"
+              />
+            )}
+            <span data-testid="username" className="max-lg:sr-only">
+              {user.username}
+            </span>
+          </>
+        }
+      >
+        <MenuLink to="/account">{t('account.title')}</MenuLink>
+        <DataSaverMenuItem />
+        {narrow ? (
+          <div role="group" aria-label={t('header.theme')}>
+            <p className="px-3 pt-1 text-xs text-muted">{t('header.theme')}</p>
+            {themeChoices.map(([choice, key]) => (
+              <MenuItem
+                key={choice}
+                testId={`menu-theme-${choice}`}
+                onSelect={() => setTheme(choice)}
+              >
+                <span className="flex-1">{t(key)}</span>
+                {theme === choice ? (
+                  <Check aria-hidden="true" className="size-4" />
+                ) : null}
+              </MenuItem>
+            ))}
+          </div>
+        ) : null}
+        {user.appRole === 'admin' ? (
+          <MenuLink to="/admin">{t('header.admin')}</MenuLink>
+        ) : null}
+        <MenuItem onSelect={() => void logout()}>{t('header.logout')}</MenuItem>
+      </Menu>
+      {toast ? <Toast toast={toast} onClose={() => setToast(null)} /> : null}
+    </>
   )
 }

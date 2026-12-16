@@ -22,7 +22,9 @@
     "membersAnd": "and",
     "membersMore": "and {{count}} more",
     "admin": "Admin",
-    "devLogin": "Dev login"
+    "devLogin": "Dev login",
+    "logoutError": "Could not log out. Try again.",
+    "localeError": "The language could not be saved. Try again."
   },
   "toast": {
     "close": "Close"
@@ -45,7 +47,8 @@
       "all": "All",
       "clear": "Clear",
       "more": "{{first}} +{{count}}"
-    }
+    },
+    "copyFailed": "Could not copy. Select the text and copy it yourself."
   },
   "confirm": {
     "discardTitle": "Discard changes?",
@@ -104,7 +107,8 @@
     },
     "errors": {
       "load": "Could not load trips.",
-      "save": "Could not save the trip."
+      "save": "Could not save the trip.",
+      "delete": "The trip could not be deleted. Try again."
     },
     "fields": {
       "empty": "Enter a name.",
@@ -256,7 +260,14 @@
     "attributionOfm": "OpenFreeMap",
     "pickOnMap": "Pick on map",
     "usePoint": "Use this point",
-    "pickHint": "Move the map so the cross is on the spot"
+    "pickHint": "Move the map so the cross is on the spot",
+    "locateInsecure": "Your location only works over a secure connection (HTTPS).",
+    "locateDenied": "Allow location access in your browser.",
+    "locateFailed": "Your location could not be found.",
+    "deleteError": "The spot could not be deleted. Try again.",
+    "importError": "The spots could not be imported. Try again.",
+    "imagesLoadError": "The photos could not be loaded.",
+    "imageDeleteError": "The photo could not be deleted. Try again."
   },
   "schedule": {
     "title": "Schedule",
@@ -373,7 +384,9 @@
     "expiresIn_other": "expires in {{count}} days",
     "expired": "This invite has expired. Ask the trip owner for a new link.",
     "singleUse": "Each link works for one person",
-    "used": "This invite was already used. Ask the trip owner for a new link."
+    "used": "This invite was already used. Ask the trip owner for a new link.",
+    "createError": "Could not create the invite. Try again.",
+    "revokeError": "Could not revoke the invite. Try again."
   },
   "join": {
     "title": "Join a trip",
@@ -384,7 +397,8 @@
     "unknown": "This invite link is not valid.",
     "loadError": "Could not load this invite.",
     "joinError": "Could not join the trip.",
-    "unknownHint": "Ask the person who invited you for a new link."
+    "unknownHint": "Ask the person who invited you for a new link.",
+    "rateLimited": "Too many attempts. Wait a minute and try again."
   },
   "account": {
     "title": "Account & settings",
@@ -746,7 +760,8 @@
       "clear": "Use default",
       "saved": "Kind limit saved."
     },
-    "phoneTitle": "Admin area"
+    "phoneTitle": "Admin area",
+    "moreError": "Could not load more entries. Try again."
   },
   "live": {
     "changed": "{{name}} changed this spot",
@@ -796,7 +811,8 @@
     "saveError": "Your comment could not be saved. Please try again.",
     "loadError": "The comments could not be loaded.",
     "editLabel": "Edit comment",
-    "hint": "Ctrl + Enter sends"
+    "hint": "Ctrl + Enter sends",
+    "deleteError": "The comment could not be deleted. Try again."
   },
   "news": {
     "overflow": "99+",
@@ -811,7 +827,8 @@
     "tripNew_one": "{{count}} new comment",
     "tripNew_other": "{{count}} new comments",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
-    "loadError": "News could not be loaded."
+    "loadError": "News could not be loaded.",
+    "markError": "Could not mark everything as read. Try again."
   },
   "kinds": {
     "title": "Spot kinds",

@@ -94,6 +94,7 @@ export function ScheduleList({
   onAddSpot: (entryId: string, body: AddPlanSpotInput) => Promise<void>
   onRemoveSpot: (entryId: string, linkId: string) => Promise<void>
   onReorder: (entryId: string, linkIds: string[]) => Promise<void>
+  /** Rejects after the page has restored the rows and shown its error. */
   onMoveSpot?: (
     fromEntryId: string,
     linkId: string,
@@ -185,7 +186,10 @@ export function ScheduleList({
     }
     focusLink.current = linkId
     setClosed((current) => ({ ...current, [toEntryId]: false }))
-    void onMoveSpot(fromEntryId, linkId, toEntryId, visitDate)
+    // A failed move is no "Moved to ..." (the page shows its own error).
+    onMoveSpot(fromEntryId, linkId, toEntryId, visitDate).catch(() =>
+      setAnnouncement(''),
+    )
   }
 
   /** Drop target attributes of a day header or *Any day* (R-46-04). */
@@ -485,7 +489,9 @@ function BucketSpots({
         total: ids.length,
       }),
     )
-    void onReorder(entry.id, mergeGroupOrder(entry, untimedIds(group), ids))
+    onReorder(entry.id, mergeGroupOrder(entry, untimedIds(group), ids)).catch(
+      () => announce(''),
+    )
   }
 
   function move(group: DayGroup, index: number, delta: number) {

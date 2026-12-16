@@ -34,7 +34,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-The web app listens on `WEB_PORT` (default **5180**) and the API on `API_PORT` (default **4080**). The browser talks only to the web origin; Vite proxies `/api/*` to the API, so `/api/health` hits `GET /health`. `pnpm dev` uses Discord login. `pnpm dev:local` uses the same ports and signs in as a seeded user without Discord settings. See [Local dev login](#local-dev-login).
+The web app listens on `WEB_PORT` (default **5180**) and the API on `API_PORT` (default **4080**). The browser talks only to the web origin; Vite proxies `/api/*` to the API, so `/api/health` hits `GET /health`. `TRUST_PROXY_HOPS` (whole number, default `0`) is how many proxies in front of the API are trusted for `X-Forwarded-For`; the production Compose file sets `1` for its nginx, so rate limits count each visitor's own address. `pnpm dev` uses Discord login. `pnpm dev:local` uses the same ports and signs in as a seeded user without Discord settings. See [Local dev login](#local-dev-login).
 
 `GET /health` returns `{ "status": "ok", "db": "ok" }` when Postgres answers, and `503` with `"db": "down"` when it does not. The API exits on startup if `DATABASE_URL` is missing. In production it also exits if `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `AUTH_SECRET`, `WEB_ORIGIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, or `S3_SECRET_KEY` is missing. Outside production those settings fall back to local placeholders so the API still boots. Every route is listed in [`docs/PROJECT_SCOPE.md` §9](docs/PROJECT_SCOPE.md#9-api-routes).
 

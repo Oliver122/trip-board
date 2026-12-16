@@ -75,6 +75,13 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
         ? false
         : { level: 'info' },
     genReqId: () => randomUUID(),
+    // R-55-05: trust that many proxies counted from the socket, so request.ip
+    // is the entry nginx appended, whatever the client sent. Not a plain
+    // number: Fastify 5.12 treats a number as "trust nothing".
+    trustProxy:
+      config.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS
+        : false,
     bodyLimit: fileSizeLimits.default + 2 * 1024 * 1024,
   })
 

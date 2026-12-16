@@ -220,7 +220,8 @@ function TripWorkspace() {
           data-testid="photobook-view-toggle"
           className={cn(
             hoverClass.secondary,
-            'fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-foreground shadow-panel',
+            // Centred above the map's attribution, clear of the zoom and locate buttons on the right (R-55 B10).
+            'fixed left-1/2 -translate-x-1/2 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-foreground shadow-panel',
           )}
           onClick={() => photoMap.setOpen(!photoMap.requested)}
         >

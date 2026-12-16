@@ -733,3 +733,67 @@ test('T-47-12 axe finds no serious issues on the book, the upload review and pla
     await apiResponse(page, 'DELETE', `/api/images/${spare}`)
   }
 })
+
+test(
+  'T-55-09 B10 the Map/Book switch covers neither the map buttons nor the attribution on a phone',
+  { tag: '@mobile' },
+  async ({ page }) => {
+    await login(page, aiko)
+    type Box = { x: number; y: number; width: number; height: number }
+    const overlap = (a: Box, b: Box) =>
+      a.x < b.x + b.width &&
+      b.x < a.x + a.width &&
+      a.y < b.y + b.height &&
+      b.y < a.y + a.height
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(`${photosUrl}?view=map`)
+      await waitForMapLoaded(page)
+      const toggle = page.getByTestId('photobook-view-toggle')
+      await expect(toggle).toBeVisible()
+      const box = async (locator: ReturnType<typeof page.locator>) => {
+        const found = await locator.boundingBox()
+        if (!found) throw new Error('control has no box')
+        return found
+      }
+      const switchBox = await box(toggle)
+      const controls = [
+        page.getByRole('button', { name: 'Show my location' }),
+        page.getByRole('button', { name: 'Zoom in' }),
+        page.getByRole('button', { name: 'Zoom out' }),
+        page.getByRole('link', { name: 'OpenFreeMap' }),
+        page.getByRole('link', { name: /OpenStreetMap/ }),
+      ]
+      for (const control of controls) {
+        expect(
+          overlap(switchBox, await box(control)),
+          `switch overlaps a map control at ${width} px`,
+        ).toBe(false)
+      }
+      // The location button is the topmost element at its centre and can be clicked.
+      const locate = controls[0]!
+      const at = await box(locate)
+      const topmost = await page.evaluate(
+        ({ x, y }) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest('button')
+            ?.getAttribute('aria-label') ?? null,
+        { x: at.x + at.width / 2, y: at.y + at.height / 2 },
+      )
+      expect(topmost).toBe('Show my location')
+      await locate.click({ timeout: 3000 })
+
+      // The book view: the switch stays on screen, above the bottom bar.
+      await toggle.click()
+      await expect(page.getByTestId('photobook')).toBeVisible()
+      const bar = await box(
+        page.getByRole('navigation', { name: 'Trip sections' }),
+      )
+      const bookSwitch = await box(page.getByTestId('photobook-view-toggle'))
+      expect(overlap(bookSwitch, bar)).toBe(false)
+      expect(bookSwitch.x).toBeGreaterThanOrEqual(0)
+      expect(bookSwitch.x + bookSwitch.width).toBeLessThanOrEqual(width)
+    }
+  },
+)

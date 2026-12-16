@@ -17,6 +17,11 @@ root="$(pwd)"
 
 dist="$(realpath "${WEB_DIST:-apps/web/dist}")"
 port="${MAP_CHECK_PORT:-${WEB_ORIGIN##*:}}"
+# R-55-11: the site is opened as http://tripboard.test:<port>, which is not a
+# secure context (like the deployed site); playwright.production.config.ts maps
+# the name to 127.0.0.1. The API must accept exactly that origin.
+WEB_ORIGIN="http://tripboard.test:${port}"
+export WEB_ORIGIN
 id="tb-map-check-$$"
 net="$id-net"
 

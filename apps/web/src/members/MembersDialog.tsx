@@ -9,6 +9,7 @@ import { Copy, Ellipsis, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { CopiedStatus, CopyFailed, useCopy } from '../components/copy'
 import { ErrorNotice } from '../components/notice'
 import { ErrorState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
@@ -49,7 +50,6 @@ export function MembersDialog({
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<TripInvite[]>([])
   const [inviteRole, setInviteRole] = useState<InviteRole>('visitor')
-  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<
@@ -95,7 +95,24 @@ export function MembersDialog({
 
   useEffect(() => onMembersRefresh(() => setAttempt((value) => value + 1)), [])
 
-  async function run(action: () => Promise<void>) {
+  // An old message must not carry over into or out of a confirmation.
+  function openConfirm(next: NonNullable<typeof confirm>) {
+    setError('')
+    setConfirm(next)
+  }
+
+  function cancelConfirm() {
+    setError('')
+    setConfirm(null)
+  }
+
+  async function run(
+    action: () => Promise<void>,
+    errorKey:
+      | 'members.saveError'
+      | 'invite.createError'
+      | 'invite.revokeError' = 'members.saveError',
+  ) {
     setBusy(true)
     setError('')
     try {
@@ -106,7 +123,7 @@ export function MembersDialog({
         onClose()
         return
       }
-      setError(t('members.saveError'))
+      setError(t(errorKey))
     } finally {
       setBusy(false)
     }
@@ -129,7 +146,8 @@ export function MembersDialog({
           body={t('members.transferBody', { name: confirm.name })}
           confirmLabel={t('members.transferConfirm')}
           busy={busy}
-          onCancel={() => setConfirm(null)}
+          error={error}
+          onCancel={cancelConfirm}
           onConfirm={() => {
             const target = confirm
             void run(async () => {
@@ -149,7 +167,8 @@ export function MembersDialog({
           confirmLabel={t('members.removeConfirm')}
           danger
           busy={busy}
-          onCancel={() => setConfirm(null)}
+          error={error}
+          onCancel={cancelConfirm}
           onConfirm={() => {
             const target = confirm
             void run(async () => {
@@ -169,7 +188,8 @@ export function MembersDialog({
           confirmLabel={t('members.leaveConfirm')}
           danger
           busy={busy}
-          onCancel={() => setConfirm(null)}
+          error={error}
+          onCancel={cancelConfirm}
           onConfirm={() => {
             void run(async () => {
               await leaveTrip(tripId)
@@ -234,7 +254,7 @@ export function MembersDialog({
                     >
                       <MenuItem
                         onSelect={() =>
-                          setConfirm({
+                          openConfirm({
                             kind: 'remove',
                             userId: member.userId,
                             name: member.name,
@@ -277,7 +297,7 @@ export function MembersDialog({
                     void run(async () => {
                       const created = await createInvite(tripId, inviteRole)
                       setInvites((current) => [created, ...current])
-                    })
+                    }, 'invite.createError')
                   }}
                 >
                   {t('invite.create')}
@@ -312,22 +332,8 @@ export function MembersDialog({
                         >
                           {url}
                         </p>
-                        <div className="mt-2 flex gap-2">
-                          <Button
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => {
-                              void run(async () => {
-                                await navigator.clipboard.writeText(url)
-                                setCopiedId(invite.id)
-                              })
-                            }}
-                          >
-                            <Copy aria-hidden="true" className="size-4" />
-                            {copiedId === invite.id
-                              ? t('invite.copied')
-                              : t('invite.copy')}
-                          </Button>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <CopyInviteButton url={url} busy={busy} />
                           <Button
                             variant="danger"
                             aria-label={t('invite.revoke')}
@@ -340,7 +346,7 @@ export function MembersDialog({
                                     (item) => item.id !== invite.id,
                                   ),
                                 )
-                              })
+                              }, 'invite.revokeError')
                             }}
                           >
                             <Trash2 aria-hidden="true" className="size-4" />
@@ -366,7 +372,7 @@ export function MembersDialog({
                   members={others}
                   busy={busy}
                   onTransfer={(userId, name) =>
-                    setConfirm({ kind: 'transfer', userId, name })
+                    openConfirm({ kind: 'transfer', userId, name })
                   }
                 />
               ) : null}
@@ -379,7 +385,7 @@ export function MembersDialog({
             <Button
               variant="danger"
               disabled={busy}
-              onClick={() => setConfirm({ kind: 'leave' })}
+              onClick={() => openConfirm({ kind: 'leave' })}
             >
               {t('members.leave')}
             </Button>
@@ -387,6 +393,24 @@ export function MembersDialog({
         </div>
       ) : null}
     </DialogFrame>
+  )
+}
+
+function CopyInviteButton({ url, busy }: { url: string; busy: boolean }) {
+  const { t } = useTranslation()
+  const { state, copy } = useCopy(url)
+  const copied = state === 'copied'
+  return (
+    <>
+      <Button variant="outline" disabled={busy} onClick={copy}>
+        <Copy aria-hidden="true" className="size-4" />
+        {copied ? t('invite.copied') : t('invite.copy')}
+      </Button>
+      <CopiedStatus message={copied ? t('invite.copied') : ''} />
+      {state === 'failed' ? (
+        <CopyFailed text={url} className="order-last" />
+      ) : null}
+    </>
   )
 }
 
@@ -441,6 +465,7 @@ function Confirm({
   body,
   confirmLabel,
   busy,
+  error,
   danger = false,
   onCancel,
   onConfirm,
@@ -449,6 +474,7 @@ function Confirm({
   body: string
   confirmLabel: string
   busy: boolean
+  error: string
   danger?: boolean
   onCancel: () => void
   onConfirm: () => void
@@ -458,6 +484,11 @@ function Confirm({
     <div>
       <h3 className="mb-2 font-semibold">{title}</h3>
       <p className="mb-4">{body}</p>
+      {error ? (
+        <div className="mb-4">
+          <ErrorNotice>{error}</ErrorNotice>
+        </div>
+      ) : null}
       <div className="flex gap-2">
         <Button variant="outline" disabled={busy} onClick={onCancel}>
           {t('members.cancel')}

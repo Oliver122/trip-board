@@ -24,6 +24,7 @@ export function JoinPage() {
   const [preview, setPreview] = useState<JoinPreview | null>(null)
   const [joining, setJoining] = useState(false)
   const [joinError, setJoinError] = useState('')
+  const [rateLimited, setRateLimited] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export function JoinPage() {
     setState('loading')
     setPreview(null)
     setJoinError('')
+    setRateLimited(false)
     void previewJoin(code, controller.signal)
       .then((next) => {
         setPreview(next)
@@ -47,6 +49,7 @@ export function JoinPage() {
           setState('unknown')
           return
         }
+        setRateLimited(error instanceof ApiError && error.status === 429)
         setState('error')
       })
     return () => controller.abort()
@@ -63,7 +66,15 @@ export function JoinPage() {
         session.reload()
         return
       }
-      setJoinError(t('join.joinError'))
+      if (error instanceof ApiError && error.status === 410) {
+        setState(error.code === 'used' ? 'used' : 'expired')
+      } else if (error instanceof ApiError && error.status === 404) {
+        setState('unknown')
+      } else if (error instanceof ApiError && error.status === 429) {
+        setJoinError(t('join.rateLimited'))
+      } else {
+        setJoinError(t('join.joinError'))
+      }
       setJoining(false)
     }
   }
@@ -99,7 +110,7 @@ export function JoinPage() {
         {state === 'loading' ? <LoadingState /> : null}
         {state === 'error' ? (
           <ErrorState
-            message={t('join.loadError')}
+            message={rateLimited ? t('join.rateLimited') : t('join.loadError')}
             retry={() => setAttempt((value) => value + 1)}
           />
         ) : null}

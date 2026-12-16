@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CopyFailed, useCopy } from '../components/copy'
 import { Button, buttonVariants } from '../components/ui/button'
 import { bookmarkletCode } from './bookmarklet'
 
@@ -8,7 +9,6 @@ export function GoogleMapsSection() {
   const { t } = useTranslation()
   const headingId = useId()
   const linkRef = useRef<HTMLAnchorElement>(null)
-  const [copied, setCopied] = useState(false)
   const code = bookmarkletCode(window.location.origin)
 
   // React 19 refuses javascript: URLs in href, so the attribute is set here.
@@ -16,12 +16,7 @@ export function GoogleMapsSection() {
     linkRef.current?.setAttribute('href', code)
   }, [code])
 
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(code)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false))
-  }
+  const { state, copy } = useCopy(code)
 
   return (
     <section
@@ -45,7 +40,10 @@ export function GoogleMapsSection() {
         <Button variant="outline" onClick={copy}>
           {t('share.account.copy')}
         </Button>
-        {copied ? <span role="status">{t('share.account.copied')}</span> : null}
+        <span role="status">
+          {state === 'copied' ? t('share.account.copied') : null}
+        </span>
+        {state === 'failed' ? <CopyFailed text={code} /> : null}
       </div>
       <h3 className="text-sm font-semibold">{t('share.account.desktop')}</h3>
       <p>{t('share.account.desktopHow')}</p>

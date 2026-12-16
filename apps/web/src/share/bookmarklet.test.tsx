@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
@@ -50,5 +50,32 @@ describe('bookmarklet', () => {
     expect(href).toBe(bookmarkletCode(window.location.origin))
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     expect(writeText).toHaveBeenCalledWith(href)
+  })
+
+  it('T-55-02 shows Copied, and on failure the alert with the code', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    })
+    const { unmount } = render(<GoogleMapsSection />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Copied')
+    unmount()
+
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    Object.defineProperty(document, 'execCommand', {
+      value: () => false,
+      configurable: true,
+    })
+    render(<GoogleMapsSection />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not copy')
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+      bookmarkletCode(window.location.origin),
+    )
   })
 })

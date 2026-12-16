@@ -614,7 +614,7 @@ The admin area (`/admin`) is the same SPA with its own layout; its API routes ne
 
 ## Components
 
-Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, a checkbox list for a trip's kinds, and, outside `apps/web/src/api/`, on `fetch(`, `new XMLHttpRequest` and `.json()`, each reported with the file name. There is no allow-list: every call goes through `request`, `requestJson` or `uploadJson` in `api/`, and the reply is parsed with a schema from `packages/shared`.
+Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, a checkbox list for a trip's kinds, `navigator.clipboard` or `execCommand` outside `lib/copy-text.ts`, and, outside `apps/web/src/api/`, on `fetch(`, `new XMLHttpRequest` and `.json()`, each reported with the file name. There is no allow-list: every call goes through `request`, `requestJson` or `uploadJson` in `api/`, and the reply is parsed with a schema from `packages/shared`.
 
 | Component | File | Use when | Props summary |
 | --- | --- | --- | --- |
@@ -629,6 +629,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Setting row | [`components/ui/setting-row.tsx`](../apps/web/src/components/ui/setting-row.tsx) | A choice setting (theme, language, low data) as a row that opens its options as a radio list; `SettingControlRow` shows the control inline | `label`, `hint`, `value`, `options`, `onChange` |
 | Hover classes | [`components/ui/hover.ts`](../apps/web/src/components/ui/hover.ts) | The one set of hover classes (`hoverClass.item`, `.secondary`, …); a lint fails a clickable element without one | not a component: class names |
 | Notice | [`components/notice.tsx`](../apps/web/src/components/notice.tsx) | Inline form feedback: `FieldError` under a field, `ErrorNotice` for a failed action | `message`, optional `id` / retry handler |
+| Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
 | States | [`components/states.tsx`](../apps/web/src/components/states.tsx) | Anything that fetches: `LoadingState`, `EmptyState`, `ErrorState`, and `PanelSkeleton` (the one skeleton, `aria-busy`) for panels | `label` / `title` / `retry` |
 | Avatar group | `MemberAvatars` in [`trips/TripCard.tsx`](../apps/web/src/trips/TripCard.tsx) | Showing who is on a trip: overlapping faces with a "+N" overflow and a spoken group label | `members`, `max` |
