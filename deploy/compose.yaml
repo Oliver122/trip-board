@@ -11,6 +11,14 @@ services:
     restart: unless-stopped
     ports:
       - '80:8080'
+      - '443:8443'
+    environment:
+      # R-58-05: an https address turns on the redirect and HSTS. Nothing else.
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is not set}
+    volumes:
+      # R-58-01: origin.pem and origin.key, placed once by an admin (docs/HTTPS.md).
+      # Docker creates the folder when it is missing; web then serves plain HTTP.
+      - /opt/trip-board/tls:/etc/nginx/tls:ro
     depends_on:
       api:
         condition: service_healthy

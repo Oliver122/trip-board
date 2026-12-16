@@ -71,6 +71,9 @@ USER root
 ARG OS_UPDATES=unset
 RUN echo "OS updates: ${OS_UPDATES}" && apk upgrade --no-cache
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+# R-58-01: the site, the TLS server and the script that switches TLS on.
+COPY deploy/nginx/site.conf deploy/nginx/tls.conf deploy/nginx/cloudflare-origin-pull-ca.pem /etc/nginx/trip-board/
+COPY --chmod=0755 deploy/nginx/40-trip-board-tls.sh /docker-entrypoint.d/
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 ARG REVISION=unknown
 ARG COMPOSE_SHA256=
@@ -81,6 +84,6 @@ RUN find /usr/share/nginx/html -name '*.map' -delete \
   && printf '%s\n' "${REVISION}" > /usr/share/nginx/html/REVISION \
   && chmod -R a+rX /usr/share/nginx/html
 USER 101
-EXPOSE 8080
+EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/REVISION"]

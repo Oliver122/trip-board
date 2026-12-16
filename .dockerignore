@@ -7,6 +7,7 @@
 !apps/
 !packages/
 !deploy/nginx.conf
+!deploy/nginx/
 
 # Inside the allowed folders.
 **/node_modules

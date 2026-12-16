@@ -89,6 +89,7 @@ docker run -d --name "$id-api" --network "$net" --network-alias api \
 docker run -d --name "$id-web" --network "$net" \
   -p "127.0.0.1:${port}:8080" \
   -v "$root/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+  -v "$root/deploy/nginx:/etc/nginx/trip-board:ro" \
   -v "$dist:/usr/share/nginx/html:ro" \
   "$nginx_image" >/dev/null
 
