@@ -3,8 +3,8 @@
 **Goal:** the site runs at `https://trips.olivers-homelab2.cc`, encrypted from the browser to Cloudflare and from Cloudflare to the server, and nobody reaches the app around Cloudflare.
 **Depends on:** 50, 55
 **Result:** `https://trips.olivers-homelab2.cc` opens the app with Cloudflare set to *Full (strict)*, login works and the session cookie is `Secure`. `http://159.195.124.228` redirects there, and a direct `https://159.195.124.228` gets no page. Without a certificate on the server everything works as before this step.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-65, C-OPS-67, C-OPS-68, C-OPS-70, C-OPS-74, C-OPS-75
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: a TLS listener in the `web` container, switched on by certificate files on the server; only Cloudflare may use it; the visitor's real address; the redirect from plain HTTP; HSTS; the published port 443; the guide for the certificate and the switch of the address.
