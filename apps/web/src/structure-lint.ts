@@ -49,6 +49,12 @@ export function structureViolations(source: string, file: string): string[] {
     }
     if (/\.json\(\)/.test(source)) found.push('.json()')
   }
+  if (
+    /\bnavigator\.clipboard\b|\bexecCommand\b/.test(source) &&
+    file !== 'lib/copy-text.ts'
+  ) {
+    found.push('navigator.clipboard / execCommand')
+  }
   if (kindPickerFiles.includes(file))
     found.push(...kindCheckboxViolations(source))
   return found

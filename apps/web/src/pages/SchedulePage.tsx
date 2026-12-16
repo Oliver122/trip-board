@@ -478,6 +478,7 @@ export function SchedulePage() {
               setEntries(previous)
               if (isAuth(error)) reload()
               else setToast(t('schedule.moveError'))
+              throw error
             }
           }}
           onReorder={async (entryId, linkIds) => {
@@ -492,6 +493,7 @@ export function SchedulePage() {
             } catch (error) {
               setEntries(previous)
               fail(error)
+              throw error
             }
           }}
         />

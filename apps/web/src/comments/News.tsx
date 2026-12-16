@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { ErrorNotice } from '../components/notice'
 import { ErrorState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { hoverClass } from '../components/ui/hover'
@@ -75,6 +76,8 @@ export function NewsPanel({
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const [entries, setEntries] = useState<NewsEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // Marking failed: the list stays, unlike a failed load.
+  const [markFailed, setMarkFailed] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
@@ -103,11 +106,12 @@ export function NewsPanel({
   async function markAll() {
     try {
       await markTripRead(tripId)
+      setMarkFailed(false)
       emitCommentsChanged(null)
       setReloadToken((value) => value + 1)
     } catch (error) {
       if (isAuth(error)) reload()
-      else setFailed(true)
+      else setMarkFailed(true)
     }
   }
 
@@ -139,6 +143,9 @@ export function NewsPanel({
           </p>
         ) : (
           <>
+            {markFailed ? (
+              <ErrorNotice>{t('news.markError')}</ErrorNotice>
+            ) : null}
             <ul className="m-0 list-none space-y-2 p-0">
               {entries.map((entry) => (
                 <li key={entry.id}>

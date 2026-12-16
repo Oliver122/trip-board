@@ -159,7 +159,11 @@ test('T-51-01 the production build draws the map from one bundled worker', async
 
   // The test-only login stays unregistered in production. The app's Origin
   // keeps the origin check from being what answers.
-  const login = await context.request.post(`${origin}/api/test/login`, {
+  // Node does not know the --host-resolver-rules of the browser, so the call
+  // goes to the mapped address itself.
+  const direct = new URL(origin)
+  direct.hostname = '127.0.0.1'
+  const login = await context.request.post(`${direct.origin}/api/test/login`, {
     headers: { Origin: origin },
     data: {},
   })

@@ -22,7 +22,9 @@
     "membersAnd": "und",
     "membersMore": "und {{count}} weitere",
     "admin": "Admin",
-    "devLogin": "Dev-Anmeldung"
+    "devLogin": "Dev-Anmeldung",
+    "logoutError": "Abmelden fehlgeschlagen. Versuche es erneut.",
+    "localeError": "Die Sprache konnte nicht gespeichert werden. Versuche es erneut."
   },
   "toast": {
     "close": "Schließen"
@@ -45,7 +47,8 @@
       "all": "Alle",
       "clear": "Leeren",
       "more": "{{first}} +{{count}}"
-    }
+    },
+    "copyFailed": "Kopieren nicht möglich. Markiere den Text und kopiere ihn selbst."
   },
   "confirm": {
     "discardTitle": "Änderungen verwerfen?",
@@ -104,7 +107,8 @@
     },
     "errors": {
       "load": "Reisen konnten nicht geladen werden.",
-      "save": "Die Reise konnte nicht gespeichert werden."
+      "save": "Die Reise konnte nicht gespeichert werden.",
+      "delete": "Die Reise konnte nicht gelöscht werden. Versuche es erneut."
     },
     "fields": {
       "empty": "Gib einen Namen ein.",
@@ -256,7 +260,14 @@
     "attributionOfm": "OpenFreeMap",
     "pickOnMap": "Auf Karte wählen",
     "usePoint": "Diesen Punkt verwenden",
-    "pickHint": "Karte so verschieben, dass das Kreuz auf dem Ort liegt"
+    "pickHint": "Karte so verschieben, dass das Kreuz auf dem Ort liegt",
+    "locateInsecure": "Dein Standort funktioniert nur über eine sichere Verbindung (HTTPS).",
+    "locateDenied": "Erlaube den Standortzugriff in deinem Browser.",
+    "locateFailed": "Dein Standort konnte nicht ermittelt werden.",
+    "deleteError": "Der Ort konnte nicht gelöscht werden. Versuche es erneut.",
+    "importError": "Die Orte konnten nicht importiert werden. Versuche es erneut.",
+    "imagesLoadError": "Die Fotos konnten nicht geladen werden.",
+    "imageDeleteError": "Das Foto konnte nicht gelöscht werden. Versuche es erneut."
   },
   "schedule": {
     "title": "Zeitplan",
@@ -373,7 +384,9 @@
     "expiresIn_other": "läuft in {{count}} Tagen ab",
     "expired": "Diese Einladung ist abgelaufen. Bitte den Reise-Owner um einen neuen Link.",
     "singleUse": "Jeder Link funktioniert für eine Person",
-    "used": "Diese Einladung wurde bereits verwendet. Bitte den Reise-Owner um einen neuen Link."
+    "used": "Diese Einladung wurde bereits verwendet. Bitte den Reise-Owner um einen neuen Link.",
+    "createError": "Die Einladung konnte nicht erstellt werden. Versuche es erneut.",
+    "revokeError": "Die Einladung konnte nicht widerrufen werden. Versuche es erneut."
   },
   "join": {
     "title": "Reise beitreten",
@@ -384,7 +397,8 @@
     "unknown": "Dieser Einladungslink ist ungültig.",
     "loadError": "Diese Einladung konnte nicht geladen werden.",
     "joinError": "Der Reise konnte nicht beigetreten werden.",
-    "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link."
+    "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
+    "rateLimited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
   },
   "account": {
     "title": "Konto & Einstellungen",
@@ -746,7 +760,8 @@
       "clear": "Standard verwenden",
       "saved": "Grenze für Arten gespeichert."
     },
-    "phoneTitle": "Admin-Bereich"
+    "phoneTitle": "Admin-Bereich",
+    "moreError": "Weitere Einträge konnten nicht geladen werden. Versuche es erneut."
   },
   "live": {
     "changed": "{{name}} hat diesen Ort geändert",
@@ -796,7 +811,8 @@
     "saveError": "Dein Kommentar konnte nicht gespeichert werden. Bitte versuch es erneut.",
     "loadError": "Die Kommentare konnten nicht geladen werden.",
     "editLabel": "Kommentar bearbeiten",
-    "hint": "Strg + Enter sendet"
+    "hint": "Strg + Enter sendet",
+    "deleteError": "Der Kommentar konnte nicht gelöscht werden. Versuche es erneut."
   },
   "news": {
     "overflow": "99+",
@@ -811,7 +827,8 @@
     "tripNew_one": "{{count}} neuer Kommentar",
     "tripNew_other": "{{count}} neue Kommentare",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
-    "loadError": "Neuigkeiten konnten nicht geladen werden."
+    "loadError": "Neuigkeiten konnten nicht geladen werden.",
+    "markError": "Es konnte nicht alles als gelesen markiert werden. Versuche es erneut."
   },
   "kinds": {
     "title": "Spot-Arten",

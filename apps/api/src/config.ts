@@ -6,6 +6,12 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(defaultApiPort),
   // R-50-01: 0.0.0.0 inside the api container, so web reaches it as api:4080.
   API_HOST: z.string().min(1).default('127.0.0.1'),
+  // R-55-05: proxies in front of the api whose X-Forwarded-For is believed.
+  TRUST_PROXY_HOPS: z
+    .string()
+    .trim()
+    .default('0')
+    .transform((value) => Number(value)),
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
@@ -58,6 +64,13 @@ const productionSettings = [
 ] as const
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
+  // R-55-05: checked first so the message names this variable, not DATABASE_URL.
+  const hops = env.TRUST_PROXY_HOPS
+  if (hops !== undefined && !/^\d{1,3}$/.test(hops.trim())) {
+    throw new Error(
+      `TRUST_PROXY_HOPS must be a whole number of 0 or more (got "${hops}").`,
+    )
+  }
   const result = envSchema.safeParse(env)
   if (!result.success) {
     const missing = result.error.issues

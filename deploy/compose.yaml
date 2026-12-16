@@ -40,6 +40,8 @@ services:
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID is not set}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET is not set}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is not set}
+      # R-55-05: nginx in the web container is the one proxy in front.
+      TRUST_PROXY_HOPS: '1'
       ADMIN_DISCORD_IDS: ${ADMIN_DISCORD_IDS:-}
       ADMIN_DISCORD_WEBHOOK_URL: ${ADMIN_DISCORD_WEBHOOK_URL:-}
       NOMINATIM_BASE_URL: ${NOMINATIM_BASE_URL:-https://nominatim.openstreetmap.org}

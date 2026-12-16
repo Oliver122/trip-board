@@ -17,6 +17,10 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: origin,
     locale: 'en-US',
+    // R-55-11: tripboard.test is not a secure context; it reaches the local server.
+    launchOptions: {
+      args: ['--host-resolver-rules=MAP tripboard.test 127.0.0.1'],
+    },
     // sw.js must not answer or hide requests the test counts.
     serviceWorkers: 'block',
     trace: 'retain-on-failure',

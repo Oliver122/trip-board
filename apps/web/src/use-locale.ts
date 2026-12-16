@@ -10,10 +10,11 @@ export function useLocaleSwitcher() {
   const session = useSession()
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
 
-  async function setLocale(next: AppLocale) {
+  /** Resolves to false when saving failed and the previous language was restored. */
+  async function setLocale(next: AppLocale): Promise<boolean> {
     const previous = session.user?.locale ?? locale
     await chooseLocale(next)
-    if (session.status !== 'ready' || !session.user) return
+    if (session.status !== 'ready' || !session.user) return true
     const body: PatchMeBody = { locale: next }
     try {
       const user = await requestJson('/api/me', meResponseSchema, {
@@ -21,9 +22,11 @@ export function useLocaleSwitcher() {
         body: JSON.stringify(body),
       })
       session.setUser(user)
+      return true
     } catch {
       // A failed save, a lost connection or an unreadable reply all revert (R-53-02).
       await chooseLocale(previous)
+      return false
     }
   }
 

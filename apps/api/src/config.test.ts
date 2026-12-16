@@ -55,6 +55,17 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATABASE_URL: base.DATABASE_URL }).devLogin).toBe(false)
   })
 
+  it('T-55-06 reads TRUST_PROXY_HOPS as a number, default 0', () => {
+    const base = { DATABASE_URL: 'postgres://localhost/tripboard' }
+    expect(loadConfig(base).TRUST_PROXY_HOPS).toBe(0)
+    expect(
+      loadConfig({ ...base, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS,
+    ).toBe(1)
+    expect(() => loadConfig({ ...base, TRUST_PROXY_HOPS: 'x' })).toThrow(
+      /TRUST_PROXY_HOPS/,
+    )
+  })
+
   it('names the Discord settings missing in production', () => {
     expect(() =>
       loadConfig({

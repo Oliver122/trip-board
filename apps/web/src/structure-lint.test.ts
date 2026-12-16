@@ -40,6 +40,19 @@ describe('structure lint', () => {
     expect(structureViolations(bad, 'admin/Other.tsx')).toEqual([])
   })
 
+  it('T-55-03 flags navigator.clipboard and execCommand outside the helper', () => {
+    const marker = 'navigator.clipboard / execCommand'
+    expect(
+      structureViolations('navigator.clipboard.writeText(a)', 'pages/A.tsx'),
+    ).toEqual([marker])
+    expect(
+      structureViolations("document.execCommand('copy')", 'spots/B.tsx'),
+    ).toEqual([marker])
+    expect(
+      structureViolations("document.execCommand('copy')", 'lib/copy-text.ts'),
+    ).toEqual([])
+  })
+
   it('T-26-14 flags window.confirm anywhere', () => {
     expect(
       structureViolations('if (window.confirm("x")) go()', 'pages/A.tsx'),

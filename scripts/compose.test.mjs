@@ -39,6 +39,10 @@ test('T-50-05 only web publishes a port: 80:8080', () => {
   assert.match(services.web, /- '80:8080'/)
 })
 
+test('T-55-06 the api trusts exactly one proxy hop', () => {
+  assert.match(services.api, /^ {6}TRUST_PROXY_HOPS: '1'$/m)
+})
+
 test('T-50-05 every service has restart, healthcheck and the journald driver', () => {
   for (const n of names) {
     const s = services[n]
