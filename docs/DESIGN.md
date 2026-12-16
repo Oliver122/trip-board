@@ -533,7 +533,7 @@ flowchart LR
 
 ## Components
 
-Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, and `fetch(` outside `api/`.
+Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared component before adding a variant.** If none fits, extend the shared one (a prop, not a copy) and update this table. `apps/web/src/structure-lint.test.ts` fails CI on `window.confirm`, `fixed inset-0` outside the modal, a raw `<select` outside the shared select, `fetch(` outside `api/`, and `navigator.clipboard` or `execCommand` outside `lib/copy-text.ts`.
 
 | Component | File | Use when | Props summary |
 | --- | --- | --- | --- |
@@ -544,6 +544,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Select | [`components/ui/select.tsx`](../apps/web/src/components/ui/select.tsx) | Choosing one of a few options; keeps the native picker | native select props plus `label`, `hideLabel`, `wrapperClassName` |
 | Chip group | [`components/ui/chip-group.tsx`](../apps/web/src/components/ui/chip-group.tsx) | Choosing any number of options from a few or many (filter categories, a spot's kinds, the import kind): toggle chips with `aria-pressed`, color dot or symbol, label and count. Never a checkbox list for a trip's kinds (guarded in `structure-lint.ts`) | `options` (`value`, `label`, `mark`, `count`, `disabled`), `value`, `onChange`, `label`, `max` + `maxHint` (unpressed chips disabled at the max), `searchLabel` (search field appears above 8 options); Tab enters the group, arrows move, Space/Enter toggle |
 | Notice | [`components/notice.tsx`](../apps/web/src/components/notice.tsx) | Inline form feedback: `FieldError` under a field, `ErrorNotice` for a failed action | `message`, optional `id` / retry handler |
+| Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
 | States | [`components/states.tsx`](../apps/web/src/components/states.tsx) | Anything that fetches: `LoadingState`, `EmptyState`, `ErrorState`, and `PanelSkeleton` (the one skeleton, `aria-busy`) for panels | `label` / `title` / `retry` |
 | Avatar group | `MemberAvatars` in [`trips/TripCard.tsx`](../apps/web/src/trips/TripCard.tsx) | Showing who is on a trip: overlapping faces with a "+N" overflow and a spoken group label | `members`, `max` |

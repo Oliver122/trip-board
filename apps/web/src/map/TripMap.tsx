@@ -1,4 +1,6 @@
-import { LocateFixed, Minus, Plus } from 'lucide-react'
+import { LocateButton } from './LocateButton'
+import { locateZoom } from './locate'
+import { Minus, Plus } from 'lucide-react'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { setWorkerUrl, type Map as MaplibreMap } from 'maplibre-gl'
@@ -637,24 +639,16 @@ export function TripMap({
         >
           <Minus aria-hidden="true" className="size-4" />
         </Button>
-        <Button
-          variant="outline"
-          className="size-11 px-0"
-          aria-label={t('board.locate')}
-          onClick={() => {
-            if (!navigator.geolocation) return
-            navigator.geolocation.getCurrentPosition((position) => {
-              withMap((map) => {
-                map.easeTo({
-                  center: [position.coords.longitude, position.coords.latitude],
-                  zoom: Math.max(map.getZoom(), 12),
-                })
-              })
-            })
-          }}
-        >
-          <LocateFixed aria-hidden="true" className="size-4" />
-        </Button>
+        <LocateButton
+          onPosition={({ lng, lat }) =>
+            withMap((map) =>
+              map.easeTo({
+                center: [lng, lat],
+                zoom: locateZoom(map.getZoom()),
+              }),
+            )
+          }
+        />
       </div>
       <p className="absolute bottom-2 left-3 z-10 m-0 rounded bg-card/90 px-1.5 py-0.5 text-[11px] text-muted">
         <a

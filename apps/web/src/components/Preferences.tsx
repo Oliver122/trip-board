@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppLocale } from '../lib/locale'
 import { cn } from '../lib/utils'
 import { useTheme, type ThemeChoice } from '../theme'
 import { useLocaleSwitcher } from '../use-locale'
+import { Toast } from './Toast'
 import { hoverClass } from './ui/hover'
 
 const themeOrder: ThemeChoice[] = ['light', 'dark', 'system']
@@ -16,25 +18,38 @@ const themeLabel: Record<ThemeChoice, string> = {
 export function LanguageSwitch() {
   const { t } = useTranslation()
   const { locale, setLocale } = useLocaleSwitcher()
+  // A flag, not a string: the text is looked up again in the restored language.
+  const [failed, setFailed] = useState(false)
+  async function select(next: AppLocale) {
+    setFailed(!(await setLocale(next)))
+  }
   return (
-    <div
-      role="group"
-      aria-label={t('header.language')}
-      className="inline-flex overflow-hidden rounded-[8px] border border-border"
-    >
-      <LocaleButton
-        locale="en"
-        current={locale}
-        label={t('header.localeEn')}
-        onSelect={setLocale}
-      />
-      <LocaleButton
-        locale="de"
-        current={locale}
-        label={t('header.localeDe')}
-        onSelect={setLocale}
-      />
-    </div>
+    <>
+      <div
+        role="group"
+        aria-label={t('header.language')}
+        className="inline-flex overflow-hidden rounded-[8px] border border-border"
+      >
+        <LocaleButton
+          locale="en"
+          current={locale}
+          label={t('header.localeEn')}
+          onSelect={select}
+        />
+        <LocaleButton
+          locale="de"
+          current={locale}
+          label={t('header.localeDe')}
+          onSelect={select}
+        />
+      </div>
+      {failed ? (
+        <Toast
+          toast={{ message: t('header.localeError'), kind: 'error' }}
+          onClose={() => setFailed(false)}
+        />
+      ) : null}
+    </>
   )
 }
 

@@ -210,7 +210,7 @@ export function Gallery({
       setQuota(await getQuota())
     } catch {
       setImages(snapshot)
-      setError(t('board.imageError'))
+      setError(t('board.imageDeleteError'))
     }
   }
 
@@ -226,7 +226,7 @@ export function Gallery({
     >
       {status === 'loading' ? <p>{t('board.imagesLoading')}</p> : null}
       {status === 'error' ? (
-        <ErrorNotice>{t('board.imageError')}</ErrorNotice>
+        <ErrorNotice>{t('board.imagesLoadError')}</ErrorNotice>
       ) : null}
       {quota ? (
         <p data-testid="quota-counter">

@@ -219,7 +219,7 @@ export function SpotDiscussion({
       )
       emitCommentsChanged(spotId)
     } catch {
-      onToast(t('comments.saveError'))
+      onToast(t('comments.deleteError'))
     }
   }
 
