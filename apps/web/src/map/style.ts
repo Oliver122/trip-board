@@ -60,13 +60,6 @@ export function mapStyle(
         paint: { 'background-color': color.land },
       },
       {
-        id: 'water',
-        type: 'fill',
-        source: 'openmaptiles',
-        'source-layer': 'water',
-        paint: { 'fill-color': color.water },
-      },
-      {
         id: 'park',
         type: 'fill',
         source: 'openmaptiles',
@@ -80,6 +73,14 @@ export function mapStyle(
         'source-layer': 'landcover',
         filter: ['==', ['get', 'class'], 'wood'],
         paint: { 'fill-color': color.park },
+      },
+      // Water above parks and woods: the tiles' park layer includes marine reserves.
+      {
+        id: 'water',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'water',
+        paint: { 'fill-color': color.water },
       },
       {
         id: 'building',
