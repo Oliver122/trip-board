@@ -3,8 +3,8 @@
 **Goal:** web and API share one typed contract for every request, reply and live event, with one way to call it and no visible change, and every current document describes the system as it is built.
 **Depends on:** 26, 37, 47, 48, 49, 50, 51, 52
 **Result:** `grep -rnE "\bfetch\(|XMLHttpRequest" apps/web/src` finds code only in `apps/web/src/api/` (plus the lint guard and tests), `docs/PROJECT_SCOPE.md` §9 lists every route the API registers, the README no longer says “steps 00–25”, and `requirements/INDEX.md` shows the built steps as integrated. The app looks and behaves as before.
-**Core:** —
-**Status:** planned
+**Core:** C-APP-23, C-APP-28, C-OPS-16, C-OPS-72
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: shared schemas for the replies, request bodies and live event that still have local types or casts; one HTTP and one upload helper in the web app; one set of id-parameter schemas in the API; a contract test over all routes; bringing `README.md`, `.env.example`, `docs/PROJECT_SCOPE.md`, `docs/DESIGN.md`, `docs/SYSTEM_OVERVIEW.md` and `docs/database/DATABASE.md` up to date; integrating the built steps 45–49 and 52 into the core files.

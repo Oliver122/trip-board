@@ -222,7 +222,7 @@ Counts are the active rules and the _Known gaps_ bullets in each core file at th
 - **Roles:** developers and the CI deploy key.
 - **Routes:** `GET /health`; scripts `pnpm dev`, `build`, `start`, `db:migrate`, `db:seed`, `db:check`, `deadcode`, `test`, `push`; the CI workflow, the *Uptime* workflow and `scripts/deploy.sh`.
 - **Touches:** every area (hardening, rate limit, error shape, housekeeping, CI). Since steps 35 and 36 it also covers the requirements flow (`pnpm req:stack`, stacked pull requests from `/req-implement`) and a CI that skips the test jobs on `main` when a green pull request already tested the same tree (the `pr-verified` job; `C-OPS-43` to `C-OPS-46`), and this overview with its check (`C-OPS-47`). Steps 39 to 52 add one locale source, the UI review and its change panel (`C-OPS-49` to `C-OPS-53`), API crash and hang protection (`C-OPS-54`, `C-OPS-55`), the service-health counters (`C-OPS-56`), the container images, the Compose deployment and the locked-down host (`C-OPS-65` to `C-OPS-70`) and the browser check of the production build (`C-OPS-71`). The production build with an *Uptime* check (step 49), the flaky-test gate and the dead-code check (step 48) are built and in CI, but their steps are not integrated, so they have no core rule yet.
-- **Core:** [`ops.md`](../requirements/core/ops.md) — 63 active rules, 4 Known gaps.
+- **Core:** [`ops.md`](../requirements/core/ops.md) — 64 active rules, 4 Known gaps.
 
 ## Outside integrations
 
