@@ -3,8 +3,8 @@
 **Goal:** every copy button works on the deployed site, no action fails without a message, and a recorded walk through every control of the production build finds the bugs the test suite hides.
 **Depends on:** 13, 33, 42, 50, 51
 **Result:** on the deployed `http://` site, _Members_ → _Create_ → _Copy link_ shows “Copied” and the link can be pasted into a chat; _Copy address_ and the bookmarklet's _Copy_ work too. _Locate me_ says why it cannot find you instead of doing nothing. `requirements/reports/55-report.md` lists every control that was tried and what became of each bug found.
-**Core:** —
-**Status:** planned
+**Core:** C-APP-05, C-APP-07, C-APP-23, C-APP-34, C-APP-41, C-ADMIN-04, C-ADMIN-21, C-ADMIN-22, C-MAP-06, C-MEMB-16, C-MEMB-18, C-MEMB-20, C-OPS-14, C-OPS-71, C-OPS-74, C-SPOT-14
+**Status:** integrated 2026-12-16
 
 ## Scope
 - In: the bugs listed under *Current behavior*; a browser test of the production build on an origin that is not a secure context, like the deployed site; a checklist walk through every control, with a rule for what is fixed here and what becomes an issue.
