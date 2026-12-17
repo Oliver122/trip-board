@@ -485,6 +485,26 @@ export const adminStorageSchema = z.object({
 
 export type AdminStorage = z.infer<typeof adminStorageSchema>
 
+/** R-59-03: the S3 provider, derived from the endpoint host only. */
+export const storageProviders = ['b2', 'r2', 'aws', 'minio', 's3'] as const
+
+export type StorageProvider = (typeof storageProviders)[number]
+
+/** Reply of `GET /admin/storage/backend` (R-59-03, R-59-04). Never holds a key. */
+export const adminStorageBackendSchema = z.object({
+  provider: z.enum(storageProviders),
+  /** Host and port only. */
+  endpointHost: z.string(),
+  bucket: z.string(),
+  region: z.string(),
+  reachable: z.boolean(),
+  latencyMs: z.number().int().nonnegative().nullable(),
+  /** The S3 error name (`AccessDenied`, `NoSuchBucket`, …), never a message. */
+  error: z.string().nullable(),
+})
+
+export type AdminStorageBackend = z.infer<typeof adminStorageBackendSchema>
+
 /** Reply of `GET /admin/streams` (R-53-01). */
 export const openStreamsSchema = z.object({
   openStreams: z.number().int().nonnegative(),

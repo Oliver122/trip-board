@@ -133,5 +133,13 @@ test('T-50-05 wiring: images, volumes, waits and no env_file', () => {
     /^volumes:\n {2}tripboard-postgres:\n {2}tripboard-minio:\n$/m,
   )
   assert.match(text, /@postgres:5432\/tripboard/)
-  assert.match(text, /S3_ENDPOINT: http:\/\/minio:9000/)
+  // R-59-09: MinIO is the default, another provider overrides both.
+  assert.match(
+    services.api,
+    /S3_ENDPOINT: \$\{S3_ENDPOINT:-http:\/\/minio:9000\}/,
+  )
+  assert.match(
+    services.api,
+    /S3_SECRET_KEY: \$\{S3_SECRET_KEY:-\$\{MINIO_ROOT_PASSWORD:\?/,
+  )
 })

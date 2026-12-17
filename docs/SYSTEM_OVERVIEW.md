@@ -212,7 +212,7 @@ Counts are the active rules and the _Known gaps_ bullets in each core file at th
 
 - **Users can:** (platform admins) list and suspend users, set storage quotas, approve quota and kind-limit requests, switch signups and uploads, read the audit log, the activity feed and the dashboard with capacity warnings. The dashboard has three charts (active users, activity, storage growth) and, since step 45, a *Service health* panel: process start time, API starts and 5xx and 429 responses per day, and each housekeeping job's last run, result and overdue flag, with *Run now*. Each user can get their own maximum file size (step 43).
 - **Roles:** `app_role = admin` (other users get 404 on `/admin/*`).
-- **Routes:** `/admin/users`, `/admin/trips`, `/admin/quota-requests`, `/admin/kind-limit-requests`, `/admin/settings`, `/admin/audit`, `/admin/activity`, `/admin/storage`, `/admin/stats`, `/admin/metrics`, `/admin/streams`, `/admin/ops`, `POST /admin/ops/jobs/:job/run`; `GET` and `POST /me/quota-requests`.
+- **Routes:** `/admin/users`, `/admin/trips`, `/admin/quota-requests`, `/admin/kind-limit-requests`, `/admin/settings`, `/admin/audit`, `/admin/activity`, `/admin/storage`, `/admin/storage/backend`, `/admin/stats`, `/admin/metrics`, `/admin/streams`, `/admin/ops`, `POST /admin/ops/jobs/:job/run`; `GET` and `POST /me/quota-requests`.
 - **Touches:** auth, images, kinds, members, live, Discord webhook, ops (job runs and counters).
 - **Core:** [`admin.md`](../requirements/core/admin.md) — 34 active rules, 6 Known gaps.
 

@@ -372,6 +372,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/admin/activity` | platform admin | The activity feed with filters |
 | GET | `/admin/activity/export` | platform admin | The same feed as CSV |
 | GET | `/admin/storage` | platform admin | Database and image storage against capacity |
+| GET | `/admin/storage/backend` | platform admin | Which S3 storage the API uses and whether it answers |
 | GET | `/admin/users` | platform admin | Users with search, filter and sort |
 | GET | `/admin/users/:id` | platform admin | One user with trips, usage and requests |
 | PATCH | `/admin/users/:id/quota` | platform admin | Set or clear a user's quota override |

@@ -5,6 +5,7 @@ import {
   adminMetricsSchema,
   adminOpsSchema,
   adminStatsSchema,
+  adminStorageBackendSchema,
   adminStorageSchema,
   adminTripDetailSchema,
   adminTripListSchema,
@@ -178,6 +179,7 @@ const contract: Entry[] = [
   { route: 'GET /admin/activity', reply: s(activityListSchema) },
   { route: 'GET /admin/activity/export', reply: 'file' },
   { route: 'GET /admin/storage', reply: s(adminStorageSchema) },
+  { route: 'GET /admin/storage/backend', reply: s(adminStorageBackendSchema) },
   { route: 'GET /admin/users', reply: s(adminUserListSchema) },
   { route: 'GET /admin/users/:id', reply: s(adminUserDetailSchema) },
   { route: 'PATCH /admin/users/:id/quota', reply: s(adminUserSchema) },
@@ -872,6 +874,12 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     expect(csv.headers['content-type']).toMatch(/^text\/csv/)
     checked.add('GET /admin/activity/export')
     await ok('GET /admin/storage', 'GET', '/admin/storage', admin)
+    await ok(
+      'GET /admin/storage/backend',
+      'GET',
+      '/admin/storage/backend',
+      admin,
+    )
     await ok('GET /admin/users', 'GET', '/admin/users', admin)
     await ok('GET /admin/users/:id', 'GET', `/admin/users/${owner.id}`, admin)
     await ok(
