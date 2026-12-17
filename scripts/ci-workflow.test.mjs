@@ -284,10 +284,10 @@ test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-5
     /MINIO_ROOT_PASSWORD: \$\{\{ secrets\.MINIO_ROOT_PASSWORD \}\}/,
   )
   assert.match(j, /GHCR_READ_TOKEN: \$\{\{ secrets\.GHCR_READ_TOKEN \}\}/)
-  assert.doesNotMatch(
-    j,
-    /DATABASE_URL|S3_ENDPOINT|S3_SECRET_KEY|WEB_PORT|API_PORT|DEPLOY_PATH/,
-  )
+  assert.doesNotMatch(j, /DATABASE_URL|WEB_PORT|API_PORT|DEPLOY_PATH/)
+  // R-59-09: another S3 provider is chosen with these two.
+  assert.match(j, /S3_ENDPOINT: \$\{\{ vars\.S3_ENDPOINT \}\}/)
+  assert.match(j, /S3_SECRET_KEY: \$\{\{ secrets\.S3_SECRET_KEY \}\}/)
   assert.match(
     j,
     /if: always\(\)\n\s+run: rm -f "\$RUNNER_TEMP\/server\.env" "\$RUNNER_TEMP\/deploy_key"/,

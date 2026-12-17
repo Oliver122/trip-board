@@ -534,9 +534,11 @@ jobs:
       NOMINATIM_BASE_URL: ${{ vars.NOMINATIM_BASE_URL }}
       NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
       COMMONS_BASE_URL: ${{ vars.COMMONS_BASE_URL }}
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
       S3_BUCKET: ${{ vars.S3_BUCKET }}
       S3_REGION: ${{ vars.S3_REGION }}
       S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+      S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v5
       - name: Write the server .env

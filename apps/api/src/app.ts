@@ -26,6 +26,10 @@ import { registerPlaceRoutes } from './places/routes.js'
 import { registerPlanRoutes } from './plan/routes.js'
 import { UploadLimiter } from './images/limit.js'
 import { createS3Storage, type ObjectStorage } from './images/storage.js'
+import {
+  createStorageProbe,
+  type StorageProbe,
+} from './images/storage-backend.js'
 import { JoinLimiter, joinRateLimit } from './members/limit.js'
 import { registerMemberRoutes } from './members/routes.js'
 import { registerCommentRoutes } from './comments/routes.js'
@@ -49,6 +53,8 @@ type BuildAppOptions = {
   /** Talks to the Wikimedia Commons API (step 34). */
   commonsFetch?: typeof fetch
   storage?: ObjectStorage
+  /** Reachability of the S3 storage for `GET /admin/storage/backend` (R-59-04). */
+  storageProbe?: StorageProbe
   beforeImageInsert?: () => Promise<void>
   beforeAdminCommit?: () => Promise<void>
   webhookFetch?: typeof fetch
@@ -198,6 +204,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     config,
     now,
     storage,
+    ops,
     limiter: new UploadLimiter(),
     beforeImageInsert: options.beforeImageInsert,
     webFetch: options.webFetch,
@@ -218,6 +225,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     hooks: { beforeCommit: options.beforeAdminCommit },
     webhookFetch: options.webhookFetch,
     startedAt,
+    storageProbe: options.storageProbe ?? createStorageProbe(config),
     // Same functions as the timers in server.ts, for "Run now" (R-45-10).
     jobs: housekeepingJobs({
       pool,

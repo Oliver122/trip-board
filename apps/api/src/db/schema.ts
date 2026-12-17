@@ -921,6 +921,10 @@ export const opsCounters = pgTable('ops_counters', {
   http5xx: integer('http_5xx').notNull().default(0),
   http429: integer('http_429').notNull().default(0),
   apiStarts: integer('api_starts').notNull().default(0),
+  imageReads: bigint('image_reads', { mode: 'number' }).notNull().default(0),
+  imageBytesServed: bigint('image_bytes_served', { mode: 'number' })
+    .notNull()
+    .default(0),
 })
 
 export const jobRuns = pgTable('job_runs', {

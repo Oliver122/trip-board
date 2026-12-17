@@ -84,7 +84,11 @@ test('T-55-04 copy buttons work on a page that is not a secure context', async (
   // The bookmarklet's Copy.
   await page.goto(`${origin}/account`)
   const section = page.getByTestId('google-maps-section')
-  const href = await section.getByTestId('bookmarklet').getAttribute('href')
+  const bookmarklet = section.getByTestId('bookmarklet')
+  // The href is set in an effect after the link renders (React 19 refuses
+  // javascript: URLs), so wait for it instead of reading it straight away.
+  await expect(bookmarklet).toHaveAttribute('href', /^javascript:/)
+  const href = await bookmarklet.getAttribute('href')
   await section.getByRole('button', { name: 'Copy' }).click()
   await expect(section.getByRole('status')).toHaveText('Copied')
   expect(await pasteIntoField(page)).toBe(href)

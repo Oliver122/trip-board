@@ -61,6 +61,7 @@ import {
 import { secureCookies } from '../auth/cookies.js'
 import { wikimediaFileTitle, wikimediaRendition } from './wikimedia.js'
 import { sendError } from '../http/errors.js'
+import type { OpsCounters } from '../ops/counters.js'
 import { idParams, parseParams } from '../http/params.js'
 
 type ImageRouteOptions = {
@@ -74,6 +75,8 @@ type ImageRouteOptions = {
   webFetch?: WebFetchOptions
   /** Step 34: Wikimedia Commons API fetcher; tests inject a fake. */
   commonsFetch?: typeof fetch
+  /** R-59-05: counts each photo sent by `GET /images/:id/file`. */
+  ops?: Pick<OpsCounters, 'recordImageRead'>
 }
 
 const suggestionQuerySchema = z.object({
@@ -296,6 +299,8 @@ export async function registerImageRoutes(
     }
     const bytes = await readImageBytes(pool, storage, params.id)
     if (!bytes) return deny(reply, 404)
+    // R-59-05: only a photo that is actually sent counts.
+    options.ops?.recordImageRead(bytes.length, now())
     return reply
       .header('cache-control', 'private, max-age=600')
       .type('image/webp')

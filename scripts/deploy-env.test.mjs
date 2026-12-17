@@ -123,14 +123,32 @@ test('T-22-03 DEV_LOGIN and unknown keys are never written', () => {
     ...good,
     DEV_LOGIN: '1',
     DATABASE_URL: 'postgres://x',
-    S3_SECRET_KEY: 'x',
   })
   assert.equal(r.status, 0, output(r))
   const written = readFileSync(join(work, 'server.env'), 'utf8')
-  assert.doesNotMatch(
-    written,
-    /DEV_LOGIN|DATABASE_URL|S3_SECRET_KEY|S3_ENDPOINT/,
+  assert.doesNotMatch(written, /DEV_LOGIN|DATABASE_URL/)
+  // R-59-09: unset S3 provider settings are left out, so MinIO stays.
+  assert.doesNotMatch(written, /S3_SECRET_KEY|S3_ENDPOINT/)
+})
+
+test('R-59-09 the S3 provider settings are written, and the server accepts them', () => {
+  const provider = {
+    S3_ENDPOINT: 'https://s3.example.org',
+    S3_SECRET_KEY: 'sekret-s3-5512',
+  }
+  const out = join(work, 'server.env')
+  const r = run({ ...good, ...provider }, ['--server-env', out])
+  assert.equal(r.status, 0, output(r))
+  assert.ok(!output(r).includes(provider.S3_SECRET_KEY))
+  const written = readFileSync(out, 'utf8')
+  assert.match(written, /^S3_ENDPOINT='https:\/\/s3\.example\.org'$/m)
+  assert.match(written, /^S3_SECRET_KEY='sekret-s3-5512'$/m)
+  const server = readFileSync(
+    fileURLToPath(new URL('../deploy/trip-board-deploy', import.meta.url)),
+    'utf8',
   )
+  const allowed = /^allowed="([^"]*)"$/m.exec(server)[1].split(/\s+/)
+  for (const key of Object.keys(provider)) assert.ok(allowed.includes(key), key)
 })
 
 test('T-50-06 --server-env writes only the server .env and needs no connection settings', () => {

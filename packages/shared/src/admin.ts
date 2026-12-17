@@ -420,6 +420,9 @@ export const opsCounterDaySchema = z.object({
   http5xx: z.number().int().nonnegative(),
   http429: z.number().int().nonnegative(),
   apiStarts: z.number().int().nonnegative(),
+  /** R-59-06: photos sent by `GET /images/:id/file` that day and their bytes. */
+  imageReads: z.number().int().nonnegative(),
+  imageBytesServed: z.number().int().nonnegative(),
 })
 
 export const jobResultSchema = z.enum(['ok', 'error'])
@@ -481,9 +484,33 @@ export const adminStorageSchema = z.object({
   tables: z.array(tableSizeSchema),
   biggestUsers: z.array(storageRankSchema),
   biggestTrips: z.array(storageRankSchema),
+  /** R-59-06: bytes served in the last 30 UTC days, today included. */
+  served30d: z.number().int().nonnegative(),
+  /** R-59-06: served30d / stored image bytes, one decimal; null when nothing is stored. */
+  servedRatio: z.number().nonnegative().nullable(),
 })
 
 export type AdminStorage = z.infer<typeof adminStorageSchema>
+
+/** R-59-03: the S3 provider, derived from the endpoint host only. */
+export const storageProviders = ['b2', 'r2', 'aws', 'minio', 's3'] as const
+
+export type StorageProvider = (typeof storageProviders)[number]
+
+/** Reply of `GET /admin/storage/backend` (R-59-03, R-59-04). Never holds a key. */
+export const adminStorageBackendSchema = z.object({
+  provider: z.enum(storageProviders),
+  /** Host and port only. */
+  endpointHost: z.string(),
+  bucket: z.string(),
+  region: z.string(),
+  reachable: z.boolean(),
+  latencyMs: z.number().int().nonnegative().nullable(),
+  /** The S3 error name (`AccessDenied`, `NoSuchBucket`, …), never a message. */
+  error: z.string().nullable(),
+})
+
+export type AdminStorageBackend = z.infer<typeof adminStorageBackendSchema>
 
 /** Reply of `GET /admin/streams` (R-53-01). */
 export const openStreamsSchema = z.object({
