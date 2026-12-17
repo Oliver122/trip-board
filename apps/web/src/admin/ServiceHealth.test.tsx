@@ -22,7 +22,16 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 function ops(): AdminOps {
   return {
     startedAt: ago(2 * hour),
-    days: [{ day: '2026-11-12', apiStarts: 2, http5xx: 1, http429: 0 }],
+    days: [
+      {
+        day: '2026-11-12',
+        apiStarts: 2,
+        http5xx: 1,
+        http429: 0,
+        imageReads: 0,
+        imageBytesServed: 0,
+      },
+    ],
     jobs: [
       {
         job: 'sessions',

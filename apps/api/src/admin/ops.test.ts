@@ -70,8 +70,22 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
     expect(typeof body.startedAt).toBe('string')
     expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false)
     expect(body.days).toEqual([
-      { day: '2026-06-10', http5xx: 0, http429: 0, apiStarts: 1 },
-      { day: '2026-06-15', http5xx: 1, http429: 2, apiStarts: 3 },
+      {
+        day: '2026-06-10',
+        http5xx: 0,
+        http429: 0,
+        apiStarts: 1,
+        imageReads: 0,
+        imageBytesServed: 0,
+      },
+      {
+        day: '2026-06-15',
+        http5xx: 1,
+        http429: 2,
+        apiStarts: 3,
+        imageReads: 0,
+        imageBytesServed: 0,
+      },
     ])
     expect(body.jobs.map((job: { job: string }) => job.job)).toEqual(jobNames)
     for (const job of body.jobs) expect(job.intervalMs).toBeGreaterThan(0)
@@ -151,6 +165,22 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
       `SELECT 1 FROM admin_audit_log WHERE action = 'ops.job_run'`,
     )
     expect(audit.rowCount).toBe(1)
+  })
+
+  it('T-59-07 carries photo reads and served bytes on each day', async () => {
+    await db.pool.query(`
+      INSERT INTO ops_counters (day, image_reads, image_bytes_served)
+      VALUES ('2026-06-15', 4, 5000000000)
+    `)
+    const admin = await login('100000000000000431')
+    const response = await get('/admin/ops?range=7d', admin.cookie)
+    expect(response.json().days).toEqual([
+      expect.objectContaining({
+        day: '2026-06-15',
+        imageReads: 4,
+        imageBytesServed: 5_000_000_000,
+      }),
+    ])
   })
 
   it('G-3 guards both ops routes', async () => {

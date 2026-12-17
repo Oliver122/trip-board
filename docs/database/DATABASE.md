@@ -5,7 +5,7 @@ PostgreSQL 16. The reference DDL is [`schema.sql`](./schema.sql); [`checks.sql`]
 ```bash
 createdb tripboard_check
 psql -v ON_ERROR_STOP=1 -d tripboard_check -f schema.sql -f checks.sql
-# prints 94 lines "NOTICE:  ok   …", exits 0 (expectedCheckCount in apps/api/src/db/checks.ts)
+# prints 97 lines "NOTICE:  ok   …", exits 0 (expectedCheckCount in apps/api/src/db/checks.ts)
 ```
 
 `schema.sql` is the reference for the finished database; `pnpm db:check` migrates a scratch database and runs the checks. The migrations in `apps/api/drizzle` are plain SQL that `pnpm db:migrate` applies in file order (see §9). The Drizzle schema in `apps/api/src/db/schema.ts` describes the same tables for typed queries. Triggers and views are in the SQL migrations, since Drizzle does not model them.
@@ -380,7 +380,7 @@ A trip's owner or board admin asks the platform admin for a higher kind limit (s
 One row per day for the admin graphs: totals (users, trips, spots, plan entries, images, image bytes, database size) plus per-day numbers (new users, active users, events). Filled by `snapshot_daily_metrics(day)`, which is idempotent (upsert). Kept permanently; it's tiny. A job at 00:05 UTC snapshots yesterday. `pnpm db:metrics` fills any missing days from the earliest user or activity event through yesterday.
 
 ### ops_counters
-One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses). All three are non-negative integers defaulting to 0 (`CHECK`). The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
+One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file` and their bytes). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
 
 ### job_runs
 One row per housekeeping job (`sessions`, `invites`, `geocode`, `commons`, `activity`, `blobs`, `metrics`), holding only its last run: `last_started_at`, `last_finished_at`, `last_result` (`ok` or `error`, `CHECK`) and `last_error` (at most 1000 characters, `CHECK`). It is not a history. The timers and the admin "Run now" button upsert it when a run starts and when it ends; a failed write is logged and never fails the job.
@@ -520,7 +520,7 @@ Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on 
 | `blobs` | every minute | drain `blob_deletions` (see above) |
 | `metrics` | daily at 00:05 UTC | `snapshot_daily_metrics` for yesterday, then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, the capacity warnings to the webhook (at most one per resource and UTC day, kept in `webhook_notices`) |
 
-The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies.
+The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies and photos sent.
 
 ---
 
@@ -540,3 +540,4 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 | `0007_file_size_limit.sql` | Per-file upload limit: `users.max_file_bytes`, `app_settings.default_max_file_bytes`, the quota view |
 | `0008_service_health.sql` | `ops_counters` and `job_runs` for the dashboard's service health |
 | `0009_photobook.sql` | Photobook: `images.spot_id` nullable, own point, `taken_at`, `place_source`, `caption`, the trip foreign key |
+| `0010_image_traffic.sql` | `ops_counters.image_reads` and `image_bytes_served` for the photo traffic chart |

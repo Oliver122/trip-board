@@ -243,7 +243,7 @@ export function registerAdminRoutes(
   app.get('/admin/storage', async (request, reply) => {
     const user = await admin(request, reply)
     if (!user) return
-    return adminStorageSchema.parse(await readStorage(pool))
+    return adminStorageSchema.parse(await readStorage(pool, now()))
   })
 
   // R-59-03, R-59-04: which S3 storage the API uses and whether it answers.

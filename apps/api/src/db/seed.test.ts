@@ -244,5 +244,12 @@ describe.skipIf(!hasDb)('seed', () => {
        FROM ops_counters`,
     )
     expect(Number(days.rows[0]?.failures)).toBeGreaterThan(0)
+    // R-59-05: every seeded day has plausible photo traffic.
+    const traffic = await db.pool.query<{ days: string }>(
+      `SELECT count(*) AS days FROM ops_counters
+       WHERE image_reads BETWEEN 20 AND 200
+         AND image_bytes_served BETWEEN image_reads * 150000 AND image_reads * 400000`,
+    )
+    expect(Number(traffic.rows[0]?.days)).toBe(seedCounts.opsCounters)
   })
 })

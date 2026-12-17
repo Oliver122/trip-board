@@ -2,7 +2,19 @@ import type { Pool } from 'pg'
 
 const flushIntervalMs = 60_000
 
-type Counts = { http5xx: number; http429: number }
+type Counts = {
+  http5xx: number
+  http429: number
+  imageReads: number
+  imageBytes: number
+}
+
+const noCounts: Counts = {
+  http5xx: 0,
+  http429: 0,
+  imageReads: 0,
+  imageBytes: 0,
+}
 
 /** UTC day (YYYY-MM-DD) of a date. */
 function utcDay(date: Date): string {
@@ -20,7 +32,8 @@ function logError(msg: string, error: unknown): void {
 }
 
 /**
- * In-memory 5xx / 429 counts per UTC day, flushed to `ops_counters` (R-45-06).
+ * In-memory 5xx / 429 counts (R-45-06) and photo reads (R-59-05) per UTC day,
+ * flushed to `ops_counters`.
  * Nothing here ever throws: a failed write is logged and the counts stay for
  * the next flush. There is at most one entry per day, so memory stays bounded.
  */
@@ -48,9 +61,18 @@ export class OpsCounters {
   recordResponse(statusCode: number, now: Date): void {
     if (statusCode !== 429 && statusCode < 500) return
     const day = utcDay(now)
-    const counts = this.pending.get(day) ?? { http5xx: 0, http429: 0 }
+    const counts = this.pending.get(day) ?? { ...noCounts }
     if (statusCode === 429) counts.http429 += 1
     else counts.http5xx += 1
+    this.pending.set(day, counts)
+  }
+
+  /** R-59-05: one photo of `bytes` sent by `GET /images/:id/file` (UTC day). */
+  recordImageRead(bytes: number, now: Date): void {
+    const day = utcDay(now)
+    const counts = this.pending.get(day) ?? { ...noCounts }
+    counts.imageReads += 1
+    counts.imageBytes += bytes
     this.pending.set(day, counts)
   }
 
@@ -61,20 +83,33 @@ export class OpsCounters {
       try {
         await this.pool.query(
           `
-          INSERT INTO ops_counters (day, http_5xx, http_429) VALUES ($1, $2, $3)
+          INSERT INTO ops_counters
+            (day, http_5xx, http_429, image_reads, image_bytes_served)
+          VALUES ($1, $2, $3, $4, $5)
           ON CONFLICT (day) DO UPDATE SET
             http_5xx = ops_counters.http_5xx + EXCLUDED.http_5xx,
-            http_429 = ops_counters.http_429 + EXCLUDED.http_429
+            http_429 = ops_counters.http_429 + EXCLUDED.http_429,
+            image_reads = ops_counters.image_reads + EXCLUDED.image_reads,
+            image_bytes_served =
+              ops_counters.image_bytes_served + EXCLUDED.image_bytes_served
           `,
-          [day, counts.http5xx, counts.http429],
+          [
+            day,
+            counts.http5xx,
+            counts.http429,
+            counts.imageReads,
+            counts.imageBytes,
+          ],
         )
       } catch (error) {
         logError('ops_counters flush failed', error)
         // Merge back what was taken, plus anything counted meanwhile.
-        const now = this.pending.get(day)
+        const added = this.pending.get(day) ?? noCounts
         this.pending.set(day, {
-          http5xx: counts.http5xx + (now?.http5xx ?? 0),
-          http429: counts.http429 + (now?.http429 ?? 0),
+          http5xx: counts.http5xx + added.http5xx,
+          http429: counts.http429 + added.http429,
+          imageReads: counts.imageReads + added.imageReads,
+          imageBytes: counts.imageBytes + added.imageBytes,
         })
       }
     }

@@ -562,12 +562,15 @@ CREATE TABLE webhook_notices (
 );
 
 -- Service health (step 45): per-day API starts and 5xx / 429 counts (UTC day),
--- flushed from memory every 60 s; and the last run of each housekeeping job.
+-- and photos sent with their bytes (step 59), flushed from memory every 60 s;
+-- and the last run of each housekeeping job.
 CREATE TABLE ops_counters (
   day        date    PRIMARY KEY,
   http_5xx   integer NOT NULL DEFAULT 0 CHECK (http_5xx >= 0),
   http_429   integer NOT NULL DEFAULT 0 CHECK (http_429 >= 0),
-  api_starts integer NOT NULL DEFAULT 0 CHECK (api_starts >= 0)
+  api_starts integer NOT NULL DEFAULT 0 CHECK (api_starts >= 0),
+  image_reads        bigint NOT NULL DEFAULT 0 CHECK (image_reads >= 0),
+  image_bytes_served bigint NOT NULL DEFAULT 0 CHECK (image_bytes_served >= 0)
 );
 
 CREATE TABLE job_runs (

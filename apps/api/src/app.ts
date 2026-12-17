@@ -204,6 +204,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     config,
     now,
     storage,
+    ops,
     limiter: new UploadLimiter(),
     beforeImageInsert: options.beforeImageInsert,
     webFetch: options.webFetch,

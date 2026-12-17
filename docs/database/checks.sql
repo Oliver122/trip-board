@@ -503,6 +503,14 @@ SELECT pg_temp.expect_error($$
   INSERT INTO ops_counters (day, http_429) VALUES ('2026-01-02', -1)$$, 'negative http_429 rejected');
 SELECT pg_temp.expect_error($$
   INSERT INTO ops_counters (day, api_starts) VALUES ('2026-01-02', -1)$$, 'negative api_starts rejected');
+SELECT pg_temp.expect(
+  (SELECT image_reads = 0 AND image_bytes_served = 0
+     FROM ops_counters WHERE day = '2026-01-01'),
+  'ops_counters photo traffic defaults to 0');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, image_reads) VALUES ('2026-01-02', -1)$$, 'negative image_reads rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, image_bytes_served) VALUES ('2026-01-02', -1)$$, 'negative image_bytes_served rejected');
 INSERT INTO job_runs (job, last_started_at) VALUES ('sessions', now());
 SELECT pg_temp.expect_error($$
   INSERT INTO job_runs (job, last_started_at) VALUES ('sessions', now())$$, 'job_runs has one row per job');

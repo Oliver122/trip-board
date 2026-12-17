@@ -6,6 +6,7 @@ import {
 import type { Pool } from 'pg'
 import { readJobRuns, type JobRunRow } from '../housekeeping/runs.js'
 import type { HousekeepingJobs } from '../housekeeping/jobs.js'
+import { num } from './page.js'
 
 type OpsRange = (typeof opsRanges)[number]
 
@@ -26,9 +27,12 @@ export async function readOps(
       http_5xx: number
       http_429: number
       api_starts: number
+      image_reads: string
+      image_bytes_served: string
     }>(
       `
-      SELECT day::text AS day, http_5xx, http_429, api_starts
+      SELECT day::text AS day, http_5xx, http_429, api_starts,
+             image_reads, image_bytes_served
       FROM ops_counters
       WHERE day > ($1::timestamptz AT TIME ZONE 'UTC')::date - $2::int
         AND day <= ($1::timestamptz AT TIME ZONE 'UTC')::date
@@ -46,6 +50,9 @@ export async function readOps(
       http5xx: row.http_5xx,
       http429: row.http_429,
       apiStarts: row.api_starts,
+      // R-59-06
+      imageReads: num(row.image_reads),
+      imageBytesServed: num(row.image_bytes_served),
     })),
     jobs: housekeepingJobNames.map((job) => {
       const run = byJob.get(job)

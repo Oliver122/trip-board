@@ -420,6 +420,9 @@ export const opsCounterDaySchema = z.object({
   http5xx: z.number().int().nonnegative(),
   http429: z.number().int().nonnegative(),
   apiStarts: z.number().int().nonnegative(),
+  /** R-59-06: photos sent by `GET /images/:id/file` that day and their bytes. */
+  imageReads: z.number().int().nonnegative(),
+  imageBytesServed: z.number().int().nonnegative(),
 })
 
 export const jobResultSchema = z.enum(['ok', 'error'])
@@ -481,6 +484,10 @@ export const adminStorageSchema = z.object({
   tables: z.array(tableSizeSchema),
   biggestUsers: z.array(storageRankSchema),
   biggestTrips: z.array(storageRankSchema),
+  /** R-59-06: bytes served in the last 30 UTC days, today included. */
+  served30d: z.number().int().nonnegative(),
+  /** R-59-06: served30d / stored image bytes, one decimal; null when nothing is stored. */
+  servedRatio: z.number().nonnegative().nullable(),
 })
 
 export type AdminStorage = z.infer<typeof adminStorageSchema>
