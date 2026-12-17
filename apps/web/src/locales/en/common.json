@@ -743,7 +743,35 @@
       "biggestUsers": "Biggest users",
       "biggestTrips": "Biggest trips",
       "emptyUsers": "No image storage yet.",
-      "emptyTrips": "No trip is storing images."
+      "emptyTrips": "No trip is storing images.",
+      "backend": {
+        "title": "Photo storage",
+        "refresh": "Refresh",
+        "loadError": "The photo storage could not be checked.",
+        "provider": "Provider",
+        "endpoint": "Endpoint",
+        "bucket": "Bucket",
+        "region": "Region",
+        "reachable": "Reachable · {{latency}} ms",
+        "denied": "Reachable · no permission to check the bucket",
+        "unreachable": "Not reachable · {{error}}",
+        "providers": {
+          "b2": "Backblaze B2",
+          "r2": "Cloudflare R2",
+          "aws": "Amazon S3",
+          "minio": "MinIO (local)",
+          "s3": "S3-compatible"
+        }
+      },
+      "traffic": {
+        "title": "Photo traffic",
+        "photos": "Photos served",
+        "bytes": "Data served",
+        "empty": "No photos served in this range",
+        "loadError": "Photo traffic could not be loaded.",
+        "served": "Served in the last 30 days: {{bytes}}",
+        "servedRatio": "Served in the last 30 days: {{bytes}} · {{ratio}} × stored"
+      }
     },
     "spark": {
       "title": "Activity (30 days)",

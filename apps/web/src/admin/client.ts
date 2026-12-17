@@ -3,6 +3,7 @@ import {
   adminMetricsSchema,
   adminOpsSchema,
   adminStatsSchema,
+  adminStorageBackendSchema,
   adminKindLimitRequestListSchema,
   adminKindLimitSchema,
   adminStorageSchema,
@@ -22,6 +23,7 @@ import {
   type AdminOps,
   type AdminStats,
   type AdminStorage,
+  type AdminStorageBackend,
   type AdminTripDetail,
   type AdminUserDetail,
   type AppSettings,
@@ -287,6 +289,15 @@ export async function getOpenStreams(signal?: AbortSignal): Promise<number> {
 
 export async function getStorage(signal?: AbortSignal): Promise<AdminStorage> {
   return requestJson('/api/admin/storage', adminStorageSchema, { signal })
+}
+
+/** R-59-07: the S3 storage in use and whether it answers. */
+export async function getStorageBackend(
+  signal?: AbortSignal,
+): Promise<AdminStorageBackend> {
+  return requestJson('/api/admin/storage/backend', adminStorageBackendSchema, {
+    signal,
+  })
 }
 
 /** R-45-09: counters per day (range follows the dashboard) plus job status. */

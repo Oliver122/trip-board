@@ -743,7 +743,35 @@
       "biggestUsers": "Größte Nutzer",
       "biggestTrips": "Größte Reisen",
       "emptyUsers": "Noch kein Bildspeicher.",
-      "emptyTrips": "Keine Reise speichert Bilder."
+      "emptyTrips": "Keine Reise speichert Bilder.",
+      "backend": {
+        "title": "Fotospeicher",
+        "refresh": "Aktualisieren",
+        "loadError": "Der Fotospeicher konnte nicht geprüft werden.",
+        "provider": "Anbieter",
+        "endpoint": "Endpunkt",
+        "bucket": "Bucket",
+        "region": "Region",
+        "reachable": "Erreichbar · {{latency}} ms",
+        "denied": "Erreichbar · keine Berechtigung, den Bucket zu prüfen",
+        "unreachable": "Nicht erreichbar · {{error}}",
+        "providers": {
+          "b2": "Backblaze B2",
+          "r2": "Cloudflare R2",
+          "aws": "Amazon S3",
+          "minio": "MinIO (lokal)",
+          "s3": "S3-kompatibel"
+        }
+      },
+      "traffic": {
+        "title": "Fotoverkehr",
+        "photos": "Ausgelieferte Fotos",
+        "bytes": "Ausgelieferte Datenmenge",
+        "empty": "Keine Fotos in diesem Zeitraum ausgeliefert",
+        "loadError": "Der Fotoverkehr konnte nicht geladen werden.",
+        "served": "In den letzten 30 Tagen ausgeliefert: {{bytes}}",
+        "servedRatio": "In den letzten 30 Tagen ausgeliefert: {{bytes}} · {{ratio}} × des Speicherbestands"
+      }
     },
     "spark": {
       "title": "Aktivität (30 Tage)",

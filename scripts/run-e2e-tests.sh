@@ -46,7 +46,9 @@ docker run -d --name "$postgres" --network "$network" --tmpfs /var/lib/postgresq
   -e POSTGRES_USER=tripboard -e POSTGRES_PASSWORD=tripboard -e POSTGRES_DB=tripboard \
   postgres:16 >/dev/null
 
-docker run -d --name "$minio" --network "$network" \
+# The alias makes the endpoint host "minio", as in deploy/compose.yaml, so the
+# admin Storage page names the provider "MinIO (local)" (R-59-03).
+docker run -d --name "$minio" --network "$network" --network-alias minio \
   -e MINIO_ROOT_USER=tripboard -e MINIO_ROOT_PASSWORD=tripboard-secret \
   cgr.dev/chainguard/minio:latest server /data --console-address :9001 >/dev/null
 
@@ -81,7 +83,7 @@ docker run --rm -i "${tty_flag[@]}" \
   -e DISCORD_CLIENT_SECRET=ci-secret \
   -e AUTH_SECRET=ci-auth-secret-value \
   -e REQUIRE_DB=1 \
-  -e S3_ENDPOINT=http://${minio}:9000 \
+  -e S3_ENDPOINT=http://minio:9000 \
   -e S3_BUCKET=tripboard \
   -e S3_ACCESS_KEY=tripboard \
   -e S3_SECRET_KEY=tripboard-secret \
