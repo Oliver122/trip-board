@@ -3,8 +3,8 @@
 **Goal:** the admin Storage page shows which S3 storage the API uses, whether it answers, and how many bytes the photos send out per day, and the API works with a key that may only use its own bucket, so production can move from MinIO to Backblaze B2.
 **Depends on:** 45
 **Result:** `/admin/storage` shows a *Photo storage* card with the provider ("MinIO (local)" in development, "Backblaze B2" in production after the switch), endpoint host, bucket and region, a green "Reachable · 42 ms" or a red "Not reachable · AccessDenied", and a chart of photos and bytes served per day with the ratio of the last 30 days' traffic to the stored bytes. The keys appear nowhere. Uploading and viewing a photo works with a B2 key limited to `tripboard-photos-vault`.
-**Core:** —
-**Status:** planned
+**Core:** C-ADMIN-30, C-ADMIN-34, C-ADMIN-35, C-ADMIN-36, C-OPS-56, C-OPS-76
+**Status:** integrated 2026-12-17
 
 ## Scope
 - In: the storage card and the served-bytes chart on the admin Storage page, the `GET /admin/storage/backend` route, two new day counters in `ops_counters`, the bucket check at the first storage call, the SDK checksum setting, and a guide for switching the S3 provider.
