@@ -134,7 +134,9 @@ test.describe('German admin pages', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await loginAsGerman(page)
     await page.goto('/admin/storage')
-    await expect(page.getByRole('heading', { name: 'Speicher' })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Speicher', exact: true }),
+    ).toBeVisible()
     await expectNoSeriousViolations(page)
   })
 })
