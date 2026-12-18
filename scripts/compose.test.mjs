@@ -61,6 +61,14 @@ test('T-58-01 web mounts the certificate folder read-only and gets WEB_ORIGIN on
   assert.match(services.web, /^ {4}cap_drop: \[ALL\]$/m)
 })
 
+test('T-60-14 api gets DISCORD_BOT_TOKEN, optional, and web does not', () => {
+  assert.match(
+    services.api,
+    /^ {6}DISCORD_BOT_TOKEN: \$\{DISCORD_BOT_TOKEN:-\}$/m,
+  )
+  assert.doesNotMatch(services.web, /DISCORD_BOT_TOKEN/)
+})
+
 test('T-55-06 the api trusts exactly one proxy hop', () => {
   assert.match(services.api, /^ {6}TRUST_PROXY_HOPS: '1'$/m)
 })

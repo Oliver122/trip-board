@@ -250,6 +250,7 @@ One row per Discord account. `discord_id` is the stable identity; `username`, `d
 - `max_images` / `max_bytes` / `max_file_bytes` are **overrides**. `NULL` means the platform default from `app_settings` (100 images / 200 MiB / 10 MiB per file). Admins extend a user's storage by setting an override. `max_file_bytes` is the largest image file the user may upload or add from the web (`CHECK BETWEEN 1048576 AND 52428800`, 1–50 MiB, step 43).
 - `suspended_at` / `suspended_reason`: a suspended user cannot log in; a trigger deletes their sessions immediately. Their content stays visible to trip members.
 - `last_seen_at`: updated by the API at most every 5 minutes per user, for “active users” without a write on every request.
+- **Discord notifications** (step 60): `notify_messages` and `notify_mentions`, both `boolean NOT NULL DEFAULT false`, so every user opts in.
 
 ### sessions
 `id` is the SHA-256 hex of the random token in the HTTP-only cookie, so a database leak does not expose usable sessions. Default lifetime: 30 days, sliding (extended when less than 15 days remain).
@@ -302,6 +303,12 @@ Discussion thread per spot (step 24). Plain text, 1 to 2000 characters after tri
 ### spot_comment_reads
 One row per user and spot: `last_read_at`, the newest comment the user has seen. Unread = someone else's comment with `created_at` after `last_read_at` and after the member's `trip_members.joined_at`. Deleting the spot or the user removes the rows. Marking as read records **no** `activity_events` row and sends no live event, an intended exception to the rule that every write is recorded.
 
+### trip_updates
+Short messages to a whole trip (step 60): `id`, `trip_id` (`ON DELETE CASCADE`), `author_id` (`ON DELETE SET NULL`), `body` (1 to 1000 characters after trimming, `CHECK`) and `created_at`.
+
+### notification_sends
+When a user last got a *Messages* DM for a thread (step 60): primary key `(user_id, thread_key)`, where `thread_key` is `spot:<spot id>` or `updates:<trip id>`, plus `trip_id`, `spot_id` (null for updates) and `sent_at`. The API sends at most one such DM per row in 10 minutes. Mention DMs do not touch it, no reply exposes it, and it is deleted with the user, spot or trip (foreign keys).
+
 ### plan_entries
 | Type | Date rule | Time rule |
 | --- | --- | --- |
@@ -349,7 +356,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 
 | Entity | Actions |
 | --- | --- |
-| `user` | `login`, `locale_update` |
+| `user` | `login`, `locale_update`, `notifications_update` |
 | `trip` | `create`, `update`, `delete`, `transfer` |
 | `member` | `join`, `role_update`, `remove`, `leave` |
 | `invite` | `create`, `revoke` |
@@ -359,9 +366,10 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | `export` | `download` |
 | `quota` | `request` |
 | `comment` | `create`, `update`, `delete` |
+| `update` | `create` |
 | `kind` | `create`, `update`, `reorder`, `delete`, `limit_request` |
 
-For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
+`user.notifications_update` records `{kind: "messages" or "mentions", enabled}`, one event per changed switch; `update.create` records `{trip}`, never the text. For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
 
 ### admin_audit_log
 Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app.
@@ -380,7 +388,7 @@ A trip's owner or board admin asks the platform admin for a higher kind limit (s
 One row per day for the admin graphs: totals (users, trips, spots, plan entries, images, image bytes, database size) plus per-day numbers (new users, active users, events). Filled by `snapshot_daily_metrics(day)`, which is idempotent (upsert). Kept permanently; it's tiny. A job at 00:05 UTC snapshots yesterday. `pnpm db:metrics` fills any missing days from the earliest user or activity event through yesterday.
 
 ### ops_counters
-One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file` and their bytes). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
+One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file` and their bytes). Step 60 adds `discord_dm_sent`, `discord_dm_refused` (Discord code `50007` or `403`: the user cannot be messaged) and `discord_dm_failed` (any other error or timeout). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
 
 ### job_runs
 One row per housekeeping job (`sessions`, `invites`, `geocode`, `commons`, `activity`, `blobs`, `metrics`), holding only its last run: `last_started_at`, `last_finished_at`, `last_result` (`ok` or `error`, `CHECK`) and `last_error` (at most 1000 characters, `CHECK`). It is not a history. The timers and the admin "Run now" button upsert it when a run starts and when it ends; a failed write is logged and never fails the job.
@@ -541,3 +549,4 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 | `0008_service_health.sql` | `ops_counters` and `job_runs` for the dashboard's service health |
 | `0009_photobook.sql` | Photobook: `images.spot_id` nullable, own point, `taken_at`, `place_source`, `caption`, the trip foreign key |
 | `0010_image_traffic.sql` | `ops_counters.image_reads` and `image_bytes_served` for the photo traffic chart |
+| `0011_discord_notifications.sql` | Discord notifications: `users.notify_messages` and `notify_mentions`, `trip_updates`, `notification_sends`, the three `ops_counters.discord_dm_*` counters |

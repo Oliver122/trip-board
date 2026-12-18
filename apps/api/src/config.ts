@@ -23,6 +23,12 @@ const envSchema = z.object({
   DISCORD_API_ORIGIN: z.string().url().default('https://discord.com'),
   ADMIN_DISCORD_IDS: z.string().default(''),
   DEV_LOGIN: z.enum(['0', '1']).default('0'),
+  // R-60-11: the Trip Board bot's token for DMs; unset means nothing is sent.
+  DISCORD_BOT_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
   ADMIN_DISCORD_WEBHOOK_URL: z
     .union([z.string().url(), z.literal('')])
     .default(''),
@@ -91,6 +97,16 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     if (result.data.NODE_ENV === 'production' || !loopbackHosts.has(host)) {
       throw new Error(
         'DEV_LOGIN=1 is refused when NODE_ENV is production or WEB_ORIGIN is not a loopback host (127.0.0.1, localhost, or [::1]).',
+      )
+    }
+  }
+
+  // R-60-11: tests may only send DMs to a fake Discord on this machine.
+  if (result.data.NODE_ENV === 'test' && result.data.DISCORD_BOT_TOKEN) {
+    const host = new URL(result.data.DISCORD_API_ORIGIN).hostname
+    if (!loopbackHosts.has(host)) {
+      throw new Error(
+        'DISCORD_BOT_TOKEN is refused with NODE_ENV=test unless DISCORD_API_ORIGIN is a loopback host (a fake Discord).',
       )
     }
   }

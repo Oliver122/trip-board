@@ -30,6 +30,9 @@ function ops(): AdminOps {
         http429: 0,
         imageReads: 0,
         imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
       },
     ],
     jobs: [

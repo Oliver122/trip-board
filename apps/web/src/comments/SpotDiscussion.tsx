@@ -158,6 +158,7 @@ export function SpotDiscussion({
         : null,
       canEdit: true,
       canDelete: true,
+      mentions: [],
     }
     setComments((current) => [...(current ?? []), optimistic])
     setDraft('')

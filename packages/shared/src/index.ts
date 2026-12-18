@@ -21,6 +21,12 @@ export const meResponseSchema = z.object({
   avatarUrl: z.string().url().nullable(),
   locale: z.enum(['en', 'de']),
   appRole: z.enum(['user', 'admin']),
+  /** R-60-02: Discord DM for every new comment or update in my trips. */
+  notifyMessages: z.boolean(),
+  /** R-60-02: Discord DM when someone writes `@<my username>`. */
+  notifyMentions: z.boolean(),
+  /** R-60-02: true only when the server has `DISCORD_BOT_TOKEN`. */
+  discordNotificationsAvailable: z.boolean(),
 })
 
 export type MeResponse = z.infer<typeof meResponseSchema>
@@ -28,10 +34,15 @@ export type MeResponse = z.infer<typeof meResponseSchema>
 /** `{ ok: true }`: the kind-limit decisions of `/admin` and `GET /test/ping`. */
 export const okReplySchema = z.object({ ok: z.literal(true) })
 
-/** Body of `PATCH /me` (R-53-01). */
+/** Body of `PATCH /me` (R-53-01, R-60-02): at least one key. */
 export const patchMeSchema = z
-  .object({ locale: meResponseSchema.shape.locale })
+  .object({
+    locale: meResponseSchema.shape.locale.optional(),
+    notifyMessages: z.boolean().optional(),
+    notifyMentions: z.boolean().optional(),
+  })
   .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
 
 export type PatchMeBody = z.infer<typeof patchMeSchema>
 
@@ -303,6 +314,19 @@ export type {
 } from './images.js'
 export * from './google-maps.js'
 export { liveChangeSchema } from './live.js'
+export { mentionNotifyLimit, mentionSchema, parseMentions } from './mentions.js'
+export type { Mention } from './mentions.js'
+export {
+  createTripUpdateSchema,
+  tripUpdateLimits,
+  tripUpdateListSchema,
+  tripUpdateSchema,
+} from './updates.js'
+export type {
+  CreateTripUpdateBody,
+  TripUpdate,
+  TripUpdateList,
+} from './updates.js'
 export type { LiveChange } from './live.js'
 export * from './places.js'
 export {
