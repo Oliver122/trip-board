@@ -4,7 +4,7 @@
 **Depends on:** 24, 42, 58
 **Result:** `https://trips.olivers-homelab2.cc/` opens *My trips*, or the login page when signed out, and never shows “api ok”. Under *Account & settings*, *Discord notifications* has two switches, *Messages* and *Mentions*, both off by default. Turn on *Mentions* as `tom`. Then, as `aiko`, write “@tom can you book this?” on *Fushimi Inari*: tom gets a DM from the bot with a card showing the spot and trip, the last messages of the discussion with aiko's new one marked, the spot's photo and a link that opens the discussion. Without the `@` nothing is sent until tom also turns on *Messages*. With both off nothing is sent.
 **Core:** C-APP-01, C-APP-02, C-APP-42, C-AUTH-11, C-AUTH-19, C-DISC-26, C-DISC-27, C-DISC-28, C-DISC-29, C-DISC-30, C-OPS-77
-**Status:** planned
+**Status:** integrated 2026-12-18
 
 ## Scope
 - In: a redirect from `/` to `/trips`, removing `HomePage` and its `home.*` strings; two per-user opt-in settings for Discord notifications, *Messages* (every new comment or update in the user's trips) and *Mentions* (only when named with `@username`); a DM as a Discord embed with a text snapshot of the conversation, the spot's photo as an attached image and a link; `@username` mentions in spot comments and in a new *trip update* (a short message to the trip, shown in the News panel); an `@` suggestion list of trip members in both text fields; sending DMs through a Discord bot (REST only, no gateway connection); the bot token in the API config, compose and the deploy env allowlist; a guide to creating the bot and adding it to a server.
