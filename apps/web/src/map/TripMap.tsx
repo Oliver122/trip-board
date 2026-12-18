@@ -39,6 +39,7 @@ import {
   nextProblem,
   type MapProblem,
 } from './mapError'
+import { useTilePrefetch } from './tile-prefetch-controller'
 import { Pin } from './Pin'
 import { PhotoLayer } from './PhotoLayer'
 import { PlanLayer, PlanOverlay, useDayCardsSetting } from './PlanLayer'
@@ -85,6 +86,7 @@ export function TripMap({
   photos = null,
   onPhoto,
   onPhotoMove,
+  hidden = false,
 }: {
   bbox: LngLatBounds
   spots: MapSpot[]
@@ -118,6 +120,11 @@ export function TripMap({
   photos?: PhotoMapScene | null
   onPhoto?: (id: string) => void
   onPhotoMove?: (id: string, lng: number, lat: number) => void
+  /**
+   * R-61-04: the map is invisible, on the settings tab or as the closed
+   * photobook map.
+   */
+  hidden?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const dark = useDark()
@@ -135,6 +142,9 @@ export function TripMap({
   const workerFailedMap = useRef<MaplibreMap | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(false)
+  // The instance of the latest `load`; a remount brings a new one.
+  const [prefetchMap, setPrefetchMap] = useState<MaplibreMap | null>(null)
+  useTilePrefetch(prefetchMap, hidden)
   const [camera, setCamera] = useState({ bounds: bbox, zoom: 4 })
   const style = useMemo(
     () => mapStyle(locale, dark ? 'dark' : 'light'),
@@ -440,6 +450,7 @@ export function TripMap({
             setProblem((current) => (current === 'worker' ? null : current))
           }
           setLoaded(true)
+          setPrefetchMap(map)
           if (scopeRef.current === openingScope.current) {
             commitViewport(map, scopeRef.current)
           }
