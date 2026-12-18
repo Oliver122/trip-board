@@ -185,6 +185,7 @@ function TripWorkspace() {
           onPhotoMove={(id, lng, lat) =>
             handlersRef.current.onPhotoMove?.(id, lng, lat)
           }
+          hidden={settings != null || mapHidden}
           onCancelLoad={() => setView('list', { replace: true })}
         />
         <div
