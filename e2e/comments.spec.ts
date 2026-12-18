@@ -255,6 +255,11 @@ test('T-24-23 News lists unread spots, opens the discussion and clears the badge
     timeout: 10_000,
   })
 
+  // The spot panel is modal and covers the header's right side, where News
+  // sits once the header has no theme switch (R-62-01): close it first.
+  const spotPanel = sven.page.getByRole('dialog', { name: 'Edit spot' })
+  await spotPanel.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(spotPanel).toBeHidden()
   await sven.page.getByTestId('news-button').click()
   await sven.page.getByRole('button', { name: 'Mark all as read' }).click()
   await expect(sven.page.getByText("You're all caught up")).toBeVisible()

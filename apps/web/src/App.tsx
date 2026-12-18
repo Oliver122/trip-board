@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
-import { AccountPage } from './pages/AccountPage'
 import { BoardPage } from './pages/BoardPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
@@ -12,7 +11,6 @@ import { TripLayout } from './pages/TripLayout'
 import { TripSettingsPage } from './pages/TripSettingsPage'
 import { TripsPage } from './pages/TripsPage'
 import { DevLoginProvider } from './dev-login'
-import { SharePage } from './share/SharePage'
 import { RequireAuth } from './RequireAuth'
 import { ListFollowsMapProvider } from './list-follows-map'
 import { SessionProvider } from './session'
@@ -52,9 +50,15 @@ const UserPage = lazy(() =>
 const UsersPage = lazy(() =>
   import('./admin/UsersPage').then((m) => ({ default: m.UsersPage })),
 )
-// A page of its own that most visits never open.
+// Pages of their own that most visits never open.
 const PhotobookPage = lazy(() =>
   import('./pages/PhotobookPage').then((m) => ({ default: m.PhotobookPage })),
+)
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })),
+)
+const SharePage = lazy(() =>
+  import('./share/SharePage').then((m) => ({ default: m.SharePage })),
 )
 
 export function App() {
@@ -105,7 +109,9 @@ export function App() {
                       path="/share"
                       element={
                         <RequireAuth>
-                          <SharePage />
+                          <Suspense fallback={null}>
+                            <SharePage />
+                          </Suspense>
                         </RequireAuth>
                       }
                     />
@@ -113,7 +119,9 @@ export function App() {
                       path="/account"
                       element={
                         <RequireAuth>
-                          <AccountPage />
+                          <Suspense fallback={null}>
+                            <AccountPage />
+                          </Suspense>
                         </RequireAuth>
                       }
                     />
