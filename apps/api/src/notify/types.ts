@@ -2,7 +2,7 @@
  * What a write tells the Discord notifier after its transaction committed
  * (R-60-09). The routes build it; `notify/discord.ts` picks the recipients.
  */
-export type CommentNotice = {
+type CommentNotice = {
   kind: 'comment'
   tripId: string
   spotId: string
@@ -17,7 +17,7 @@ export type CommentNotice = {
   mentionedUserIds: string[]
 }
 
-export type UpdateNotice = {
+type UpdateNotice = {
   kind: 'update'
   tripId: string
   updateId: string

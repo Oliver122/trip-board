@@ -13,7 +13,7 @@ type Counts = {
 }
 
 /** R-60-10: how one Discord DM ended. */
-export type DmOutcome = 'sent' | 'refused' | 'failed'
+type DmOutcome = 'sent' | 'refused' | 'failed'
 
 const dmKeys = {
   sent: 'dmSent',

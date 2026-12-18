@@ -12,7 +12,7 @@ import { requireTripRole } from '../trips/roles.js'
 import { UpdateLimiter } from './limit.js'
 import { createUpdate, listUpdates } from './store.js'
 
-export type UpdateRouteOptions = {
+type UpdateRouteOptions = {
   pool: Pool
   config: AppConfig
   now: () => Date

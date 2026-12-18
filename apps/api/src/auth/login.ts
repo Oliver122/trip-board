@@ -14,7 +14,7 @@ type Queryable = Pool | PoolClient
 /** `GET /me` without the one field that comes from the server config. */
 export type SessionUser = Omit<MeResponse, 'discordNotificationsAvailable'>
 
-export type MePatch = {
+type MePatch = {
   locale?: 'en' | 'de'
   notifyMessages?: boolean
   notifyMentions?: boolean

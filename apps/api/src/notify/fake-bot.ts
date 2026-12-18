@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http'
 
 /** A fake of the two Discord bot routes, for tests (R-60-09). */
-export type BotRequest = {
+type BotRequest = {
   path: string
   authorization: string
   /** `recipient_id` of the channel this request is about. */
@@ -11,14 +11,14 @@ export type BotRequest = {
   file: { name: string; bytes: Buffer } | null
 }
 
-export type BotReply = {
+type BotReply = {
   status: number
   body?: unknown
   /** Never answers, like a hanging Discord. */
   hang?: boolean
 }
 
-export type Message = BotRequest & {
+type Message = BotRequest & {
   content: string
   embed: {
     title: string

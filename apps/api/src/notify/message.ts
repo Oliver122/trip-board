@@ -27,7 +27,7 @@ export const snapshotSizes = { comment: 5, update: 3 } as const
 
 const textLimit = 300
 const descriptionLimit = 4096
-export const imageName = 'spot.webp'
+const imageName = 'spot.webp'
 
 const texts = {
   en: {
@@ -65,7 +65,7 @@ function cut(text: string): string {
     : text
 }
 
-export function relativeTime(at: Date, now: Date, locale: DmLocale): string {
+function relativeTime(at: Date, now: Date, locale: DmLocale): string {
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const seconds = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 1000))
   if (seconds < 60) return format.format(0, 'second')
@@ -76,7 +76,7 @@ export function relativeTime(at: Date, now: Date, locale: DmLocale): string {
 }
 
 /** The conversation snapshot, the oldest entries dropped until it fits. */
-export function snapshot(
+function snapshot(
   entries: SnapshotEntry[],
   locale: DmLocale,
   now: Date,
