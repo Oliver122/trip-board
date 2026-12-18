@@ -15,6 +15,47 @@ const themeLabel: Record<ThemeChoice, string> = {
   system: 'header.themeSystem',
 }
 
+/** One choice out of a few, as a group of `aria-pressed` buttons (C-APP-40). */
+export function SegmentedControl<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex overflow-hidden rounded-[8px] border border-border"
+    >
+      {options.map((option) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            className={cn(
+              'min-h-11 min-w-11 cursor-pointer px-3 text-sm',
+              selected
+                ? 'bg-accent text-accent-foreground'
+                : cn(hoverClass.tab, 'bg-card text-foreground'),
+            )}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function LanguageSwitch() {
   const { t } = useTranslation()
   const { locale, setLocale } = useLocaleSwitcher()
@@ -25,24 +66,15 @@ export function LanguageSwitch() {
   }
   return (
     <>
-      <div
-        role="group"
-        aria-label={t('header.language')}
-        className="inline-flex overflow-hidden rounded-[8px] border border-border"
-      >
-        <LocaleButton
-          locale="en"
-          current={locale}
-          label={t('header.localeEn')}
-          onSelect={select}
-        />
-        <LocaleButton
-          locale="de"
-          current={locale}
-          label={t('header.localeDe')}
-          onSelect={select}
-        />
-      </div>
+      <SegmentedControl<AppLocale>
+        label={t('header.language')}
+        value={locale}
+        options={[
+          { value: 'en', label: t('header.localeEn') },
+          { value: 'de', label: t('header.localeDe') },
+        ]}
+        onChange={(next) => void select(next)}
+      />
       {failed ? (
         <Toast
           toast={{ message: t('header.localeError'), kind: 'error' }}
@@ -53,65 +85,18 @@ export function LanguageSwitch() {
   )
 }
 
-function LocaleButton({
-  locale,
-  current,
-  label,
-  onSelect,
-}: {
-  locale: AppLocale
-  current: AppLocale
-  label: string
-  onSelect: (locale: AppLocale) => void
-}) {
-  const selected = locale === current
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      className={cn(
-        'min-h-11 min-w-11 cursor-pointer px-3 text-sm',
-        selected
-          ? 'bg-accent text-accent-foreground'
-          : cn(hoverClass.tab, 'bg-card text-foreground'),
-      )}
-      onClick={() => {
-        void onSelect(locale)
-      }}
-    >
-      {label}
-    </button>
-  )
-}
-
 export function ThemeSwitch() {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
   return (
-    <div
-      role="group"
-      aria-label={t('header.theme')}
-      className="inline-flex overflow-hidden rounded-[8px] border border-border"
-    >
-      {themeOrder.map((choice) => {
-        const selected = theme === choice
-        return (
-          <button
-            key={choice}
-            type="button"
-            aria-pressed={selected}
-            className={cn(
-              'min-h-11 min-w-11 cursor-pointer px-3 text-sm',
-              selected
-                ? 'bg-accent text-accent-foreground'
-                : cn(hoverClass.tab, 'bg-card text-foreground'),
-            )}
-            onClick={() => setTheme(choice)}
-          >
-            {t(themeLabel[choice])}
-          </button>
-        )
-      })}
-    </div>
+    <SegmentedControl<ThemeChoice>
+      label={t('header.theme')}
+      value={theme}
+      options={themeOrder.map((choice) => ({
+        value: choice,
+        label: t(themeLabel[choice]),
+      }))}
+      onChange={setTheme}
+    />
   )
 }

@@ -402,9 +402,7 @@
   },
   "account": {
     "title": "Konto & Einstellungen",
-    "settings": "Einstellungen",
     "listFollowsMap": "Liste folgt der Karte",
-    "signedIn": "Angemeldet als {{name}}",
     "storage": "Speicher",
     "quota": "{{used}}/{{max}} · {{usedMb}} MB von {{maxMb}} MB",
     "quotaLoading": "Speicher wird geladen",
@@ -422,7 +420,25 @@
     "requestError": "Die Anfrage konnte nicht gesendet werden.",
     "requestInvalid": "Gib eine Bildanzahl oder eine Speichermenge ein.",
     "plusImages": "+{{count}} Bilder",
-    "plusMb": "+{{count}} MB"
+    "plusMb": "+{{count}} MB",
+    "cards": {
+      "profile": "Profil",
+      "nav": "Einstellungsbereiche",
+      "appearance": "Darstellung",
+      "appearanceHint": "Wie Trip Board aussieht und welche Sprache es spricht.",
+      "language": "Sprache",
+      "languageHint": "Menüs, Schaltflächen und Meldungen.",
+      "theme": "Farbschema",
+      "themeHint": "System folgt deinem Gerät.",
+      "mapData": "Karte & Daten",
+      "mapDataHint": "Wie viel die App lädt und wie Liste und Karte zusammenspielen.",
+      "listFollowsMapHint": "Nur die Orte im sichtbaren Kartenausschnitt zeigen.",
+      "discordHint": "Direktnachrichten vom Trip-Board-Bot.",
+      "storageHint": "Dein Fotospeicher und wie du mehr bekommst.",
+      "googleMaps": "Google Maps",
+      "profileHint": "Das Konto, mit dem du angemeldet bist.",
+      "username": "@{{username}}"
+    }
   },
   "admin": {
     "label": "Admin",

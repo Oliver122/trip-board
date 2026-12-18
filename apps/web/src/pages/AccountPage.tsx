@@ -1,21 +1,38 @@
 import type { Quota, QuotaRequest } from '@tripboard/shared'
-import { useEffect, useId, useState } from 'react'
+import {
+  HardDrive,
+  Map as MapIcon,
+  MapPinned,
+  Palette,
+  User,
+} from 'lucide-react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 import {
   bytesFromMb,
   createQuotaRequest,
   listMyQuotaRequests,
 } from '../admin/client'
-import { DataSaverSetting } from '../components/DataSaver'
-import { LanguageSwitch, ThemeSwitch } from '../components/Preferences'
-import { phoneQuery, useMediaQuery } from '../lib/media'
-import { useListFollowsMap } from '../list-follows-map'
+import {
+  LanguageSwitch,
+  SegmentedControl,
+  ThemeSwitch,
+} from '../components/Preferences'
 import { ErrorNotice } from '../components/notice'
+import { Toast } from '../components/Toast'
+import { useLogout } from '../components/use-logout'
+import { UserAvatar } from '../components/UserAvatar'
 import { Button } from '../components/ui/button'
-import { SettingControlRow } from '../components/ui/setting-row'
+import { hoverClass } from '../components/ui/hover'
+import { SettingsCard, SettingsRow } from '../components/ui/settings-card'
 import { Switch } from '../components/ui/switch'
 import { getQuota } from '../images/client'
 import { megabytes } from '../images/format'
+import { useDataSaver, type DataSaverSetting } from '../lib/data-saver'
+import { phoneQuery, useMediaQuery } from '../lib/media'
+import { cn } from '../lib/utils'
+import { useListFollowsMap } from '../list-follows-map'
 import { GoogleMapsSection } from '../share/GoogleMapsSection'
 import { Dialog } from '../spots/Dialog'
 import { useSession } from '../session'
@@ -24,14 +41,206 @@ export function AccountPage() {
   const { t } = useTranslation()
   const phone = useMediaQuery(phoneQuery)
   const { user } = useSession()
+  const { hash, key } = useLocation()
+  const { setting: dataSaver, setSetting: setDataSaver } = useDataSaver()
   const { enabled: listFollowsMap, setEnabled: setListFollowsMap } =
     useListFollowsMap()
-  const storageId = useId()
-  const settingsId = useId()
+  const signedIn = user !== null
+
+  // A link such as the Low data badge's lands on its row (R-62-04).
+  useEffect(() => {
+    if (!signedIn || !hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView?.()
+  }, [signedIn, hash, key])
+
+  if (!user) return null
+
+  const cards = [
+    { id: 'profile', title: t('account.cards.profile') },
+    { id: 'appearance', title: t('account.cards.appearance') },
+    { id: 'map-data', title: t('account.cards.mapData') },
+    // Step 60: add Discord notifications here
+    { id: 'storage', title: t('account.storage') },
+    ...(phone
+      ? []
+      : [{ id: 'google-maps', title: t('account.cards.googleMaps') }]),
+  ]
+
+  return (
+    // The app shell does not scroll, so the page does; the wrapper inside grows
+    // with its content, which keeps the sticky nav in view to the end.
+    <main className="min-h-0 w-full flex-1 overflow-y-auto">
+      <div className="px-4 py-8 md:px-8 lg:flex lg:justify-center lg:gap-8">
+        <SectionNav cards={cards} />
+        <div className="mx-auto w-full min-w-0 max-w-[720px] space-y-6 lg:mx-0">
+          <h1 className="text-xl font-semibold">{t('account.title')}</h1>
+          <ProfileCard />
+          <SettingsCard
+            id="appearance"
+            icon={Palette}
+            title={t('account.cards.appearance')}
+            description={t('account.cards.appearanceHint')}
+          >
+            <SettingsRow
+              label={t('account.cards.language')}
+              hint={t('account.cards.languageHint')}
+            >
+              <LanguageSwitch />
+            </SettingsRow>
+            <SettingsRow
+              label={t('account.cards.theme')}
+              hint={t('account.cards.themeHint')}
+            >
+              <ThemeSwitch />
+            </SettingsRow>
+          </SettingsCard>
+          <SettingsCard
+            id="map-data"
+            icon={MapIcon}
+            title={t('account.cards.mapData')}
+            description={t('account.cards.mapDataHint')}
+          >
+            <SettingsRow
+              id="data-saver"
+              testId="data-saver-setting"
+              label={t('lowData.settingTitle')}
+              hint={t('lowData.settingHint')}
+            >
+              <SegmentedControl<DataSaverSetting>
+                label={t('lowData.settingTitle')}
+                value={dataSaver}
+                options={[
+                  { value: 'auto', label: t('lowData.auto') },
+                  { value: 'on', label: t('lowData.on') },
+                  { value: 'off', label: t('lowData.off') },
+                ]}
+                onChange={setDataSaver}
+              />
+            </SettingsRow>
+            {/* The Switch is its own row: its label toggles it (C-APP-40). */}
+            <SettingsRow
+              className="block sm:block"
+              label={
+                <Switch
+                  checked={listFollowsMap}
+                  onChange={setListFollowsMap}
+                  testId="list-follows-map"
+                  // Below 640 px the switch wraps under the label (R-62-04).
+                  className="max-sm:flex-col max-sm:items-start max-sm:gap-2"
+                >
+                  <span className="block">{t('account.listFollowsMap')}</span>
+                  <span className="mt-0.5 block font-normal text-muted">
+                    {t('account.cards.listFollowsMapHint')}
+                  </span>
+                </Switch>
+              }
+            />
+          </SettingsCard>
+          {/* Step 60: Discord notifications card (id discord-notifications) goes here */}
+          <StorageCard />
+          {phone ? null : (
+            <SettingsCard
+              id="google-maps"
+              icon={MapPinned}
+              title={t('account.cards.googleMaps')}
+              description={t('share.account.title')}
+            >
+              <GoogleMapsSection />
+            </SettingsCard>
+          )}
+        </div>
+      </div>
+    </main>
+  )
+}
+
+/** Links to every card shown, from 1024 px (R-62-05). */
+function SectionNav({ cards }: { cards: { id: string; title: string }[] }) {
+  const { t } = useTranslation()
+
+  function jump(event: MouseEvent, id: string) {
+    event.preventDefault()
+    window.history.replaceState(window.history.state, '', `#${id}`)
+    document.getElementById(id)?.scrollIntoView?.()
+    document.getElementById(`${id}-title`)?.focus({ preventScroll: true })
+  }
+
+  return (
+    <nav
+      aria-label={t('account.cards.nav')}
+      data-testid="settings-nav"
+      className="hidden w-48 shrink-0 self-start lg:sticky lg:top-4 lg:block"
+    >
+      <ul>
+        {cards.map((card) => (
+          <li key={card.id}>
+            <a
+              href={`#${card.id}`}
+              onClick={(event) => jump(event, card.id)}
+              className={cn(
+                hoverClass.link,
+                'flex min-h-11 items-center text-sm',
+              )}
+            >
+              {card.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** Who is signed in, with the avatar menu's Log out (R-62-03, C-APP-05). */
+function ProfileCard() {
+  const { t } = useTranslation()
+  const { user } = useSession()
+  const { logout, toast, closeToast } = useLogout()
+
+  if (!user) return null
+
+  return (
+    <>
+      <SettingsCard
+        id="profile"
+        testId="profile-card"
+        icon={User}
+        title={t('account.cards.profile')}
+        description={t('account.cards.profileHint')}
+      >
+        <SettingsRow
+          label={
+            <span className="flex items-center gap-3">
+              <UserAvatar user={user} size={40} />
+              <span className="min-w-0 break-words">
+                <span className="block">
+                  {user.displayName ?? user.username}
+                </span>
+                <span className="block font-normal text-muted">
+                  {t('account.cards.username', { username: user.username })}
+                </span>
+              </span>
+            </span>
+          }
+        >
+          <Button variant="outline" onClick={() => void logout()}>
+            {t('header.logout')}
+          </Button>
+        </SettingsRow>
+      </SettingsCard>
+      {toast ? <Toast toast={toast} onClose={closeToast} /> : null}
+    </>
+  )
+}
+
+/** Storage usage and quota requests; only this card waits for them (R-62-06). */
+function StorageCard() {
+  const { t } = useTranslation()
   const [quota, setQuota] = useState<Quota | null>(null)
   const [requests, setRequests] = useState<QuotaRequest[]>([])
   const [requestOpen, setRequestOpen] = useState(false)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -49,98 +258,108 @@ export function AccountPage() {
         if (!controller.signal.aborted) setStatus('error')
       })
     return () => controller.abort()
-  }, [])
+  }, [attempt])
 
-  if (!user) return null
+  const pending = requests.some((item) => item.status === 'pending')
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-      <h1 className="mb-2 text-xl font-semibold">{t('account.title')}</h1>
-      <p className="mb-6">
-        {t('account.signedIn', { name: user.displayName ?? user.username })}
-      </p>
-      <section aria-labelledby={storageId} className="mb-6 space-y-3">
-        <h2 id={storageId} className="text-base font-semibold">
-          {t('account.storage')}
-        </h2>
-        {status === 'loading' ? <p>{t('account.quotaLoading')}</p> : null}
-        {status === 'error' ? (
+    <SettingsCard
+      id="storage"
+      icon={HardDrive}
+      title={t('account.storage')}
+      description={t('account.cards.storageHint')}
+    >
+      {status === 'loading' ? (
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label={t('state.loading')}
+          data-testid="storage-skeleton"
+          className="space-y-3 px-4 py-4"
+        >
+          <div aria-hidden="true" className="h-2 rounded-full bg-border" />
+          <div aria-hidden="true" className="h-4 w-2/3 rounded bg-border" />
+        </div>
+      ) : null}
+      {status === 'error' ? (
+        <div className="space-y-3 px-4 py-3">
           <ErrorNotice>{t('account.quotaError')}</ErrorNotice>
-        ) : null}
-        {quota ? (
-          <>
-            <progress
-              aria-label={t('account.storage')}
-              value={quota.usedBytes}
-              max={Math.max(quota.maxBytes, 1)}
-              className="sr-only"
-            />
-            {/* The look of the meter (R-42-29); the progress above carries its value. */}
-            <div
-              aria-hidden="true"
-              data-testid="storage-meter"
-              className="h-2 w-full overflow-hidden rounded-full bg-border"
-            >
-              <div
-                data-testid="storage-meter-fill"
-                className="h-full rounded-full bg-accent"
-                style={{
-                  width: `${Math.min(100, (quota.usedBytes / Math.max(quota.maxBytes, 1)) * 100)}%`,
-                }}
-              />
-            </div>
-            <p data-testid="account-quota">
-              {t('account.quota', {
-                used: quota.usedImages,
-                max: quota.maxImages,
-                usedMb: megabytes(quota.usedBytes),
-                maxMb: megabytes(quota.maxBytes),
-              })}
-            </p>
-            <RequestStatus requests={requests} />
-            {requests.some((request) => request.status === 'pending') ? (
-              <p>{t('account.requestPending')}</p>
-            ) : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setStatus('loading')
+              setAttempt((value) => value + 1)
+            }}
+          >
+            {t('state.retry')}
+          </Button>
+        </div>
+      ) : null}
+      {status === 'ready' && quota ? (
+        <>
+          <SettingsRow
+            className="items-stretch sm:flex-col sm:items-stretch"
+            label={
+              <div className="space-y-2">
+                <progress
+                  aria-label={t('account.storage')}
+                  value={quota.usedBytes}
+                  max={Math.max(quota.maxBytes, 1)}
+                  className="sr-only"
+                />
+                {/* The look of the meter (R-42-29); the progress above carries its value. */}
+                <div
+                  aria-hidden="true"
+                  data-testid="storage-meter"
+                  className="h-2 w-full overflow-hidden rounded-full bg-border"
+                >
+                  <div
+                    data-testid="storage-meter-fill"
+                    className="h-full rounded-full bg-accent"
+                    style={{
+                      width: `${Math.min(100, (quota.usedBytes / Math.max(quota.maxBytes, 1)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <p data-testid="account-quota">
+                  {t('account.quota', {
+                    used: quota.usedImages,
+                    max: quota.maxImages,
+                    usedMb: megabytes(quota.usedBytes),
+                    maxMb: megabytes(quota.maxBytes),
+                  })}
+                </p>
+              </div>
+            }
+          />
+          <SettingsRow
+            // With no request yet the button stands alone: no gap above it.
+            className={requests.length === 0 ? 'gap-0' : undefined}
+            label={
+              <>
+                <RequestStatus requests={requests} />
+                {pending ? <p>{t('account.requestPending')}</p> : null}
+              </>
+            }
+          >
+            {pending ? undefined : (
               <Button variant="outline" onClick={() => setRequestOpen(true)}>
                 {t('account.requestMore')}
               </Button>
             )}
-          </>
-        ) : null}
-      </section>
+          </SettingsRow>
+        </>
+      ) : null}
       {requestOpen ? (
         <RequestDialog
           onClose={() => setRequestOpen(false)}
-          onCreated={(request) => {
-            setRequests((current) => [request, ...current])
+          onCreated={(created) => {
+            setRequests((current) => [created, ...current])
             setRequestOpen(false)
           }}
         />
       ) : null}
-      <div className="mb-6">
-        <DataSaverSetting />
-      </div>
-      <section aria-labelledby={settingsId} className="space-y-4">
-        <h2 id={settingsId} className="text-base font-semibold">
-          {t('account.settings')}
-        </h2>
-        <SettingControlRow label={t('header.language')}>
-          <LanguageSwitch />
-        </SettingControlRow>
-        <SettingControlRow label={t('header.theme')}>
-          <ThemeSwitch />
-        </SettingControlRow>
-        <Switch
-          checked={listFollowsMap}
-          onChange={setListFollowsMap}
-          testId="list-follows-map"
-          className="text-sm"
-        >
-          {t('account.listFollowsMap')}
-        </Switch>
-      </section>
-      {phone ? null : <GoogleMapsSection />}
-    </main>
+    </SettingsCard>
   )
 }
 
