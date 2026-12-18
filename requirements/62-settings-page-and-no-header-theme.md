@@ -4,7 +4,7 @@
 **Depends on:** 42, 60
 **Result:** at 1280 px the header of `/trips` and of `/admin` shows no Light / Dark / System buttons, and the avatar menu has no *Theme* group at any width; the phone's *More* sheet has no *Theme* row. `/account` shows a profile card (avatar, name, `@username`, *Log out*) and then the cards *Appearance* (language, theme), *Map and data* (low data, list follows map), *Discord notifications*, *Storage* and, from 640 px, *Google Maps*. Each card has a title with an icon and one line saying what it is for, and every setting in it is one row: label and hint on the left, control on the right, a divider between rows. From 1024 px a list of links on the left jumps to each card. Switching to *Dark* on that page still turns the whole app dark at once and after a reload.
 **Core:** C-APP-03, C-APP-05, C-APP-06, C-APP-35, C-APP-40, C-APP-43
-**Status:** planned
+**Status:** integrated 2026-12-18
 
 ## Scope
 - In: removing the theme controls from the trip header (from 1024 px), the avatar menu (below 1024 px), the phone *More* sheet and the admin header; the layout of `/account` (profile card, grouped setting cards, one shared row part, the section links); the theme helper the e2e and a11y specs use instead of the header buttons; `docs/DESIGN.md`.
