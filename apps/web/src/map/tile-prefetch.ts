@@ -26,8 +26,8 @@ export type ZoomOutTilesInput = {
   budget?: number
 }
 
-export const prefetchLevels = 3
-export const prefetchBudget = 48
+const prefetchLevels = 3
+const prefetchBudget = 48
 
 /** The latitude where the square Web Mercator world ends. */
 const maxLatitude = 85.051129
