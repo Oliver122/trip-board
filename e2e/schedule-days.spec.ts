@@ -2,6 +2,7 @@ import { expect, hardenNavigation, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, testLogin } from './api'
 import { waitForMapLoaded } from './map'
+import { setTheme } from './helpers/theme'
 
 const sven = '100000000000000001'
 const aiko = '100000000000000002'
@@ -319,7 +320,7 @@ test('T-46-08 a plan without visit dates shows the hint and a move by another me
   }
 })
 
-for (const theme of ['Light', 'Dark'] as const) {
+for (const theme of ['light', 'dark'] as const) {
   test(`T-46-09 axe finds no serious issues on the schedule with days, the move dialog and day cards in ${theme} mode`, async ({
     page,
   }, testInfo) => {
@@ -328,7 +329,7 @@ for (const theme of ['Light', 'Dark'] as const) {
     await login(page, aiko)
     await setLocale(page, 'en')
     await page.goto(`${japanTrip}/schedule`)
-    await page.getByRole('button', { name: theme, exact: true }).click()
+    await setTheme(page, theme)
     await waitForMapLoaded(page)
     await page.getByTestId(`entry-${tokyoEntry}`).click()
     await expect(
@@ -345,7 +346,7 @@ for (const theme of ['Light', 'Dark'] as const) {
     })
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('move-dialog')).toHaveCount(0)
-    await attach(page, testInfo, `schedule-1280-${theme.toLowerCase()}`)
+    await attach(page, testInfo, `schedule-1280-${theme}`)
   })
 }
 

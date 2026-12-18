@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { hoverClass } from './hover'
 
@@ -7,8 +7,8 @@ type SettingOption<T extends string> = { value: T; label: string }
 
 /**
  * A setting as a row (R-42-28): label, current value and a chevron; it opens
- * its options as a radio list below the row. Used by the *More* sheet and the
- * account page for theme, language and low data.
+ * its options as a radio list below the row. Used by the *More* sheet for low
+ * data.
  */
 export function SettingRow<T extends string>({
   label,
@@ -77,27 +77,6 @@ export function SettingRow<T extends string>({
           </div>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-/** The same row with its control always shown (account page: language, theme). */
-export function SettingControlRow({
-  label,
-  children,
-  testId,
-}: {
-  label: string
-  children: ReactNode
-  testId?: string
-}) {
-  return (
-    <div
-      data-testid={testId}
-      className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1 text-sm"
-    >
-      <span>{label}</span>
-      {children}
     </div>
   )
 }

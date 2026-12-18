@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { apiResponse, testLogin } from './api'
+import { setTheme } from './helpers/theme'
 
 const sven = '100000000000000001'
 
@@ -30,7 +31,8 @@ test('T-59-09 the storage page shows the photo storage and its traffic', async (
 
   await traffic.getByRole('button', { name: 'Show as table' }).click()
   await expect(traffic.getByRole('table')).toBeVisible()
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
+  await expect(card).toBeVisible()
   await expectNoSeriousViolations(page)
 
   await page.setViewportSize({ width: 768, height: 900 })

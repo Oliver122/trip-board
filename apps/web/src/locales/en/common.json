@@ -396,9 +396,7 @@
   },
   "account": {
     "title": "Account & settings",
-    "settings": "Settings",
     "listFollowsMap": "List follows map",
-    "signedIn": "Signed in as {{name}}",
     "storage": "Storage",
     "quota": "{{used}}/{{max}} · {{usedMb}} MB of {{maxMb}} MB",
     "quotaLoading": "Loading storage",
@@ -426,6 +424,24 @@
       "help": "You need to share a Discord server with the Trip Board bot.",
       "unavailable": "Discord notifications are not set up on this server.",
       "saveError": "The setting could not be saved. Please try again."
+    },
+    "cards": {
+      "profile": "Profile",
+      "nav": "Settings sections",
+      "appearance": "Appearance",
+      "appearanceHint": "How Trip Board looks and which language it speaks.",
+      "language": "Language",
+      "languageHint": "Menus, buttons and messages.",
+      "theme": "Theme",
+      "themeHint": "System follows your device.",
+      "mapData": "Map and data",
+      "mapDataHint": "How much the app downloads and how the list and map work together.",
+      "listFollowsMapHint": "Show only the spots in the visible part of the map.",
+      "discordHint": "Direct messages from the Trip Board bot.",
+      "storageHint": "Your photo storage and how to get more.",
+      "googleMaps": "Google Maps",
+      "profileHint": "The account you are signed in with.",
+      "username": "@{{username}}"
     }
   },
   "admin": {

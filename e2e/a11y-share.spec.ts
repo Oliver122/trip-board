@@ -29,7 +29,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto('/account')
     const section = page.getByRole('region', {
-      name: 'Send places from Google Maps',
+      name: 'Google Maps',
+      exact: true,
     })
     await expect(section).toBeVisible()
     await expectNoSeriousViolations(page, {

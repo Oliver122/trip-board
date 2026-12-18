@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { api, testLogin } from './api'
 import { expectNoSeriousViolations } from './a11y'
+import { setTheme } from './helpers/theme'
 
 test('T-03-03 switching to German updates the header and survives reload', async ({
   page,
@@ -9,7 +10,7 @@ test('T-03-03 switching to German updates the header and survives reload', async
   await setLocale(page, 'en')
   await page.goto('/trips')
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Light' }),
+    page.getByRole('banner').getByRole('button', { name: 'Account menu' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Account & settings' }).click()
@@ -22,27 +23,18 @@ test('T-03-03 switching to German updates the header and survives reload', async
   )
   await page.getByRole('button', { name: 'DE' }).click()
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Hell' }),
+    page.getByRole('banner').getByRole('button', { name: 'Kontomenü' }),
   ).toBeVisible()
   await saved
 
   await page.reload()
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Hell' }),
+    page.getByRole('banner').getByRole('button', { name: 'Kontomenü' }),
   ).toBeVisible()
 })
 
-test('T-03-06 dark mode sets the html class and survives reload', async ({
-  page,
-}) => {
-  await page.goto('/login')
-  await page.getByRole('button', { name: 'Light' }).click()
-  await expect(page.locator('html')).not.toHaveClass(/dark/)
-  await page.getByRole('button', { name: 'Dark' }).click()
-  await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.reload()
-  await expect(page.locator('html')).toHaveClass(/dark/)
-})
+// T-03-06 (dark mode survives a reload) is in settings-page.spec.ts, the only
+// spec that clicks the theme control (R-62-07).
 
 test('T-03-07 an unknown URL shows the translated 404 page', async ({
   page,
@@ -64,11 +56,11 @@ test('T-03-09 login and 404 have no serious axe issues in both themes', async ({
   test.slow()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Light' }).click()
+  await setTheme(page, 'light')
   await expectNoSeriousViolations(page)
   await shot(page, 'login-light-1280')
 
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
   await expectNoSeriousViolations(page)
   await shot(page, 'login-dark-1280')
 
@@ -78,11 +70,11 @@ test('T-03-09 login and 404 have no serious axe issues in both themes', async ({
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/missing-page')
-  await page.getByRole('button', { name: 'Light' }).click()
+  await setTheme(page, 'light')
   await expectNoSeriousViolations(page)
   await shot(page, 'not-found-light-1280')
 
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
   await expectNoSeriousViolations(page)
   await shot(page, 'not-found-dark-1280')
 

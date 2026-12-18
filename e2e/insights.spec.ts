@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, apiResponse, testLogin } from './api'
+import { setTheme } from './helpers/theme'
 
 const sven = '100000000000000001'
 const aiko = '100000000000000002'
@@ -97,7 +98,12 @@ test('T-17-15 dashboard and storage pass axe and charts have a table', async ({
     page.getByTestId('chart-active').getByRole('table'),
   ).toBeVisible()
   await expectNoSeriousViolations(page)
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
+  await expect(page.getByTestId('chart-active')).toBeVisible()
+  await toggles.first().click()
+  await expect(
+    page.getByTestId('chart-active').getByRole('table'),
+  ).toBeVisible()
   await expectNoSeriousViolations(page)
   await page.goto('/admin/storage')
   await expect(

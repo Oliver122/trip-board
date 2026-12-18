@@ -164,9 +164,7 @@ test('T-18-09 language lives in settings and still persists', async ({
   await expect(
     page.getByRole('heading', { name: 'Account & settings' }),
   ).toBeVisible()
-  await expect(
-    page.getByRole('heading', { name: 'Settings', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible()
   const saved = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/me') &&
@@ -175,7 +173,7 @@ test('T-18-09 language lives in settings and still persists', async ({
   )
   await page.getByRole('button', { name: 'DE' }).click()
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Hell' }),
+    page.getByRole('banner').getByRole('button', { name: 'Kontomenü' }),
   ).toBeVisible()
   await saved
   await page.reload()
@@ -183,7 +181,7 @@ test('T-18-09 language lives in settings and still persists', async ({
     page.getByRole('heading', { name: 'Konto & Einstellungen' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Hell' }),
+    page.getByRole('banner').getByRole('button', { name: 'Kontomenü' }),
   ).toBeVisible()
 })
 

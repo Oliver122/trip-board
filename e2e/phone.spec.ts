@@ -81,7 +81,8 @@ test(
     await expect(sheet.getByRole('button', { name: 'Members' })).toBeVisible()
     await expect(sheet.getByTestId('more-news')).toBeVisible()
     await expect(sheet.getByTestId('data-saver-switch')).toBeVisible()
-    await expect(sheet.getByRole('button', { name: /^Theme/ })).toBeVisible()
+    // T-62-01: the sheet has no Theme row
+    await expect(sheet.getByRole('button', { name: /^Theme/ })).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Close' }).click()
 
     await bar.getByRole('link', { name: 'Schedule' }).click()
@@ -236,9 +237,7 @@ test(
 
     // Account.
     await page.goto('/account')
-    await expect(
-      page.getByRole('heading', { name: 'Send places from Google Maps' }),
-    ).toHaveCount(0)
+    await expect(page.getByTestId('google-maps-section')).toHaveCount(0)
     await expect(page.getByTestId('data-saver-setting')).toBeVisible()
 
     // Admin.
@@ -252,13 +251,9 @@ test(
     await login(page, user)
     await page.goto('/account')
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(
-      page.getByRole('heading', { name: 'Send places from Google Maps' }),
-    ).toHaveCount(0)
+    await expect(page.getByTestId('google-maps-section')).toHaveCount(0)
     await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(
-      page.getByRole('heading', { name: 'Send places from Google Maps' }),
-    ).toBeVisible()
+    await expect(page.getByTestId('google-maps-section')).toBeVisible()
 
     await page.goto(`/trips/${tripId}/settings`)
     await expect(
