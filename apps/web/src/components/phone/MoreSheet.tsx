@@ -3,19 +3,11 @@ import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { cn } from '../../lib/utils'
-import { useTheme, type ThemeChoice } from '../../theme'
 import { DataSaverRow } from '../DataSaver'
 import { hoverClass } from '../ui/hover'
-import { SettingRow } from '../ui/setting-row'
 
 const rowClass =
   'flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm'
-
-const themeChoices: Array<[ThemeChoice, string]> = [
-  ['light', 'header.themeLight'],
-  ['dark', 'header.themeDark'],
-  ['system', 'header.themeSystem'],
-]
 
 /**
  * The phone's *More* sheet (R-38-01, R-42-28): what the header no longer
@@ -38,7 +30,6 @@ export function MoreSheet({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const { theme, setTheme } = useTheme()
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
@@ -144,18 +135,6 @@ export function MoreSheet({
             ) : null}
             <Chevron />
           </button>
-        </li>
-        <li>
-          <SettingRow<ThemeChoice>
-            testId="theme-row"
-            label={t('header.theme')}
-            value={theme}
-            options={themeChoices.map(([value, key]) => ({
-              value,
-              label: t(key),
-            }))}
-            onChange={setTheme}
-          />
         </li>
         <li>
           <DataSaverRow />

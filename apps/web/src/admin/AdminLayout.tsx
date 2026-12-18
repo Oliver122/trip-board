@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ThemeSwitch } from '../components/Preferences'
 import { Header } from '../components/Header'
 import { buttonVariants } from '../components/ui/button'
 import { EmptyState } from '../components/ui/empty-state'
@@ -138,7 +137,6 @@ function AdminLayout() {
             </Link>
             <div className="ml-auto flex items-center gap-2">
               <DevLoginBadge />
-              <ThemeSwitch />
             </div>
           </header>
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">

@@ -47,7 +47,7 @@ flowchart LR
     Board --> Members["Members & invites"]
     Board --> Export["Export dialog"]
     Board --> Settings["Trip settings<br/>name, dates, map scope, spot kinds"]
-    Trips --> Account["Account<br/>language, quota usage,<br/>request more storage"]
+    Trips --> Account["Account & settings<br/>language, theme, low data,<br/>storage, Google Maps"]
     Trips -->|admins only| Admin["Admin area"]
     Admin --> ADash["Dashboard<br/>KPIs + graphs"]
     Admin --> AUsers["Users"] --> AUser["User detail<br/>extend storage, suspend, role"]
@@ -229,7 +229,7 @@ Phone panel (full screen), sections collapsed except *Details*:
 └──────────────────┘
 ```
 
-- The phone bar has *Map*, *List*, *Schedule* and *More* (Settings, Members, News, *Low data*, theme). Map and List are one route (`?view=list`).
+- The phone bar has *Map*, *List*, *Schedule* and *More* (Settings, Members, News, *Low data*). Map and List are one route (`?view=list`).
 - *Low data* holds back photos, the map and avatars until asked for; the header shows a *Low data* badge.
 - Every saved spot has *Open in Google Maps* next to its address, and each phone list card has a map-pin link.
 - Hidden on the phone (still reachable by URL, and back at ≥ 640 px): import, export, spot kinds, schedule drag-and-drop, the bookmarklet, the admin area.
@@ -332,14 +332,48 @@ Phone panel (full screen), sections collapsed except *Details*:
  ⚠ Banner when usage passes the warning threshold (Settings → 80 %)
 ```
 
-### 3.12 Account — request more storage (user side)
+### 3.12 Account & settings
 
 ```
- Storage
- Images  ▓▓▓▓▓▓▓▓▓░  92 / 100
- Bytes   ▓▓▓▓▓▓▓░░░ 150 / 200 MB
- [ Request more storage ]
+ Desktop ≥ 1024 px                          (content column ≤ 720 px)
+┌────────────────┬──────────────────────────────────────────────────┐
+│                │ Account & settings                               │
+│  Profile       │ ┌──────────────────────────────────────────────┐ │
+│  Appearance    │ │ (◉) Sven  @sven                    [Log out] │ │
+│  Map and data  │ └──────────────────────────────────────────────┘ │
+│  Discord       │ ┌──────────────────────────────────────────────┐ │
+│    notifications │ ☼ Appearance                                 │ │
+│  Storage       │ │ How Trip Board looks and which language …    │ │
+│  Google Maps   │ ├──────────────────────────────────────────────┤ │
+│                │ │ Language                           [EN | DE] │ │
+│  (sticky)      │ │ Menus, buttons and messages.                 │ │
+│                │ ├──────────────────────────────────────────────┤ │
+│                │ │ Theme                [Light | Dark | System] │ │
+│                │ │ System follows your device.                  │ │
+│                │ └──────────────────────────────────────────────┘ │
+│                │ Map and data · Discord notifications · Storage · │
+│                │ Google Maps                                      │
+└────────────────┴──────────────────────────────────────────────────┘
+```
 
+- The page has the heading *Account & settings*, a profile card (avatar, name, `@username`, *Log out*) and then one card per group, in this order:
+
+| Card | Rows |
+| --- | --- |
+| *Appearance* | Language, theme |
+| *Map and data* | Low data (Automatic, On, Off), *List follows map* |
+| *Discord notifications* | The Discord message settings (step 60) |
+| *Storage* | Meter, quota line, request status, *Request more storage* |
+| *Google Maps* (from 640 px) | The bookmarklet that sends places to a trip board |
+
+- Each card has a title with an icon and one line saying what it is for. Every setting is one row (`SettingsRow`): label and hint on the left, control on the right, at least 56 px high, with a divider between rows. Below 640 px the control wraps under the label.
+- From 1024 px a sticky list of links, *Settings sections*, jumps to each card and moves the focus to its heading. Below 1024 px the cards stack without it.
+- The theme is set only on this page. The header, the avatar menu, the phone's *More* sheet and the admin header have no theme control.
+- While the quota loads, the *Storage* card shows a skeleton; if it fails, an error with *Try again*. The other cards do not wait for it.
+
+The quota request on the *Storage* card:
+
+```
  ┌────────────────────────────── ✕ ┐
  │ How much more?                   │
  │ Images [ +100 ]  Storage [ +500 MB ▾ ] │
@@ -626,7 +660,8 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Chip group | [`components/ui/chip-group.tsx`](../apps/web/src/components/ui/chip-group.tsx) | Choosing any number of options from a few or many (filter categories, a spot's kinds, the import kind): toggle chips with `aria-pressed`, color dot or symbol, label and count. Never a checkbox list for a trip's kinds (guarded in `structure-lint.ts`) | `options` (`value`, `label`, `mark`, `count`, `disabled`), `value`, `onChange`, `label`, `max` + `maxHint` (unpressed chips disabled at the max), `searchLabel` (search field appears above 8 options); Tab enters the group, arrows move, Space/Enter toggle |
 | Empty state | [`components/ui/empty-state.tsx`](../apps/web/src/components/ui/empty-state.tsx) | A whole-page empty or error block (`EmptyState` of `states.tsx` is the small in-page one): not found, an invalid invite, the phone admin notice. One heading, one line, one primary button of at least 44 px | `title`, `body`, `action`, `testId` |
 | Switch | [`components/ui/switch.tsx`](../apps/web/src/components/ui/switch.tsx) | An on/off setting: a `role="switch"` button in a label row of at least 44 px; the whole row toggles it | `checked`, `onChange`, `children` (the label), `disabled`, `testId` |
-| Setting row | [`components/ui/setting-row.tsx`](../apps/web/src/components/ui/setting-row.tsx) | A choice setting (theme, language, low data) as a row that opens its options as a radio list; `SettingControlRow` shows the control inline | `label`, `hint`, `value`, `options`, `onChange` |
+| Setting row | [`components/ui/setting-row.tsx`](../apps/web/src/components/ui/setting-row.tsx) | A choice setting in the phone's *More* sheet (low data) as a row that opens its options as a radio list | `label`, `hint`, `value`, `options`, `onChange` |
+| Settings card and row | `SettingsCard`, `SettingsRow` in [`components/ui/settings-card.tsx`](../apps/web/src/components/ui/settings-card.tsx) | The account page: a titled card per group of settings, and every setting in it as one row with label, hint and control | `SettingsCard`: `id`, `icon`, `title`, `description`, `testId`; `SettingsRow`: `label`, `hint`, `id`, `testId`, the control as children |
 | Hover classes | [`components/ui/hover.ts`](../apps/web/src/components/ui/hover.ts) | The one set of hover classes (`hoverClass.item`, `.secondary`, …); a lint fails a clickable element without one | not a component: class names |
 | Notice | [`components/notice.tsx`](../apps/web/src/components/notice.tsx) | Inline form feedback: `FieldError` under a field, `ErrorNotice` for a failed action | `message`, optional `id` / retry handler |
 | Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |

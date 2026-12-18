@@ -6,6 +6,7 @@ import {
   login,
   tripWithPhotos,
 } from './low-data'
+import { setTheme } from './helpers/theme'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -15,7 +16,7 @@ test.afterEach(async ({ page }) => {
 
 // T-38-14, phone layout parts: board Map and List, the More sheet and the
 // panel with a section open. The low-data parts live in a11y-low-data.spec.ts.
-for (const theme of ['Dark', 'Light'] as const) {
+for (const theme of ['dark', 'light'] as const) {
   test(`T-38-14 axe finds no serious issues on the phone layout (${theme})`, async ({
     page,
   }) => {
@@ -23,10 +24,9 @@ for (const theme of ['Dark', 'Light'] as const) {
     await login(page, freshUser())
     const { tripId } = await tripWithPhotos(page, `A11y phone ${theme}`)
     await page.goto(`/trips/${tripId}`)
+    await setTheme(page, theme)
     await page.getByRole('button', { name: 'More' }).click()
-    const sheet = page.getByRole('dialog', { name: 'More' })
-    await sheet.getByRole('button', { name: /^Theme/ }).click()
-    await sheet.getByRole('radio', { name: theme }).check()
+    await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible()
     await expectNoSeriousViolations(page, { label: `${theme} More sheet` })
     await page
       .getByRole('dialog', { name: 'More' })

@@ -2,6 +2,7 @@ import { expectNoSeriousViolations } from './a11y'
 import { expect, test, type Page } from './fixtures'
 import { api as request, testLogin } from './api'
 import { waitForMap } from './map'
+import { setTheme } from './helpers/theme'
 
 type Kind = { id: string; name: string | null; preset: string | null }
 type SpotRow = {
@@ -236,8 +237,8 @@ test('T-29-23 the filter popover passes axe in light and dark mode', async ({
     include: '[aria-label="Filter"][role="region"]',
     label: 'light',
   })
-  // The theme switch is outside the toolbar, so it closes the popover.
-  await page.getByRole('button', { name: 'Dark' }).click()
+  // Reloads, so the popover is closed and opened again below.
+  await setTheme(page, 'dark')
   await page.getByRole('button', { name: 'Filter' }).click()
   await popover.getByRole('button', { name: 'All', exact: true }).click()
   await expectNoSeriousViolations(page, {

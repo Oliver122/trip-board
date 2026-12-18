@@ -57,9 +57,12 @@ test('T-38-06 the avatar menu turns low data on, the account page shows it, auto
   await page.getByTestId('data-saver-badge').click()
   await expect(page).toHaveURL(/\/account/)
   const setting = page.getByTestId('data-saver-setting')
-  await expect(setting.getByRole('radio', { name: 'On' })).toBeChecked()
-  await expect(setting.getByRole('radio')).toHaveCount(3)
-  await setting.getByRole('radio', { name: 'Automatic' }).check()
+  await expect(setting.getByRole('button', { name: 'On' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(setting.getByRole('button')).toHaveCount(3)
+  await setting.getByRole('button', { name: /^Auto/ }).click()
   await expect(page.getByTestId('data-saver-badge')).toHaveCount(0)
 })
 
