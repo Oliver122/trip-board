@@ -4,7 +4,7 @@
 **Depends on:** 05, 18, 38
 **Result:** open a trip at zoom 12, wait two seconds, then switch DevTools' network to *Offline* and zoom out three levels with the minus button: the map is complete at every level. In the network panel the extra tile requests appear about a second after the map stopped moving, at most 48 of them, none while the map moves, and none with *Low data* on.
 **Core:** C-MAP-22
-**Status:** planned
+**Status:** integrated 2026-12-18
 
 ## Scope
 - In: a zoom-out tile prefetch on the shared trip map (board, schedule and photobook), its limits (levels, tile budget, concurrency, pauses), and its off switches (low data, hidden tab, moving map).
