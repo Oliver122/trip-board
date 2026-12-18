@@ -16,3 +16,17 @@ export function onCommentsChanged(listener: Listener): () => void {
 export function emitCommentsChanged(spotId: string | null): void {
   for (const listener of listeners) listener(spotId)
 }
+
+const updateListeners = new Set<() => void>()
+
+/** A trip update arrived live (R-60-07); the open News panel refetches. */
+export function onUpdatesChanged(listener: () => void): () => void {
+  updateListeners.add(listener)
+  return () => {
+    updateListeners.delete(listener)
+  }
+}
+
+export function emitUpdatesChanged(): void {
+  for (const listener of updateListeners) listener()
+}

@@ -416,7 +416,17 @@
     "requestError": "Die Anfrage konnte nicht gesendet werden.",
     "requestInvalid": "Gib eine Bildanzahl oder eine Speichermenge ein.",
     "plusImages": "+{{count}} Bilder",
-    "plusMb": "+{{count}} MB"
+    "plusMb": "+{{count}} MB",
+    "notifications": {
+      "title": "Discord-Benachrichtigungen",
+      "messages": "Nachrichten",
+      "messagesHint": "Eine DM bei neuen Kommentaren und Updates in meinen Reisen",
+      "mentions": "Erwähnungen",
+      "mentionsHint": "Eine DM, wenn jemand @{{username}} schreibt",
+      "help": "Dafür musst du einen Discord-Server mit dem Trip-Board-Bot teilen.",
+      "unavailable": "Discord-Benachrichtigungen sind auf diesem Server nicht eingerichtet.",
+      "saveError": "Die Einstellung konnte nicht gespeichert werden. Bitte versuch es erneut."
+    }
   },
   "admin": {
     "label": "Admin",
@@ -638,6 +648,13 @@
           "activity": "Aktivitätsprotokoll",
           "blobs": "Verwaiste Bilder",
           "metrics": "Tagesmetriken"
+        },
+        "dm": {
+          "chart": "Discord-DMs pro Tag",
+          "empty": "Keine Discord-DMs in diesem Zeitraum.",
+          "sent": "Gesendet",
+          "refused": "Abgelehnt",
+          "failed": "Fehlgeschlagen"
         }
       }
     },
@@ -656,7 +673,8 @@
       "actions": {
         "user": {
           "login": "{{actor}} hat sich angemeldet",
-          "locale_update": "{{actor}} hat die Sprache auf {{locale}} geändert"
+          "locale_update": "{{actor}} hat die Sprache auf {{locale}} geändert",
+          "notifications_update": "{{actor}} hat die Discord-Benachrichtigungen geändert"
         },
         "trip": {
           "create": "{{actor}} hat {{trip}} erstellt",
@@ -713,6 +731,9 @@
           "delete": "{{actor}} hat die Art {{name}} aus {{trip}} gelöscht",
           "deleteMoved": "{{actor}} hat die Art {{name}} aus {{trip}} gelöscht und {{moved}} Spots nach {{movedTo}} verschoben",
           "limit_request": "{{actor}} hat {{count}} Arten für {{trip}} angefragt"
+        },
+        "update": {
+          "create": "{{actor}} hat ein Update an {{trip}} gesendet"
         }
       }
     },
@@ -850,7 +871,21 @@
     "tripNew_other": "{{count}} neue Kommentare",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
     "loadError": "Neuigkeiten konnten nicht geladen werden.",
-    "markError": "Es konnte nicht alles als gelesen markiert werden. Versuche es erneut."
+    "markError": "Es konnte nicht alles als gelesen markiert werden. Versuche es erneut.",
+    "updates": {
+      "title": "Updates",
+      "empty": "Noch keine Updates",
+      "loadError": "Die Updates konnten nicht geladen werden.",
+      "showAll": "Alle anzeigen",
+      "showFewer": "Weniger anzeigen",
+      "compose": "Update senden",
+      "label": "Update an die Reise",
+      "placeholder": "Schreib ein Update an alle in der Reise",
+      "send": "Senden",
+      "counter": "{{count}} / 1000",
+      "sendError": "Dein Update konnte nicht gesendet werden. Bitte versuch es erneut.",
+      "former": "Ehemaliges Mitglied"
+    }
   },
   "kinds": {
     "title": "Spot-Arten",
@@ -1191,5 +1226,8 @@
       "addCaption": "Bildunterschrift hinzufügen",
       "save": "Speichern"
     }
+  },
+  "mentions": {
+    "listLabel": "Reisemitglieder zum Erwähnen"
   }
 }

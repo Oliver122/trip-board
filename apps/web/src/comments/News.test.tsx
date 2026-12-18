@@ -9,7 +9,14 @@ import * as client from './client'
 import { NewsPanel } from './News'
 
 vi.mock('../session', () => ({ useSession: () => ({ reload: vi.fn() }) }))
-vi.mock('./client', () => ({ getNews: vi.fn(), markTripRead: vi.fn() }))
+vi.mock('./client', () => ({
+  getNews: vi.fn(),
+  markTripRead: vi.fn(),
+  listUpdates: async () => [],
+}))
+vi.mock('../trips/client', () => ({
+  getTrip: async () => ({ role: 'visitor' }),
+}))
 
 const entry = {
   id: '20000000-0000-4000-8000-000000000001',

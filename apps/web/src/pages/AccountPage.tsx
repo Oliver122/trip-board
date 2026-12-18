@@ -1,16 +1,23 @@
-import type { Quota, QuotaRequest } from '@tripboard/shared'
-import { useEffect, useId, useState } from 'react'
+import {
+  meResponseSchema,
+  type MeResponse,
+  type Quota,
+  type QuotaRequest,
+} from '@tripboard/shared'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   bytesFromMb,
   createQuotaRequest,
   listMyQuotaRequests,
 } from '../admin/client'
+import { requestJson } from '../api/http'
 import { DataSaverSetting } from '../components/DataSaver'
 import { LanguageSwitch, ThemeSwitch } from '../components/Preferences'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { useListFollowsMap } from '../list-follows-map'
 import { ErrorNotice } from '../components/notice'
+import { Toast, type ToastMessage } from '../components/Toast'
 import { Button } from '../components/ui/button'
 import { SettingControlRow } from '../components/ui/setting-row'
 import { Switch } from '../components/ui/switch'
@@ -139,8 +146,105 @@ export function AccountPage() {
           {t('account.listFollowsMap')}
         </Switch>
       </section>
+      <DiscordNotifications />
       {phone ? null : <GoogleMapsSection />}
     </main>
+  )
+}
+
+type NotificationKey = 'notifyMessages' | 'notifyMentions'
+
+/** R-60-03: the two Discord switches. Each saves on its own and at once. */
+function DiscordNotifications() {
+  const { t } = useTranslation()
+  const { user, setUser } = useSession()
+  const titleId = useId()
+  // The value shown while its save runs; dropping it reverts to the stored one.
+  const [pending, setPending] = useState<
+    Partial<Record<NotificationKey, boolean>>
+  >({})
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const latest = useRef<MeResponse | null>(user)
+  latest.current = user
+
+  if (!user) return null
+  const available = user.discordNotificationsAvailable
+
+  async function save(key: NotificationKey, value: boolean) {
+    if (pending[key] !== undefined) return
+    setPending((current) => ({ ...current, [key]: value }))
+    setToast(null)
+    try {
+      const saved = await requestJson('/api/me', meResponseSchema, {
+        method: 'PATCH',
+        body: JSON.stringify({ [key]: value }),
+      })
+      // Only this flag: a reply may be older than the other switch's save.
+      if (latest.current) {
+        latest.current = { ...latest.current, [key]: saved[key] }
+        setUser(latest.current)
+      }
+    } catch {
+      setToast({
+        kind: 'error',
+        message: t('account.notifications.saveError'),
+      })
+    } finally {
+      setPending((current) => {
+        const rest = { ...current }
+        delete rest[key]
+        return rest
+      })
+    }
+  }
+
+  const rows = [
+    {
+      key: 'notifyMessages',
+      testId: 'notify-messages',
+      label: t('account.notifications.messages'),
+      hint: t('account.notifications.messagesHint'),
+    },
+    {
+      key: 'notifyMentions',
+      testId: 'notify-mentions',
+      label: t('account.notifications.mentions'),
+      hint: t('account.notifications.mentionsHint', {
+        username: user.username,
+      }),
+    },
+  ] as const
+
+  return (
+    <section
+      data-testid="discord-notifications"
+      aria-labelledby={titleId}
+      className="mt-6 space-y-3"
+    >
+      <h2 id={titleId} className="text-base font-semibold">
+        {t('account.notifications.title')}
+      </h2>
+      {rows.map((row) => (
+        <Switch
+          key={row.key}
+          checked={pending[row.key] ?? user[row.key]}
+          onChange={(value) => void save(row.key, value)}
+          disabled={!available}
+          dimLabel={false}
+          testId={row.testId}
+          className="text-sm"
+        >
+          <span className="block">{row.label}</span>
+          <span className="block text-muted">{row.hint}</span>
+        </Switch>
+      ))}
+      <p className="text-sm text-muted">
+        {available
+          ? t('account.notifications.help')
+          : t('account.notifications.unavailable')}
+      </p>
+      {toast ? <Toast toast={toast} onClose={() => setToast(null)} /> : null}
+    </section>
   )
 }
 

@@ -2,8 +2,11 @@ import {
   commentListSchema,
   commentSchema,
   newsSchema,
+  tripUpdateListSchema,
+  tripUpdateSchema,
   type Comment,
   type News,
+  type TripUpdate,
 } from '@tripboard/shared'
 import { request, requestJson } from '../api/http'
 
@@ -70,4 +73,27 @@ export async function getNews(
   signal?: AbortSignal,
 ): Promise<News> {
   return requestJson(`/api/trips/${tripId}/news`, newsSchema, { signal })
+}
+
+/** The 20 newest trip updates, newest first (R-60-06). */
+export async function listUpdates(
+  tripId: string,
+  signal?: AbortSignal,
+): Promise<TripUpdate[]> {
+  const list = await requestJson(
+    `/api/trips/${tripId}/updates`,
+    tripUpdateListSchema,
+    { signal },
+  )
+  return list.updates
+}
+
+export async function createUpdate(
+  tripId: string,
+  body: string,
+): Promise<TripUpdate> {
+  return requestJson(`/api/trips/${tripId}/updates`, tripUpdateSchema, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  })
 }

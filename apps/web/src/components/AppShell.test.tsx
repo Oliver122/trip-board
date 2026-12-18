@@ -9,6 +9,13 @@ import { MoreSheet } from './phone/MoreSheet'
 import { ThemeProvider } from '../theme'
 import '../i18n'
 
+vi.mock('../comments/News', () => ({
+  NewsButton: () => null,
+  NewsPanel: ({ tripId }: { tripId: string }) => {
+    const text = `news of ${tripId}`
+    return <p>{text}</p>
+  },
+}))
 vi.mock('./Header', () => ({
   Header: ({ tabs }: { tabs?: ReactNode }) => <header>{tabs}</header>,
 }))
@@ -28,6 +35,22 @@ describe('app shell', () => {
       </MemoryRouter>,
     )
     expect(container.firstElementChild).toHaveClass('h-dvh', 'overflow-hidden')
+  })
+
+  it('T-60-11 opens News for ?news=1, and only then', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/trips/t1?news=1']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('news of t1')).toBeInTheDocument()
+    unmount()
+    render(
+      <MemoryRouter initialEntries={['/trips/t1']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('news of t1')).toBeNull()
   })
 
   it('T-47-05 the header lists Photobook right after Schedule', () => {

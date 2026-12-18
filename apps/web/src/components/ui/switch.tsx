@@ -11,6 +11,7 @@ export function Switch({
   onChange,
   children,
   disabled = false,
+  dimLabel = true,
   testId,
   className,
 }: {
@@ -19,6 +20,8 @@ export function Switch({
   /** The visible label of the row. */
   children: ReactNode
   disabled?: boolean
+  /** When false a disabled row keeps its text at full contrast and only the control is dimmed. */
+  dimLabel?: boolean
   testId?: string
   className?: string
 }) {
@@ -26,7 +29,9 @@ export function Switch({
     <label
       className={cn(
         'flex min-h-11 items-center justify-between gap-3',
-        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+        disabled
+          ? cn('cursor-not-allowed', dimLabel && 'opacity-60')
+          : 'cursor-pointer',
         className,
       )}
     >
@@ -51,6 +56,7 @@ export function Switch({
           // A 44 × 44 px target around the drawn track.
           'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
           hoverClass.switch,
+          disabled && !dimLabel && 'opacity-60',
           'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground',
         )}
       >

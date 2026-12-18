@@ -136,4 +136,39 @@ describe('ServiceHealth', () => {
       'Could not run the job.',
     )
   })
+
+  it('T-60-14 draws the three DM counters of the shown days', async () => {
+    const data = ops()
+    data.days[0] = {
+      ...data.days[0]!,
+      discordDmSent: 7,
+      discordDmRefused: 2,
+      discordDmFailed: 1,
+    }
+    vi.mocked(client.getOps).mockResolvedValue(data)
+    render(<ServiceHealth range="30d" />)
+    const chart = await screen.findByTestId('chart-dm')
+    expect(chart).toHaveTextContent('Discord DMs per day')
+    expect(chart.querySelectorAll('polyline')).toHaveLength(3)
+    fireEvent.click(within(chart).getByRole('button'))
+    for (const name of ['Sent', 'Refused', 'Failed']) {
+      expect(
+        within(chart).getByRole('columnheader', { name }),
+      ).toBeInTheDocument()
+    }
+    expect(
+      within(chart)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ).toEqual(['7', '2', '1'])
+  })
+
+  it('T-60-14 says so when there were no DMs', async () => {
+    vi.mocked(client.getOps).mockResolvedValue(ops())
+    render(<ServiceHealth range="30d" />)
+    expect(await screen.findByTestId('chart-dm')).toHaveTextContent(
+      'No Discord DMs in this period.',
+    )
+  })
 })

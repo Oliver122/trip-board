@@ -14,6 +14,7 @@ import { useSession } from '../session'
 import { cn } from '../lib/utils'
 import { CommentBody } from './body'
 import { emitCommentsChanged, onCommentsChanged } from './bus'
+import { MentionField } from './MentionField'
 import {
   createComment,
   deleteComment,
@@ -267,6 +268,7 @@ export function SpotDiscussion({
             {shown.map((comment) => (
               <CommentItem
                 key={comment.id}
+                tripId={spot.tripId}
                 comment={comment}
                 locale={locale}
                 divider={comment.id === dividerId}
@@ -291,12 +293,13 @@ export function SpotDiscussion({
         <label htmlFor={composerId} className="sr-only">
           {t('comments.placeholder')}
         </label>
-        <textarea
+        <MentionField
+          tripId={spot.tripId}
           id={composerId}
           value={draft}
           rows={2}
           placeholder={t('comments.placeholder')}
-          onChange={(event) => setDraft(event.target.value)}
+          onValueChange={setDraft}
           onKeyDown={onComposerKey}
           aria-describedby={`${composerId}-hint`}
           className={inputClass}
@@ -322,6 +325,7 @@ export function SpotDiscussion({
 }
 
 function CommentItem({
+  tripId,
   comment,
   locale,
   divider,
@@ -332,6 +336,7 @@ function CommentItem({
   onCancelEdit,
   onDelete,
 }: {
+  tripId: string
   comment: Comment
   locale: 'en' | 'de'
   divider: boolean
@@ -379,11 +384,12 @@ function CommentItem({
               <label htmlFor={editId} className="sr-only">
                 {t('comments.editLabel')}
               </label>
-              <textarea
+              <MentionField
+                tripId={tripId}
                 id={editId}
                 value={editing.text}
                 rows={2}
-                onChange={(event) => onEditText(event.target.value)}
+                onValueChange={onEditText}
                 className={inputClass}
               />
               <div className="flex gap-2">
@@ -403,7 +409,7 @@ function CommentItem({
             </div>
           ) : (
             <>
-              <CommentBody body={comment.body} />
+              <CommentBody body={comment.body} mentions={comment.mentions} />
               {comment.canEdit || comment.canDelete ? (
                 <div className="flex items-center gap-3 text-sm">
                   {comment.canEdit ? (
@@ -437,7 +443,7 @@ function CommentItem({
   )
 }
 
-function Avatar({ name, url }: { name: string; url: string | null }) {
+export function Avatar({ name, url }: { name: string; url: string | null }) {
   const { on: lowData } = useDataSaver()
   if (url && !lowData) {
     return (
