@@ -571,8 +571,14 @@ export function BoardPage() {
   // A News entry links here as ?spot=<id> and opens that spot's discussion.
   const openSpotRef = useRef(openSpot)
   openSpotRef.current = openSpot
+  // Once per navigation: the router drops ?spot in a transition, which every
+  // change of `spots` delays. Opening the spot refetches it and so changes
+  // `spots`, which would open it again without end.
+  const handledLink = useRef<string | null>(null)
   useEffect(() => {
     if (!linkedSpotId || !spots.some((spot) => spot.id === linkedSpotId)) return
+    if (handledLink.current === location.key) return
+    handledLink.current = location.key
     const focus = Boolean(
       (location.state as { discussion?: boolean } | null)?.discussion,
     )
@@ -580,7 +586,7 @@ export function BoardPage() {
     const next = new URLSearchParams(params)
     next.delete('spot')
     setParams(next, { replace: true, state: null })
-  }, [linkedSpotId, location.state, params, setParams, spots])
+  }, [linkedSpotId, location.key, location.state, params, setParams, spots])
 
   // A comment changed on a spot (here, or live elsewhere): refresh its counts.
   const changeSpotsRef = useRef<(fn: (current: Spot[]) => Spot[]) => void>(
