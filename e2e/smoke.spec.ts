@@ -2,9 +2,9 @@ import { expect, test } from './fixtures'
 import { apiResponse } from './api'
 
 // T-00-04
-test('placeholder page can reach the api health check', async ({ page }) => {
+test('the api health check answers and / asks to log in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Trip Board' })).toBeVisible()
+  await expect(page).toHaveURL(/\/login\?next=%2Ftrips$/)
 
   const response = await apiResponse(page, 'GET', '/api/health')
   const result = {
@@ -18,8 +18,4 @@ test('placeholder page can reach the api health check', async ({ page }) => {
     expect(result.status).toBe(200)
     expect(result.body.db).toBe('ok')
   }
-
-  await expect(page.getByTestId('health')).toHaveText(/api ok|api down/, {
-    timeout: 15_000,
-  })
 })

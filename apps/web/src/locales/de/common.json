@@ -58,12 +58,6 @@
     "deleteCommentTitle": "Kommentar löschen?",
     "deleteAction": "Löschen"
   },
-  "home": {
-    "placeholder": "Platzhalter. Die Karte kommt in einem späteren Schritt.",
-    "healthOk": "API ok",
-    "healthDown": "API ausgefallen",
-    "healthUnreachable": "API nicht erreichbar"
-  },
   "login": {
     "title": "Anmelden",
     "continue": "Mit Discord fortfahren",

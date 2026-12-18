@@ -58,12 +58,6 @@
     "deleteCommentTitle": "Delete comment?",
     "deleteAction": "Delete"
   },
-  "home": {
-    "placeholder": "Placeholder. The map board comes in a later step.",
-    "healthOk": "api ok",
-    "healthDown": "api down",
-    "healthUnreachable": "api unreachable"
-  },
   "login": {
     "title": "Log in",
     "continue": "Continue with Discord",

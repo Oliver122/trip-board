@@ -1,10 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
 import { AccountPage } from './pages/AccountPage'
 import { BoardPage } from './pages/BoardPage'
-import { HomePage } from './pages/HomePage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -68,7 +67,10 @@ export function App() {
               <ConfirmProvider>
                 <Routes>
                   <Route element={<AppShell />}>
-                    <Route path="/" element={<HomePage />} />
+                    <Route
+                      path="/"
+                      element={<Navigate to="/trips" replace />}
+                    />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/join/:code" element={<JoinPage />} />
                     <Route
