@@ -56,6 +56,8 @@ import {
   tripListSchema,
   tripSchema,
   adminUserSchema,
+  tripUpdateListSchema,
+  tripUpdateSchema,
 } from '@tripboard/shared'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { LightMyRequestResponse } from 'fastify'
@@ -138,6 +140,8 @@ const contract: Entry[] = [
   { route: 'PUT /spots/:id/comments/read', reply: 'empty' },
   { route: 'GET /trips/:id/news', reply: s(newsSchema) },
   { route: 'POST /trips/:id/news/read', reply: 'empty' },
+  { route: 'GET /trips/:id/updates', reply: s(tripUpdateListSchema) },
+  { route: 'POST /trips/:id/updates', reply: s(tripUpdateSchema) },
   { route: 'GET /trips/:id/events', reply: 'stream' },
   { route: 'GET /trips/:id/plan', reply: s(planListSchema) },
   { route: 'POST /trips/:id/plan', reply: s(planEntrySchema) },
@@ -660,7 +664,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       'POST',
       `/spots/${spotId}/comments`,
       planner,
-      { body: 'Worth it' },
+      { body: 'Worth it @u100000000000005302' },
       201,
     )
     await ok(
@@ -675,10 +679,19 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       `/comments/${comment.id}`,
       planner,
       {
-        body: 'Worth it, really',
+        body: 'Worth it, really @u100000000000005302',
       },
     )
     await ok('GET /trips/:id/news', 'GET', `/trips/${tripId}/news`, owner)
+    await ok(
+      'POST /trips/:id/updates',
+      'POST',
+      `/trips/${tripId}/updates`,
+      planner,
+      { body: 'Booked @u100000000000005302' },
+      201,
+    )
+    await ok('GET /trips/:id/updates', 'GET', `/trips/${tripId}/updates`, owner)
     await ok(
       'PUT /spots/:id/comments/read',
       'PUT',

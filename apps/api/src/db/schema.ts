@@ -77,6 +77,9 @@ export const users = pgTable(
       mode: 'date',
     }),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }),
+    // Step 60: Discord DM opt-ins, both off until the user turns them on.
+    notifyMessages: boolean('notify_messages').notNull().default(false),
+    notifyMentions: boolean('notify_mentions').notNull().default(false),
   },
   (table) => [
     unique('users_discord_id_key').on(table.discordId),
@@ -925,6 +928,9 @@ export const opsCounters = pgTable('ops_counters', {
   imageBytesServed: bigint('image_bytes_served', { mode: 'number' })
     .notNull()
     .default(0),
+  discordDmSent: integer('discord_dm_sent').notNull().default(0),
+  discordDmRefused: integer('discord_dm_refused').notNull().default(0),
+  discordDmFailed: integer('discord_dm_failed').notNull().default(0),
 })
 
 export const jobRuns = pgTable('job_runs', {
@@ -1005,5 +1011,73 @@ export const kindLimitRequests = pgTable(
       .on(table.tripId)
       .where(sql`${table.status} = 'pending'`),
     index('kind_limit_requests_status_idx').on(table.status, table.createdAt),
+  ],
+)
+
+/** Step 60: a short message to the whole trip, shown in the News panel. */
+export const tripUpdates = pgTable(
+  'trip_updates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'trip_updates_body_check',
+      sql`char_length(btrim(${table.body})) BETWEEN 1 AND 1000`,
+    ),
+    index('trip_updates_trip_time_idx').on(
+      table.tripId,
+      table.createdAt.desc(),
+      table.id,
+    ),
+    index('trip_updates_author_time_idx').on(
+      table.authorId,
+      table.tripId,
+      table.createdAt,
+    ),
+  ],
+)
+
+/** Step 60: last Messages DM per user and thread (10-minute guard). */
+export const notificationSends = pgTable(
+  'notification_sends',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    threadKey: text('thread_key').notNull(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    spotId: uuid('spot_id').references(() => spots.id, {
+      onDelete: 'cascade',
+    }),
+    sentAt: timestamp('sent_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.threadKey] }),
+    check(
+      'notification_sends_thread_key_check',
+      sql`${table.threadKey} ~ '^(spot|updates):[0-9a-f-]{36}$'`,
+    ),
+    check(
+      'notification_sends_check',
+      sql`(${table.spotId} IS NULL) = (${table.threadKey} LIKE 'updates:%')`,
+    ),
+    index('notification_sends_trip_idx').on(table.tripId),
+    index('notification_sends_spot_idx').on(table.spotId),
   ],
 )

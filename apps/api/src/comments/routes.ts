@@ -4,6 +4,7 @@ import type { Pool } from 'pg'
 import { z } from 'zod'
 import { originAllowed, requireUser } from '../auth/require-user.js'
 import type { AppConfig } from '../config.js'
+import type { Notifier } from '../notify/types.js'
 import { deny, parseBody } from '../http/validate.js'
 import { CommentLimiter } from './limit.js'
 import {
@@ -25,6 +26,8 @@ type CommentRouteOptions = {
   config: AppConfig
   now: () => Date
   limiter?: CommentLimiter
+  /** R-60-09: told about each new or edited comment after it committed. */
+  notifier?: Notifier
 }
 
 const knownMessages = new Set(['empty', 'too_long', 'invalid'])
@@ -80,6 +83,13 @@ export function registerCommentRoutes(
     }
     const result = await createComment(pool, user.id, params.id, input.body)
     if (!result.ok) return deny(reply, result.status)
+    options.notifier?.notify({
+      kind: 'comment',
+      ...result.notice,
+      commentId: result.comment.id,
+      authorId: user.id,
+      edit: false,
+    })
     return reply.code(201).send(result.comment)
   })
 
@@ -100,6 +110,13 @@ export function registerCommentRoutes(
     if (!input) return
     const result = await updateComment(pool, user.id, params.id, input.body)
     if (!result.ok) return deny(reply, result.status)
+    options.notifier?.notify({
+      kind: 'comment',
+      ...result.notice,
+      commentId: result.comment.id,
+      authorId: user.id,
+      edit: true,
+    })
     return result.comment
   })
 

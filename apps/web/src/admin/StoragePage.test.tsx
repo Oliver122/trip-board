@@ -65,6 +65,9 @@ function ops(days: number, reads = 3): AdminOps {
       http429: 0,
       imageReads: reads,
       imageBytesServed: reads * 1024 * 1024,
+      discordDmSent: 0,
+      discordDmRefused: 0,
+      discordDmFailed: 0,
     })),
   }
 }

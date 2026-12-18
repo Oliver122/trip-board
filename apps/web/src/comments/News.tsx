@@ -12,10 +12,12 @@ import { cn } from '../lib/utils'
 import { categoryColor, kindsBarBackground } from '../components/category'
 import { Dialog } from '../spots/Dialog'
 import { isAuth } from '../api/http'
+import { getTrip } from '../trips/client'
 import { useSession } from '../session'
 import { emitCommentsChanged, onCommentsChanged } from './bus'
 import { getNews, markTripRead } from './client'
 import { relativeTime } from './time'
+import { Updates } from './Updates'
 
 /** Header button with the trip's unread total; opens the News panel. */
 export function NewsButton({
@@ -79,6 +81,20 @@ export function NewsPanel({
   // Marking failed: the list stays, unlike a failed load.
   const [markFailed, setMarkFailed] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
+  const [canPost, setCanPost] = useState(false)
+
+  // The panel also opens outside the trip context, so it asks for the role.
+  useEffect(() => {
+    let cancelled = false
+    getTrip(tripId)
+      .then((trip) => {
+        if (!cancelled) setCanPost(trip.role !== 'visitor')
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [tripId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -130,6 +146,7 @@ export function NewsPanel({
       layer="top"
     >
       <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-4">
+        <Updates tripId={tripId} canPost={canPost} />
         {failed && entries === null ? (
           <ErrorState
             message={t('news.loadError')}

@@ -151,6 +151,29 @@ test('R-59-09 the S3 provider settings are written, and the server accepts them'
   for (const key of Object.keys(provider)) assert.ok(allowed.includes(key), key)
 })
 
+test('T-60-14 the bot token is written and the server accepts it', () => {
+  const token = 'sekret-bot-token-7781'
+  const out = join(work, 'server.env')
+  const r = run({ ...good, DISCORD_BOT_TOKEN: token }, ['--server-env', out])
+  assert.equal(r.status, 0, output(r))
+  assert.ok(!output(r).includes(token))
+  assert.match(
+    readFileSync(out, 'utf8'),
+    /^DISCORD_BOT_TOKEN='sekret-bot-token-7781'$/m,
+  )
+  const server = readFileSync(
+    fileURLToPath(new URL('../deploy/trip-board-deploy', import.meta.url)),
+    'utf8',
+  )
+  const allowed = /^allowed="([^"]*)"$/m.exec(server)[1].split(/\s+/)
+  assert.ok(allowed.includes('DISCORD_BOT_TOKEN'))
+  const ci = readFileSync(
+    fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
+    'utf8',
+  )
+  assert.ok(ci.includes('DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}'))
+})
+
 test('T-50-06 --server-env writes only the server .env and needs no connection settings', () => {
   const out = join(work, 'out.env')
   const r = run(good, ['--server-env', out])

@@ -423,6 +423,10 @@ export const opsCounterDaySchema = z.object({
   /** R-59-06: photos sent by `GET /images/:id/file` that day and their bytes. */
   imageReads: z.number().int().nonnegative(),
   imageBytesServed: z.number().int().nonnegative(),
+  /** R-60-10: Discord DMs that day by outcome. */
+  discordDmSent: z.number().int().nonnegative(),
+  discordDmRefused: z.number().int().nonnegative(),
+  discordDmFailed: z.number().int().nonnegative(),
 })
 
 export const jobResultSchema = z.enum(['ok', 'error'])

@@ -17,6 +17,8 @@ export type CreateInviteBody = z.infer<typeof createInviteSchema>
 export const memberSchema = z.object({
   userId: z.guid(),
   name: z.string(),
+  /** R-60-08: the Discord username, for the `@` mention list. */
+  username: z.string(),
   avatarUrl: z.string().nullable(),
   role: z.enum(['visitor', 'planner', 'admin', 'owner']),
 })

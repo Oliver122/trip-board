@@ -4,6 +4,7 @@ import {
   newsLimit,
   type Comment,
   type CommentList,
+  type Mention,
   type News,
   type NewsEntry,
 } from '@tripboard/shared'
@@ -11,10 +12,22 @@ import type { Pool, PoolClient } from 'pg'
 import { activity } from '../activity/record.js'
 import { withTransaction } from '../db/transaction.js'
 import { requireTripRole } from '../trips/roles.js'
+import {
+  matchMentions,
+  mentionMembers,
+  notifiedUserIds,
+} from './mention-match.js'
 
 type Queryable = Pool | PoolClient
 
 type CommentFailure = { ok: false; status: 403 | 404 }
+
+/** What the route hands the notifier once the write committed (R-60-09). */
+type CommentWritten = {
+  ok: true
+  comment: Comment
+  notice: { tripId: string; spotId: string; mentionedUserIds: string[] }
+}
 
 type CommentRow = {
   id: string
@@ -64,6 +77,7 @@ function rowToComment(
   row: CommentRow,
   viewerId: string,
   role: string,
+  members: Mention[],
 ): Comment {
   const own = row.author_id === viewerId
   return {
@@ -80,6 +94,7 @@ function rowToComment(
       : null,
     canEdit: own,
     canDelete: own || role === 'owner',
+    mentions: matchMentions(row.body, members),
   }
 }
 
@@ -108,10 +123,13 @@ export async function listComments(
   const hasMore = rows.length > commentPageSize
   const page = hasMore ? rows.slice(0, commentPageSize) : rows
   const last = page.at(-1)
+  const members = await mentionMembers(db, spot.tripId)
   return {
     ok: true,
     list: {
-      comments: page.map((row) => rowToComment(row, userId, access.role)),
+      comments: page.map((row) =>
+        rowToComment(row, userId, access.role, members),
+      ),
       nextCursor:
         hasMore && last ? encodeCursor(last.created_at, last.id) : null,
     },
@@ -123,7 +141,7 @@ export async function createComment(
   userId: string,
   spotId: string,
   body: string,
-): Promise<{ ok: true; comment: Comment } | CommentFailure> {
+): Promise<CommentWritten | CommentFailure> {
   return withTransaction(pool, async (tx) => {
     const spot = await spotTrip(tx, spotId)
     if (!spot) return { ok: false as const, status: 404 as const }
@@ -148,13 +166,20 @@ export async function createComment(
       metadata: { trip: spot.tripName, spot: spot.title },
     })
     const author = await authorName(tx, userId)
+    const comment = rowToComment(
+      { ...row, author_name: author.name, author_avatar: author.avatar },
+      userId,
+      access.role,
+      await mentionMembers(tx, spot.tripId),
+    )
     return {
       ok: true,
-      comment: rowToComment(
-        { ...row, author_name: author.name, author_avatar: author.avatar },
-        userId,
-        access.role,
-      ),
+      comment,
+      notice: {
+        tripId: spot.tripId,
+        spotId,
+        mentionedUserIds: notifiedUserIds(comment.mentions, userId),
+      },
     }
   })
 }
@@ -164,7 +189,7 @@ export async function updateComment(
   userId: string,
   commentId: string,
   body: string,
-): Promise<{ ok: true; comment: Comment } | CommentFailure> {
+): Promise<CommentWritten | CommentFailure> {
   return withTransaction(pool, async (tx) => {
     const target = await commentTarget(tx, commentId)
     if (!target) return { ok: false as const, status: 404 as const }
@@ -193,13 +218,24 @@ export async function updateComment(
       metadata: { trip: target.tripName, spot: target.spotTitle },
     })
     const author = await authorName(tx, userId)
+    const comment = rowToComment(
+      { ...row, author_name: author.name, author_avatar: author.avatar },
+      userId,
+      access.role,
+      await mentionMembers(tx, target.tripId),
+    )
     return {
       ok: true,
-      comment: rowToComment(
-        { ...row, author_name: author.name, author_avatar: author.avatar },
-        userId,
-        access.role,
-      ),
+      comment,
+      notice: {
+        tripId: target.tripId,
+        spotId: target.spotId,
+        mentionedUserIds: notifiedUserIds(
+          comment.mentions,
+          userId,
+          target.body,
+        ),
+      },
     }
   })
 }
@@ -410,13 +446,15 @@ async function commentTarget(db: Queryable, commentId: string) {
     author_id: string | null
     spot_title: string
     trip_name: string
+    body: string
   }>(
     `
-    SELECT c.spot_id, c.trip_id, c.author_id, s.title AS spot_title, t.name AS trip_name
+    SELECT c.spot_id, c.trip_id, c.author_id, c.body, s.title AS spot_title, t.name AS trip_name
     FROM spot_comments c
     JOIN spots s ON s.id = c.spot_id
     JOIN trips t ON t.id = c.trip_id
     WHERE c.id = $1
+    FOR UPDATE OF c
     `,
     [commentId],
   )
@@ -428,6 +466,7 @@ async function commentTarget(db: Queryable, commentId: string) {
     authorId: row.author_id,
     spotTitle: row.spot_title,
     tripName: row.trip_name,
+    body: row.body,
   }
 }
 

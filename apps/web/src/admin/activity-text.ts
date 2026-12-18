@@ -4,6 +4,7 @@ import type { AppLocale } from '../lib/locale'
 export const activityActions = [
   'user.login',
   'user.locale_update',
+  'user.notifications_update',
   'trip.create',
   'trip.update',
   'trip.delete',
@@ -32,6 +33,7 @@ export const activityActions = [
   'comment.create',
   'comment.update',
   'comment.delete',
+  'update.create',
   'kind.create',
   'kind.update',
   'kind.reorder',
