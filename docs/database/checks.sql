@@ -526,6 +526,52 @@ SELECT pg_temp.expect(
   (SELECT last_result = 'error' FROM job_runs WHERE job = 'invites'),
   'job_runs accepts a failed run with a 1000 character error');
 
+-- Discord notifications (step 60, T-60-19) --------------------------------
+SELECT pg_temp.expect(
+  (SELECT bool_and(NOT notify_messages AND NOT notify_mentions) FROM users),
+  'notify_messages and notify_mentions default to false');
+SELECT pg_temp.expect(
+  (SELECT discord_dm_sent = 0 AND discord_dm_refused = 0 AND discord_dm_failed = 0
+     FROM ops_counters WHERE day = '2026-01-01'),
+  'ops_counters Discord DM counts default to 0');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, discord_dm_refused) VALUES ('2026-01-02', -1)$$, 'negative discord_dm_refused rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_updates (trip_id, author_id, body)
+  VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', '   ')$$,
+  'blank trip update rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_updates (trip_id, author_id, body)
+  VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', repeat('x', 1001))$$,
+  'trip update over 1000 characters rejected');
+INSERT INTO trip_updates (trip_id, author_id, body)
+VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', repeat('x', 1000));
+INSERT INTO users (id, discord_id, username) VALUES
+  ('00000000-0000-0000-0000-000000000007', '100000000000000007', 'kai');
+INSERT INTO spots (id, trip_id, title, lat, lng, base_category, stay_from, stay_to) VALUES
+  ('20000000-0000-0000-0000-000000000091', '10000000-0000-0000-0000-000000000001', 'Gion House', 35.003, 135.775, 'home', '2026-04-20', '2026-04-21');
+SELECT pg_temp.expect_error($$
+  INSERT INTO notification_sends (user_id, thread_key, trip_id, sent_at)
+  VALUES ('00000000-0000-0000-0000-000000000003', 'trip:10000000-0000-0000-0000-000000000001',
+          '10000000-0000-0000-0000-000000000001', now())$$,
+  'notification_sends thread_key is spot: or updates:');
+INSERT INTO notification_sends (user_id, thread_key, trip_id, spot_id, sent_at) VALUES
+  ('00000000-0000-0000-0000-000000000007', 'spot:20000000-0000-0000-0000-000000000003',
+   '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003', now()),
+  ('00000000-0000-0000-0000-000000000003', 'spot:20000000-0000-0000-0000-000000000091',
+   '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000091', now()),
+  ('00000000-0000-0000-0000-000000000003', 'updates:10000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000001', NULL, now());
+DELETE FROM users WHERE id = '00000000-0000-0000-0000-000000000007';
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000091';
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM notification_sends
+              WHERE user_id = '00000000-0000-0000-0000-000000000007'
+                 OR spot_id = '20000000-0000-0000-0000-000000000091')
+  AND EXISTS (SELECT 1 FROM notification_sends
+              WHERE thread_key = 'updates:10000000-0000-0000-0000-000000000001'),
+  'deleting a user or a spot removes its notification_sends rows');
+
 -- Photobook (step 47, T-47-01) ---------------------------------------------
 INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height) VALUES
   ('10000000-0000-0000-0000-000000000001', NULL, 'trips/1/photos/free.webp', 1000, 640, 480);
@@ -580,6 +626,10 @@ SELECT pg_temp.expect(
   AND (SELECT count(*) = 5 FROM blob_deletions)
   AND NOT EXISTS (SELECT 1 FROM kind_limit_requests WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
   'deleting trip cascades and queues all blobs');
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM trip_updates WHERE trip_id = '10000000-0000-0000-0000-000000000001')
+  AND NOT EXISTS (SELECT 1 FROM notification_sends WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
+  'deleting trip removes its trip_updates and notification_sends rows (T-60-19)');
 SELECT pg_temp.expect(
   (SELECT trip_id IS NULL AND metadata->>'trip' = 'Japan 2026' FROM activity_events WHERE action = 'spot.create'),
   'activity history survives trip deletion');

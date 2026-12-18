@@ -52,6 +52,8 @@ services:
       TRUST_PROXY_HOPS: '1'
       ADMIN_DISCORD_IDS: ${ADMIN_DISCORD_IDS:-}
       ADMIN_DISCORD_WEBHOOK_URL: ${ADMIN_DISCORD_WEBHOOK_URL:-}
+      # R-60-11: the bot that DMs members; empty sends nothing (docs/DISCORD_BOT.md).
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       NOMINATIM_BASE_URL: ${NOMINATIM_BASE_URL:-https://nominatim.openstreetmap.org}
       NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT:-TripBoard/0.1 (local development)}
       COMMONS_BASE_URL: ${COMMONS_BASE_URL:-https://commons.wikimedia.org}

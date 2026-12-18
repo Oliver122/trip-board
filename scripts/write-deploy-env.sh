@@ -27,6 +27,7 @@ optional=(
   S3_REGION
   S3_ACCESS_KEY
   S3_SECRET_KEY
+  DISCORD_BOT_TOKEN
 )
 
 server_only=0

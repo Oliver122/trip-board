@@ -1,12 +1,18 @@
-import type { Quota, QuotaRequest } from '@tripboard/shared'
 import {
+  meResponseSchema,
+  type MeResponse,
+  type Quota,
+  type QuotaRequest,
+} from '@tripboard/shared'
+import {
+  Bell,
   HardDrive,
   Map as MapIcon,
   MapPinned,
   Palette,
   User,
 } from 'lucide-react'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import {
@@ -14,13 +20,14 @@ import {
   createQuotaRequest,
   listMyQuotaRequests,
 } from '../admin/client'
+import { requestJson } from '../api/http'
 import {
   LanguageSwitch,
   SegmentedControl,
   ThemeSwitch,
 } from '../components/Preferences'
 import { ErrorNotice } from '../components/notice'
-import { Toast } from '../components/Toast'
+import { Toast, type ToastMessage } from '../components/Toast'
 import { useLogout } from '../components/use-logout'
 import { UserAvatar } from '../components/UserAvatar'
 import { Button } from '../components/ui/button'
@@ -59,7 +66,7 @@ export function AccountPage() {
     { id: 'profile', title: t('account.cards.profile') },
     { id: 'appearance', title: t('account.cards.appearance') },
     { id: 'map-data', title: t('account.cards.mapData') },
-    // Step 60: add Discord notifications here
+    { id: 'discord-notifications', title: t('account.notifications.title') },
     { id: 'storage', title: t('account.storage') },
     ...(phone
       ? []
@@ -136,7 +143,7 @@ export function AccountPage() {
               }
             />
           </SettingsCard>
-          {/* Step 60: Discord notifications card (id discord-notifications) goes here */}
+          <DiscordNotifications />
           <StorageCard />
           {phone ? null : (
             <SettingsCard
@@ -360,6 +367,115 @@ function StorageCard() {
         />
       ) : null}
     </SettingsCard>
+  )
+}
+
+type NotificationKey = 'notifyMessages' | 'notifyMentions'
+
+/** R-60-03: the two Discord switches. Each saves on its own and at once. */
+function DiscordNotifications() {
+  const { t } = useTranslation()
+  const { user, setUser } = useSession()
+  // The value shown while its save runs; dropping it reverts to the stored one.
+  const [pending, setPending] = useState<
+    Partial<Record<NotificationKey, boolean>>
+  >({})
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const latest = useRef<MeResponse | null>(user)
+  latest.current = user
+
+  if (!user) return null
+  const available = user.discordNotificationsAvailable
+
+  async function save(key: NotificationKey, value: boolean) {
+    if (pending[key] !== undefined) return
+    setPending((current) => ({ ...current, [key]: value }))
+    setToast(null)
+    try {
+      const saved = await requestJson('/api/me', meResponseSchema, {
+        method: 'PATCH',
+        body: JSON.stringify({ [key]: value }),
+      })
+      // Only this flag: a reply may be older than the other switch's save.
+      if (latest.current) {
+        latest.current = { ...latest.current, [key]: saved[key] }
+        setUser(latest.current)
+      }
+    } catch {
+      setToast({
+        kind: 'error',
+        message: t('account.notifications.saveError'),
+      })
+    } finally {
+      setPending((current) => {
+        const rest = { ...current }
+        delete rest[key]
+        return rest
+      })
+    }
+  }
+
+  const rows = [
+    {
+      key: 'notifyMessages',
+      testId: 'notify-messages',
+      label: t('account.notifications.messages'),
+      hint: t('account.notifications.messagesHint'),
+    },
+    {
+      key: 'notifyMentions',
+      testId: 'notify-mentions',
+      label: t('account.notifications.mentions'),
+      hint: t('account.notifications.mentionsHint', {
+        username: user.username,
+      }),
+    },
+  ] as const
+
+  return (
+    <>
+      <SettingsCard
+        id="discord-notifications"
+        testId="discord-notifications"
+        icon={Bell}
+        title={t('account.notifications.title')}
+        description={t('account.cards.discordHint')}
+      >
+        {rows.map((row) => (
+          // The Switch is its own row: its label toggles it (C-APP-40).
+          <SettingsRow
+            key={row.key}
+            className="block sm:block"
+            label={
+              <Switch
+                checked={pending[row.key] ?? user[row.key]}
+                onChange={(value) => void save(row.key, value)}
+                disabled={!available}
+                dimLabel={false}
+                testId={row.testId}
+                // Below 640 px the switch wraps under the label (R-62-04).
+                className="max-sm:flex-col max-sm:items-start max-sm:gap-2"
+              >
+                <span className="block">{row.label}</span>
+                <span className="mt-0.5 block font-normal text-muted">
+                  {row.hint}
+                </span>
+              </Switch>
+            }
+          />
+        ))}
+        <SettingsRow
+          label={
+            <span className="font-normal text-muted">
+              {available
+                ? t('account.notifications.help')
+                : t('account.notifications.unavailable')}
+            </span>
+          }
+        />
+      </SettingsCard>
+      {toast ? <Toast toast={toast} onClose={() => setToast(null)} /> : null}
+    </>
   )
 }
 

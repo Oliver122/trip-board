@@ -301,7 +301,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/auth/discord/callback` | public | Finish the login, create the session, redirect to `next` |
 | POST | `/auth/logout` | session | Needs a session (401 and a cleared cookie without one); deletes it and closes its live streams (204) |
 | GET | `/me` | signed in | The current user; 401 means signed out |
-| PATCH | `/me` | signed in | Set the profile language `{locale}` |
+| PATCH | `/me` | signed in | Set the profile language and the Discord notification switches `{locale?, notifyMessages?, notifyMentions?}` |
 | GET | `/me/quota` | signed in | Images and bytes used against the limits |
 | GET | `/me/quota-requests` | signed in | The user's own storage requests and how many are pending |
 | POST | `/me/quota-requests` | signed in | Ask for more storage; one pending request at a time |
@@ -340,6 +340,8 @@ Every route the API registers. Paths are written as the API registers them, with
 | PUT | `/spots/:id/comments/read` | visitor | Mark a spot's thread as read |
 | GET | `/trips/:id/news` | visitor | Spots with unread comments |
 | POST | `/trips/:id/news/read` | visitor | Mark all of the trip's threads as read |
+| GET | `/trips/:id/updates` | visitor | The 20 newest trip updates with their mentions |
+| POST | `/trips/:id/updates` | planner | Send a trip update (10 per user, trip and hour) |
 | GET | `/trips/:id/events` | visitor | Live changes as a Server-Sent Events stream (`stream`) |
 | GET | `/trips/:id/plan` | visitor | Plan entries with their spots and homes |
 | POST | `/trips/:id/plan` | planner | Create a bucket or a single |

@@ -23,4 +23,26 @@ describe('comment body', () => {
     expect(container.querySelectorAll('a')).toHaveLength(1)
     expect(container.textContent).toContain('javascript:alert(1)')
   })
+
+  it('T-60-11 highlights matched mentions only, with the display name', () => {
+    render(
+      <CommentBody
+        body={'@Tom. (@tom) @nobody mail@tom.dev https://x.dev/a @tom'}
+        mentions={[
+          {
+            userId: '00000000-0000-4000-8000-000000000001',
+            username: 'tom',
+            displayName: 'Tom Travel',
+          },
+        ]}
+      />,
+    )
+    const marks = screen.getAllByTestId('mention')
+    expect(marks.map((mark) => mark.textContent)).toEqual([
+      '@Tom',
+      '@tom',
+      '@tom',
+    ])
+    expect(marks[0]).toHaveAttribute('title', 'Tom Travel')
+  })
 })

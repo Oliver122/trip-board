@@ -58,12 +58,6 @@
     "deleteCommentTitle": "Delete comment?",
     "deleteAction": "Delete"
   },
-  "home": {
-    "placeholder": "Placeholder. The map board comes in a later step.",
-    "healthOk": "api ok",
-    "healthDown": "api down",
-    "healthUnreachable": "api unreachable"
-  },
   "login": {
     "title": "Log in",
     "continue": "Continue with Discord",
@@ -421,6 +415,16 @@
     "requestInvalid": "Enter an image count or an amount of storage.",
     "plusImages": "+{{count}} images",
     "plusMb": "+{{count}} MB",
+    "notifications": {
+      "title": "Discord notifications",
+      "messages": "Messages",
+      "messagesHint": "A DM for new comments and updates in my trips",
+      "mentions": "Mentions",
+      "mentionsHint": "A DM when someone writes @{{username}}",
+      "help": "You need to share a Discord server with the Trip Board bot.",
+      "unavailable": "Discord notifications are not set up on this server.",
+      "saveError": "The setting could not be saved. Please try again."
+    },
     "cards": {
       "profile": "Profile",
       "nav": "Settings sections",
@@ -660,6 +664,13 @@
           "activity": "Activity log",
           "blobs": "Orphaned images",
           "metrics": "Daily metrics"
+        },
+        "dm": {
+          "chart": "Discord DMs per day",
+          "empty": "No Discord DMs in this period.",
+          "sent": "Sent",
+          "refused": "Refused",
+          "failed": "Failed"
         }
       }
     },
@@ -678,7 +689,8 @@
       "actions": {
         "user": {
           "login": "{{actor}} signed in",
-          "locale_update": "{{actor}} changed the language to {{locale}}"
+          "locale_update": "{{actor}} changed the language to {{locale}}",
+          "notifications_update": "{{actor}} changed their Discord notifications"
         },
         "trip": {
           "create": "{{actor}} created {{trip}}",
@@ -735,6 +747,9 @@
           "delete": "{{actor}} deleted the kind {{name}} from {{trip}}",
           "deleteMoved": "{{actor}} deleted the kind {{name}} from {{trip}} and moved {{moved}} spots to {{movedTo}}",
           "limit_request": "{{actor}} requested {{count}} kinds for {{trip}}"
+        },
+        "update": {
+          "create": "{{actor}} sent an update to {{trip}}"
         }
       }
     },
@@ -872,7 +887,21 @@
     "tripNew_other": "{{count}} new comments",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
     "loadError": "News could not be loaded.",
-    "markError": "Could not mark everything as read. Try again."
+    "markError": "Could not mark everything as read. Try again.",
+    "updates": {
+      "title": "Updates",
+      "empty": "No updates yet",
+      "loadError": "The updates could not be loaded.",
+      "showAll": "Show all",
+      "showFewer": "Show fewer",
+      "compose": "Send update",
+      "label": "Update to the trip",
+      "placeholder": "Write an update to everyone in the trip",
+      "send": "Send",
+      "counter": "{{count}} / 1000",
+      "sendError": "Your update could not be sent. Please try again.",
+      "former": "Former member"
+    }
   },
   "kinds": {
     "title": "Spot kinds",
@@ -1213,5 +1242,8 @@
       "addCaption": "Add caption",
       "save": "Save"
     }
+  },
+  "mentions": {
+    "listLabel": "Trip members to mention"
   }
 }

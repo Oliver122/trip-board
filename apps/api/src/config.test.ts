@@ -74,4 +74,24 @@ describe('loadConfig', () => {
       }),
     ).toThrow(/DISCORD_CLIENT_ID/)
   })
+
+  it('T-60-10 allows a test bot token only against a loopback Discord', () => {
+    const base = {
+      DATABASE_URL: 'postgres://localhost/tripboard',
+      NODE_ENV: 'test',
+      DISCORD_BOT_TOKEN: 'fake-token',
+    }
+    for (const origin of [undefined, 'https://discord.example.com']) {
+      expect(() => loadConfig({ ...base, DISCORD_API_ORIGIN: origin })).toThrow(
+        /DISCORD_BOT_TOKEN/,
+      )
+    }
+    expect(
+      loadConfig({ ...base, DISCORD_API_ORIGIN: 'http://127.0.0.1:9' })
+        .DISCORD_BOT_TOKEN,
+    ).toBe('fake-token')
+    expect(
+      loadConfig({ ...base, DISCORD_BOT_TOKEN: '' }).DISCORD_BOT_TOKEN,
+    ).toBeUndefined()
+  })
 })

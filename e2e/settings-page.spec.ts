@@ -11,11 +11,11 @@ import {
   tripWithPhotos,
 } from './low-data'
 
-// Step 60: add Discord notifications here
 const cards = [
   ['profile', 'Profile'],
   ['appearance', 'Appearance'],
   ['map-data', 'Map and data'],
+  ['discord-notifications', 'Discord notifications'],
   ['storage', 'Storage'],
   ['google-maps', 'Google Maps'],
 ] as const

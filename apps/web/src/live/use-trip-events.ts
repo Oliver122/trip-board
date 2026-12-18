@@ -7,7 +7,7 @@ import {
 } from '@tripboard/shared'
 import { useEffect, useRef } from 'react'
 import { clientId } from '../api/write'
-import { emitCommentsChanged } from '../comments/bus'
+import { emitCommentsChanged, emitUpdatesChanged } from '../comments/bus'
 import { reloadKinds } from '../kinds/store'
 import { listPlan } from '../plan/client'
 import { listSpots } from '../spots/client'
@@ -64,6 +64,7 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
       refreshRef.current.setTrip(trip)
       refreshRef.current.replaceSpots(spots.spots, spots.total)
       refreshRef.current.setEntries(entries)
+      emitUpdatesChanged()
     }
 
     async function apply(folded: FoldedChanges) {
@@ -95,6 +96,7 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
             if (change.resource === 'comment') emitCommentsChanged(change.id)
           }
         }
+        if (resources.has('update')) emitUpdatesChanged()
         if (
           resources.has('trip') &&
           folded.changes.some((event) => event.action === 'trip.delete')

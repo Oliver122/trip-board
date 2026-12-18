@@ -50,7 +50,10 @@ CREATE TABLE users (
   updated_at     timestamptz NOT NULL DEFAULT now(),
   last_login_at  timestamptz,
   last_seen_at   timestamptz, -- updated at most every 5 min by the API
-  max_file_bytes bigint      CHECK (max_file_bytes BETWEEN 1048576 AND 52428800)  -- largest image file override, 1-50 MiB (step 43)
+  max_file_bytes bigint      CHECK (max_file_bytes BETWEEN 1048576 AND 52428800),  -- largest image file override, 1-50 MiB (step 43)
+  -- Discord DM opt-ins (step 60), both off until the user turns them on.
+  notify_messages boolean    NOT NULL DEFAULT false,
+  notify_mentions boolean    NOT NULL DEFAULT false
 );
 
 CREATE INDEX users_created_at_idx   ON users (created_at);
@@ -562,7 +565,7 @@ CREATE TABLE webhook_notices (
 );
 
 -- Service health (step 45): per-day API starts and 5xx / 429 counts (UTC day),
--- and photos sent with their bytes (step 59), flushed from memory every 60 s;
+-- photos sent with their bytes (step 59) and Discord DMs (step 60), flushed from memory every 60 s;
 -- and the last run of each housekeeping job.
 CREATE TABLE ops_counters (
   day        date    PRIMARY KEY,
@@ -570,7 +573,11 @@ CREATE TABLE ops_counters (
   http_429   integer NOT NULL DEFAULT 0 CHECK (http_429 >= 0),
   api_starts integer NOT NULL DEFAULT 0 CHECK (api_starts >= 0),
   image_reads        bigint NOT NULL DEFAULT 0 CHECK (image_reads >= 0),
-  image_bytes_served bigint NOT NULL DEFAULT 0 CHECK (image_bytes_served >= 0)
+  image_bytes_served bigint NOT NULL DEFAULT 0 CHECK (image_bytes_served >= 0),
+  -- Discord DMs by outcome (step 60).
+  discord_dm_sent    integer NOT NULL DEFAULT 0 CHECK (discord_dm_sent >= 0),
+  discord_dm_refused integer NOT NULL DEFAULT 0 CHECK (discord_dm_refused >= 0),
+  discord_dm_failed  integer NOT NULL DEFAULT 0 CHECK (discord_dm_failed >= 0)
 );
 
 CREATE TABLE job_runs (
@@ -839,5 +846,34 @@ CREATE TABLE spot_comment_reads (
   PRIMARY KEY (user_id, spot_id),
   FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE
 );
+
+-- Trip updates (step 60): a short message to the whole trip, shown in the
+-- News panel. @username mentions are matched when the update is read.
+CREATE TABLE trip_updates (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  trip_id    uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  author_id  uuid        REFERENCES users(id) ON DELETE SET NULL,
+  body       text        NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 1000),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX trip_updates_trip_time_idx ON trip_updates (trip_id, created_at DESC, id);
+CREATE INDEX trip_updates_author_time_idx ON trip_updates (author_id, trip_id, created_at);
+
+-- Last Messages DM per user and thread (step 60), for the 10-minute guard.
+-- thread_key is 'spot:<spot id>' or 'updates:<trip id>'; the row goes with
+-- the user, the spot or the trip. No reply exposes it.
+CREATE TABLE notification_sends (
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  thread_key text        NOT NULL CHECK (thread_key ~ '^(spot|updates):[0-9a-f-]{36}$'),
+  trip_id    uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  spot_id    uuid        REFERENCES spots(id) ON DELETE CASCADE,
+  sent_at    timestamptz NOT NULL,
+  PRIMARY KEY (user_id, thread_key),
+  CHECK ((spot_id IS NULL) = (thread_key LIKE 'updates:%'))
+);
+
+CREATE INDEX notification_sends_trip_idx ON notification_sends (trip_id);
+CREATE INDEX notification_sends_spot_idx ON notification_sends (spot_id);
 
 COMMIT;

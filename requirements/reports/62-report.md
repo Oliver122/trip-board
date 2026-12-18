@@ -31,7 +31,7 @@ The API's database tests need `COMPOSE_PROJECT_NAME=trip-board` in a worktree, b
 None.
 
 ## Deviations from the step
-1. **Discord notifications card.** Step 62 depends on step 60, which is not merged. The page has a marked slot (`Step 60: Discord notifications card (id discord-notifications) goes here`) between *Map and data* and *Storage*, and the nav and the tests have a `Step 60: add Discord notifications here` comment at each place. Whoever lands second turns step 60's section into a `SettingsCard` with id `discord-notifications` and its rows into `SettingsRow`s. Recorded as a known gap of C-APP-43.
+1. **Discord notifications card.** Step 62 depends on step 60, which is not merged. The page has a marked slot (`Step 60: Discord notifications card (id discord-notifications) goes here`) between *Map and data* and *Storage*, and the nav and the tests have a `Step 60: add Discord notifications here` comment at each place. Whoever lands second turns step 60's section into a `SettingsCard` with id `discord-notifications` and its rows into `SettingsRow`s. Recorded as a known gap of C-APP-43. Closed when `main` with step 60 was merged into this branch: the section is now the `discord-notifications` card with `SettingsRow`s, it is in the nav and in T-62-03 and T-62-05, and the known gap is gone.
 2. T-62-07 forbids theme clicks outside `e2e/settings-page.spec.ts`, so T-03-06 (dark mode sets the class and survives a reload) moved into that file and now chooses *Dark* on `/account`.
 3. T-62-07 allows asserting that a theme control is absent (`toHaveCount(0)`), which T-62-01 needs.
 4. The *Google Maps* card keeps step 33's *Send places from Google Maps* as its description line, so C-APP-34 stays true without a change.

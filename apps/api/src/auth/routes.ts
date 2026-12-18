@@ -32,7 +32,8 @@ import {
   loginDevUser,
   loginForTest,
   loginWithDiscord,
-  updateLocale,
+  updateMe,
+  type SessionUser,
 } from './login.js'
 import { sendError } from '../http/errors.js'
 
@@ -62,6 +63,12 @@ export function registerAuthRoutes(
 ): void {
   const { pool, config, now } = options
   const secure = secureCookies(config)
+  // R-60-02: whether this server can send DMs at all; the token stays here.
+  const meReply = (user: SessionUser) =>
+    meResponseSchema.parse({
+      ...user,
+      discordNotificationsAvailable: Boolean(config.DISCORD_BOT_TOKEN),
+    })
 
   app.get('/auth/discord', async (request, reply) => {
     const query = startQuery.safeParse(request.query)
@@ -157,7 +164,7 @@ export function registerAuthRoutes(
     const session = await authenticate(pool, token, now())
     if (!session) return sendError(reply, 401, 'unauthenticated')
     if (session.slid) reply.header('set-cookie', sessionCookie(token, secure))
-    return meResponseSchema.parse(session.user)
+    return meReply(session.user)
   })
 
   app.patch('/me', async (request, reply) => {
@@ -170,15 +177,10 @@ export function registerAuthRoutes(
     if (!session) return sendError(reply, 401, 'unauthenticated')
     const body = patchMeSchema.safeParse(request.body)
     if (!body.success) return sendError(reply, 400, 'invalid_request')
-    const user = await updateLocale(
-      pool,
-      session.user.id,
-      body.data.locale,
-      now(),
-    )
+    const user = await updateMe(pool, session.user.id, body.data, now())
     if (!user) return sendError(reply, 404, 'not_found')
     if (session.slid) reply.header('set-cookie', sessionCookie(token, secure))
-    return meResponseSchema.parse(user)
+    return meReply(user)
   })
 
   app.post('/auth/logout', async (request, reply) => {
@@ -220,7 +222,7 @@ export function registerAuthRoutes(
         return sendError(reply, 403, 'suspended', { reason: result.reason })
       }
       reply.header('set-cookie', sessionCookie(result.token, secure))
-      return meResponseSchema.parse(result.user)
+      return meReply(result.user)
     })
   }
 
@@ -241,7 +243,7 @@ export function registerAuthRoutes(
         return sendError(reply, 403, 'suspended', { reason: result.reason })
       }
       reply.header('set-cookie', sessionCookie(result.token, secure))
-      return meResponseSchema.parse(result.user)
+      return meReply(result.user)
     })
   }
 }

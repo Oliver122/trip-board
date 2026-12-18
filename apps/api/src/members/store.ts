@@ -20,6 +20,7 @@ type Queryable = Pool | PoolClient
 type MemberRow = {
   user_id: string
   name: string
+  username: string
   avatar_url: string | null
   role: string
 }
@@ -446,6 +447,7 @@ async function readMembers(db: Queryable, tripId: string): Promise<Member[]> {
     SELECT
       tm.user_id,
       COALESCE(u.display_name, u.username) AS name,
+      u.username,
       u.avatar_url,
       tm.role
     FROM trip_members tm
@@ -463,6 +465,7 @@ async function readMembers(db: Queryable, tripId: string): Promise<Member[]> {
   return result.rows.map((row) => ({
     userId: row.user_id,
     name: row.name,
+    username: row.username,
     avatarUrl: row.avatar_url,
     role: roleOrVisitor(row.role),
   }))

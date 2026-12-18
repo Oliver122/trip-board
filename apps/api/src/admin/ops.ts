@@ -29,10 +29,14 @@ export async function readOps(
       api_starts: number
       image_reads: string
       image_bytes_served: string
+      discord_dm_sent: number
+      discord_dm_refused: number
+      discord_dm_failed: number
     }>(
       `
       SELECT day::text AS day, http_5xx, http_429, api_starts,
-             image_reads, image_bytes_served
+             image_reads, image_bytes_served,
+             discord_dm_sent, discord_dm_refused, discord_dm_failed
       FROM ops_counters
       WHERE day > ($1::timestamptz AT TIME ZONE 'UTC')::date - $2::int
         AND day <= ($1::timestamptz AT TIME ZONE 'UTC')::date
@@ -53,6 +57,10 @@ export async function readOps(
       // R-59-06
       imageReads: num(row.image_reads),
       imageBytesServed: num(row.image_bytes_served),
+      // R-60-10
+      discordDmSent: row.discord_dm_sent,
+      discordDmRefused: row.discord_dm_refused,
+      discordDmFailed: row.discord_dm_failed,
     })),
     jobs: housekeepingJobNames.map((job) => {
       const run = byJob.get(job)

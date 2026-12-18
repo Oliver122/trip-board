@@ -33,6 +33,9 @@ import {
 import { JoinLimiter, joinRateLimit } from './members/limit.js'
 import { registerMemberRoutes } from './members/routes.js'
 import { registerCommentRoutes } from './comments/routes.js'
+import { createDiscordNotifier } from './notify/discord.js'
+import type { Notifier } from './notify/types.js'
+import { registerUpdateRoutes } from './updates/routes.js'
 import { registerKindRoutes } from './kinds/routes.js'
 import { registerSpotRoutes } from './spots/routes.js'
 import { registerTripRoutes } from './trips/routes.js'
@@ -63,6 +66,8 @@ type BuildAppOptions = {
   /** Pool for the service-health counters; tests pass a failing one (R-45-06). */
   opsPool?: Pool
   logStream?: { write: (message: string) => void }
+  /** Discord DMs for comments and updates; tests pass one with a fake Discord (R-60-09). */
+  notifier?: Notifier
   /** Called for every route the app registers; the contract test lists them (R-53-07). */
   onRoute?: (route: { method: string; url: string }) => void
 }
@@ -153,6 +158,14 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
   await ops.recordStart(now())
   ops.startTimer()
 
+  // R-60-09: DMs after the write committed; shutdown waits for queued ones.
+  const notifier =
+    options.notifier ??
+    createDiscordNotifier({ pool, config, ops, storage, now })
+  app.addHook('onClose', async () => {
+    await notifier.idle()
+  })
+
   app.get('/health', async (_request, reply) => {
     const dbUp = await pingDatabase(pool)
     const body = healthResponseSchema.parse({
@@ -175,7 +188,8 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
   })
   registerKindRoutes(app, { pool, config, now })
   registerSpotRoutes(app, { pool, config, now })
-  registerCommentRoutes(app, { pool, config, now })
+  registerCommentRoutes(app, { pool, config, now, notifier })
+  registerUpdateRoutes(app, { pool, config, now, notifier })
   registerLiveRoutes(app, { pool, config, now, hub })
   registerPlanRoutes(app, { pool, config, now })
   registerExportRoutes(app, { pool, config, now })

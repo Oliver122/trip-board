@@ -77,6 +77,9 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
         apiStarts: 1,
         imageReads: 0,
         imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
       },
       {
         day: '2026-06-15',
@@ -85,6 +88,9 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
         apiStarts: 3,
         imageReads: 0,
         imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
       },
     ])
     expect(body.jobs.map((job: { job: string }) => job.job)).toEqual(jobNames)
@@ -181,6 +187,22 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
         imageBytesServed: 5_000_000_000,
       }),
     ])
+  })
+
+  it('T-60-14 returns the three Discord DM counters of each day', async () => {
+    await db.pool.query(`
+      INSERT INTO ops_counters
+        (day, discord_dm_sent, discord_dm_refused, discord_dm_failed)
+      VALUES ('2026-06-15', 7, 2, 1)
+    `)
+    const admin = await login('100000000000000431')
+    const response = await get('/admin/ops?range=7d', admin.cookie)
+    expect(response.statusCode).toBe(200)
+    expect(response.json().days[0]).toMatchObject({
+      discordDmSent: 7,
+      discordDmRefused: 2,
+      discordDmFailed: 1,
+    })
   })
 
   it('G-3 guards both ops routes', async () => {

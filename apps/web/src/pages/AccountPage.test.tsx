@@ -41,6 +41,9 @@ vi.mock('../session', () => ({
       avatarUrl: null,
       appRole: 'user',
       locale: 'en',
+      notifyMessages: false,
+      notifyMentions: false,
+      discordNotificationsAvailable: true,
     },
     setUser: () => {},
   }),
@@ -95,11 +98,11 @@ describe('account page cards', () => {
   it('T-62-03 shows the cards in order, each a named region with a description', async () => {
     open()
     await screen.findByTestId('account-quota')
-    // Step 60: add Discord notifications here
     expect(headings()).toEqual([
       'Profile',
       'Appearance',
       'Map and data',
+      'Discord notifications',
       'Storage',
       'Google Maps',
     ])
@@ -108,7 +111,7 @@ describe('account page cards', () => {
       Appearance: 'How Trip Board looks and which language it speaks.',
       'Map and data':
         'How much the app downloads and how the list and map work together.',
-      // Step 60: add Discord notifications here
+      'Discord notifications': 'Direct messages from the Trip Board bot.',
       Storage: 'Your photo storage and how to get more.',
       'Google Maps': 'Send places from Google Maps',
     }
@@ -126,7 +129,7 @@ describe('account page cards', () => {
       '#profile',
       '#appearance',
       '#map-data',
-      // Step 60: add Discord notifications here
+      '#discord-notifications',
       '#storage',
       '#google-maps',
     ])

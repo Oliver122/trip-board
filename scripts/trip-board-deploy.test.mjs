@@ -425,6 +425,8 @@ test('T-50-07 the .env that write-deploy-env.sh writes passes the key check', ()
       MINIO_ROOT_PASSWORD: 'minio-secret',
       GHCR_READ_TOKEN: token,
       ADMIN_DISCORD_IDS: '1,2',
+      // T-60-14
+      DISCORD_BOT_TOKEN: 'bot.token-value_1',
     },
   })
   assert.equal(made.status, 0, made.stderr)
