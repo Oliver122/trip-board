@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { PageBoundary } from '../components/ErrorBoundary'
 import { Header } from '../components/Header'
 import { buttonVariants } from '../components/ui/button'
 import { EmptyState } from '../components/ui/empty-state'
@@ -189,7 +190,9 @@ function AdminLayout() {
                   )}
                 </Link>
               ) : null}
-              <Outlet />
+              <PageBoundary path={location.pathname}>
+                <Outlet />
+              </PageBoundary>
             </main>
           </div>
         </div>

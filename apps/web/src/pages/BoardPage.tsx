@@ -34,6 +34,7 @@ import { usePhoneView } from '../components/phone/use-phone'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
+import { useUnsaved } from '../lib/unsaved'
 import { Button } from '../components/ui/button'
 import { activeLocale } from '../i18n'
 import { useListFollowsMap } from '../list-follows-map'
@@ -348,6 +349,7 @@ export function BoardPage() {
     }
   }, [kinds, panel])
   const placing = panel != null && panel.mode !== 'view'
+  useUnsaved(panel != null && !draftsEqual(panel.draft, panel.baseline))
   const scene = useMemo<MapScene>(
     () => ({
       spots: mapSpots,

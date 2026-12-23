@@ -33,7 +33,11 @@
     "loading": "Loading…",
     "empty": "Nothing here yet.",
     "error": "Something went wrong. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pageError": "This page could not be loaded.",
+    "appError": "Something went wrong",
+    "appErrorHint": "The page cannot be shown. Reload it to continue.",
+    "reload": "Reload"
   },
   "ui": {
     "close": "Close",
@@ -245,6 +249,7 @@
     "imageError": "Could not upload the image.",
     "tileError": "Map tiles could not be loaded.",
     "workerError": "The map could not be loaded.",
+    "importLoadError": "The import could not be loaded.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "locate": "Show my location",
