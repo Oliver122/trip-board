@@ -727,6 +727,13 @@ export const blobDeletions = pgTable('blob_deletions', {
   lastError: text('last_error'),
 })
 
+export const imageUploads = pgTable('image_uploads', {
+  storageKey: text('storage_key').primaryKey(),
+  startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' })
+    .notNull()
+    .defaultNow(),
+})
+
 export const geocodeCache = pgTable(
   'geocode_cache',
   {

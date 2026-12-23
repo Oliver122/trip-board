@@ -6,6 +6,7 @@ import type {
 import type { Pool } from 'pg'
 import { nextMetricsRun, snapshotYesterday } from '../admin/metrics-job.js'
 import { reportCapacityWarnings } from '../admin/webhook.js'
+import { queueStaleUploads } from '../images/uploads.js'
 import { drainBlobDeletions } from '../images/worker.js'
 import type { ObjectStorage } from '../images/storage.js'
 import { recordJobEnd, recordJobStart } from './runs.js'
@@ -111,7 +112,10 @@ export function housekeepingJobs(deps: HousekeepingDeps): HousekeepingJobs {
     activity: { intervalMs: dayMs, task: () => deleteOldActivity(pool, now()) },
     blobs: {
       intervalMs: 60_000,
-      task: () => drainBlobDeletions(pool, storage, now()),
+      task: async () => {
+        await queueStaleUploads(pool, now())
+        await drainBlobDeletions(pool, storage, now())
+      },
     },
     metrics: {
       intervalMs: dayMs,

@@ -38,10 +38,10 @@ describe.skipIf(!hasDb)('migrated schema', () => {
     expect(migratedDump).toBe(referenceDump)
   })
 
-  // T-01-01; checks.sql also holds the T-24-01 (spot_comments constraints), T-24-18 (spot_comment_reads cascade and trip match) and T-60-19 (notify columns, trip_updates, notification_sends cascades) checks
+  // T-01-01; checks.sql also holds the T-24-01 (spot_comments constraints), T-24-18 (spot_comment_reads cascade and trip match), T-60-19 (notify columns, trip_updates, notification_sends cascades) and T-87-04 (image_uploads) checks
   it('passes checks.sql', async () => {
     await expect(runChecks(migrated.url)).resolves.toBeUndefined()
-    expect(expectedCheckCount).toBe(117)
+    expect(expectedCheckCount).toBe(119)
   })
 
   it('defines every table from the reference schema', async () => {
