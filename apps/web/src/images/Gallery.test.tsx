@@ -1,7 +1,15 @@
 /** @vitest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '../components/ui/confirm'
 import i18n from '../i18n'
 
 vi.mock('./client', async (importOriginal) => ({
@@ -9,9 +17,15 @@ vi.mock('./client', async (importOriginal) => ({
   listImages: vi.fn(),
   getQuota: vi.fn(),
   deleteImage: vi.fn(),
+  uploadImage: vi.fn(),
 }))
 
-import { deleteImage, getQuota, listImages } from './client'
+const account = vi.hoisted(() => ({ compressPhotos: true }))
+const saver = vi.hoisted(() => ({ on: false }))
+vi.mock('../lib/data-saver', () => ({ useDataSaver: () => saver }))
+vi.mock('../session', () => ({ useSession: () => ({ user: account }) }))
+
+import { deleteImage, getQuota, listImages, uploadImage } from './client'
 import { Gallery } from './Gallery'
 
 const image = {
@@ -32,6 +46,8 @@ const image = {
   takenAt: null,
   placeSource: null,
   caption: null,
+  zoom: null,
+  original: null,
 }
 const quota = {
   usedImages: 1,
@@ -78,5 +94,106 @@ describe('Gallery errors', () => {
     expect(
       screen.getByRole('button', { name: 'Bild löschen' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('gallery compress switch', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+    vi.mocked(getQuota).mockResolvedValue(quota)
+    vi.mocked(listImages).mockResolvedValue({
+      images: [],
+      uploadsEnabled: true,
+    })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.resetAllMocks()
+    account.compressPhotos = true
+  })
+
+  const files = ['a.jpg', 'b.jpg'].map(
+    (name) => new File(['x'], name, { type: 'image/jpeg' }),
+  )
+  const toggle = () => screen.getByRole('switch', { name: /Compress photos/ })
+
+  it('T-67-19 the gallery switch starts at the setting and a running batch keeps its value', async () => {
+    account.compressPhotos = false
+    let finish = () => undefined as void
+    vi.mocked(uploadImage).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(image)
+        }),
+    )
+    const view = render(<Gallery spotId={image.spotId} canEdit />)
+    await screen.findByTestId('gallery-compress')
+    expect(toggle()).not.toBeChecked()
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files },
+    })
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1))
+    expect(toggle()).toBeDisabled()
+    account.compressPhotos = true
+    view.rerender(<Gallery spotId={image.spotId} canEdit />)
+    await act(async () => finish())
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2))
+    await act(async () => finish())
+    expect(
+      vi.mocked(uploadImage).mock.calls.map((call) => call[3]?.compress),
+    ).toEqual([false, false])
+  })
+
+  it('T-67-19 the gallery switch changes only the uploads made there', async () => {
+    vi.mocked(uploadImage).mockResolvedValue(image)
+    const view = render(<Gallery spotId={image.spotId} canEdit />)
+    await screen.findByTestId('gallery-compress')
+    expect(toggle()).toBeChecked()
+    fireEvent.click(toggle())
+    await act(async () => {
+      fireEvent.change(view.container.querySelector('input[type=file]')!, {
+        target: { files: [files[0]] },
+      })
+    })
+    expect(vi.mocked(uploadImage).mock.calls[0]?.[3]?.compress).toBe(false)
+    expect(account.compressPhotos).toBe(true)
+  })
+})
+
+describe('gallery viewer', () => {
+  afterEach(() => {
+    cleanup()
+    vi.resetAllMocks()
+    vi.unstubAllGlobals()
+    saver.on = false
+  })
+
+  it('T-67-14 with low data the viewer shows the preview of a new upload', async () => {
+    await i18n.changeLanguage('en')
+    saver.on = true
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:preview' }),
+    )
+    const uploaded = { ...image, id: '50000000-0000-4000-8000-000000000002' }
+    vi.mocked(getQuota).mockResolvedValue(quota)
+    vi.mocked(listImages)
+      .mockResolvedValueOnce({ images: [], uploadsEnabled: true })
+      .mockResolvedValue({ images: [uploaded], uploadsEnabled: true })
+    vi.mocked(uploadImage).mockResolvedValue(uploaded)
+    const view = render(
+      <ConfirmProvider>
+        <Gallery spotId={image.spotId} canEdit />
+      </ConfirmProvider>,
+    )
+    await screen.findByTestId('gallery-compress')
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Photo' }))
+    expect(await screen.findByTestId('viewer-photo')).toHaveAttribute(
+      'src',
+      'blob:preview',
+    )
   })
 })

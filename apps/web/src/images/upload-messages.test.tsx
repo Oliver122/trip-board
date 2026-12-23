@@ -13,6 +13,11 @@ import { UploadDialog } from '../photobook/UploadDialog'
 import { useUploads } from '../photobook/use-uploads'
 import { Gallery } from './Gallery'
 
+// The upload places read the *Compress photos* setting (R-67-22).
+vi.mock('../session', () => ({
+  useSession: () => ({ user: { compressPhotos: true }, reload: vi.fn() }),
+}))
+
 /** The photobook's upload without its toolbar: a file input and the dialog. */
 function PhotobookUpload({ onAuthLost }: { onAuthLost: () => void }) {
   const uploads = useUploads({

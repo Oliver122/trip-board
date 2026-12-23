@@ -27,6 +27,8 @@ export const meResponseSchema = z.object({
   notifyMentions: z.boolean(),
   /** R-60-02: true only when the server has `DISCORD_BOT_TOKEN`. */
   discordNotificationsAvailable: z.boolean(),
+  /** R-67-20: uploads keep only the 2048 px WebP unless switched off. */
+  compressPhotos: z.boolean(),
 })
 
 export type MeResponse = z.infer<typeof meResponseSchema>
@@ -34,12 +36,13 @@ export type MeResponse = z.infer<typeof meResponseSchema>
 /** `{ ok: true }`: the kind-limit decisions of `/admin` and `GET /test/ping`. */
 export const okReplySchema = z.object({ ok: z.literal(true) })
 
-/** Body of `PATCH /me` (R-53-01, R-60-02): at least one key. */
+/** Body of `PATCH /me` (R-53-01, R-60-02, R-67-20): at least one key. */
 export const patchMeSchema = z
   .object({
     locale: meResponseSchema.shape.locale.optional(),
     notifyMessages: z.boolean().optional(),
     notifyMentions: z.boolean().optional(),
+    compressPhotos: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
@@ -306,6 +309,10 @@ export {
   quotaSchema,
   webImageErrorCodes,
   webImageLimits,
+  defaultMaxBytes,
+  imageOriginalSchema,
+  imageZoomSchema,
+  uploadOptionFieldsSchema,
 } from './images.js'
 export type {
   ImageFromCommonsBody,
@@ -321,6 +328,9 @@ export type {
   Quota,
   SpotImage,
   WebImageErrorCode,
+  ImageOriginal,
+  ImageZoom,
+  UploadOptionFields,
 } from './images.js'
 export * from './google-maps.js'
 export { liveChangeSchema } from './live.js'
