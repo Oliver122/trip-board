@@ -68,6 +68,7 @@ export function ScheduleList({
   canEdit,
   selectedId,
   tripStart = null,
+  today = null,
   focusedDate = null,
   selectedLinkId = null,
   onSelect,
@@ -86,6 +87,8 @@ export function ScheduleList({
   selectedId: string | null
   /** The trip's start date, so a day has the same colour as on the map. */
   tripStart?: string | null
+  /** Today while the trip is running, its day header is marked (R-82-05). */
+  today?: string | null
   focusedDate?: string | null
   selectedLinkId?: string | null
   onSelect: (entryId: string) => void
@@ -225,6 +228,7 @@ export function ScheduleList({
     canEdit,
     locale,
     planned,
+    today,
     focusedDate,
     selectedLinkId,
     dragRef,
@@ -414,6 +418,7 @@ type Shared = {
   canEdit: boolean
   locale: AppLocale
   planned: PlanDays
+  today: string | null
   focusedDate: string | null
   selectedLinkId: string | null
   dragRef: { current: DragSource | null }
@@ -429,6 +434,7 @@ function BucketSpots({
   canEdit,
   locale,
   planned,
+  today,
   focusedDate,
   selectedLinkId,
   dragRef,
@@ -582,6 +588,14 @@ function BucketSpots({
                     day: formatDayLabel(group.date, locale),
                     stops: t('schedule.stops', { count: group.rows.length }),
                   })}
+                  {group.date === today ? (
+                    <span
+                      data-testid="today-mark"
+                      className="rounded-full border border-foreground px-2 text-sm"
+                    >
+                      {t('schedule.today')}
+                    </span>
+                  ) : null}
                 </button>
               </h3>
             ) : (

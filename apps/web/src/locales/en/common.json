@@ -351,7 +351,11 @@
       "7": "Purple",
       "8": "Pink"
     },
-    "colorMarker": "Colour: {{color}}"
+    "colorMarker": "Colour: {{color}}",
+    "today": "Today",
+    "todayHeading": "Today · {{day}}",
+    "todayEmpty": "No stops planned for today.",
+    "todayNext": "Next planned day: {{day}}"
   },
   "members": {
     "title": "Members",

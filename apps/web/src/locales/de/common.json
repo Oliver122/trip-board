@@ -351,7 +351,11 @@
       "7": "Lila",
       "8": "Pink"
     },
-    "colorMarker": "Farbe: {{color}}"
+    "colorMarker": "Farbe: {{color}}",
+    "today": "Heute",
+    "todayHeading": "Heute · {{day}}",
+    "todayEmpty": "Für heute sind keine Stopps geplant.",
+    "todayNext": "Nächster geplanter Tag: {{day}}"
   },
   "members": {
     "title": "Mitglieder",
