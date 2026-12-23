@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# Nightly backup of the server (R-68-01, R-68-02, R-68-04, R-68-06). Installed as
+# /usr/local/bin/trip-board-backup, root:root 0755, by scripts/host-setup.sh and started
+# by two systemd timers. Setup, restore and drill: docs/BACKUP.md.
+#
+#   trip-board-backup run     dump, encrypt and upload the database, then copy the photos
+#   trip-board-backup check   one message when the last good backup is over 36 hours old
+#
+# /etc/trip-board/backup.env (root, 0600) holds BACKUP_AGE_RECIPIENT and BACKUP_S3_ENDPOINT,
+# _REGION, _BUCKET, _ACCESS_KEY and _SECRET_KEY. Without that file both commands do nothing.
+#
+# This script deletes no backup. The bucket's rules do that, and its key cannot.
+set -euo pipefail
+umask 077
+
+self=$(readlink -f "$0")
+# As in trip-board-deploy: the overrides are for tests and count only when the script
+# does not run from its installed path.
+if [[ $self == /usr/local/bin/trip-board-backup ]]; then
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  dir=/opt/trip-board
+  state=/var/lib/trip-board/backup
+  config=/etc/trip-board/backup.env
+  project=trip-board
+  network=trip-board_default
+  now=$(date +%s)
+else
+  dir=${TRIP_BOARD_DIR:-/opt/trip-board}
+  state=${TRIP_BOARD_BACKUP_STATE:-/var/lib/trip-board/backup}
+  config=${TRIP_BOARD_BACKUP_CONFIG:-/etc/trip-board/backup.env}
+  project=${TRIP_BOARD_PROJECT:-trip-board}
+  network=${TRIP_BOARD_NETWORK:-${project}_default}
+  now=${TRIP_BOARD_NOW:-$(date +%s)}
+fi
+export PATH
+
+# Pinned like the images of the stack. scripts/restore.sh uses the same one.
+rclone_image=rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+max_age=$((36 * 3600))
+
+log() { echo "trip-board-backup: $*" >&2; }
+
+compose() {
+  docker compose -p "$project" -f "$dir/compose.yaml" --project-directory "$dir" \
+    --env-file "$dir/.env" --env-file "$dir/IMAGE_TAG" "$@"
+}
+
+# The app's photo storage, address and webhook, as Compose hands them to the api container.
+# This needs no running container, so a message can go out while the stack is down.
+load_app() {
+  local json lines
+  json=$(compose config --format json) || return 1
+  lines=$(python3 -c '
+import json, shlex, sys
+env = json.load(sys.stdin)["services"]["api"]["environment"]
+for key in ("S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY",
+            "ADMIN_DISCORD_WEBHOOK_URL", "WEB_ORIGIN"):
+    print("app_%s=%s" % (key, shlex.quote(env.get(key) or "")))
+' <<<"$json") || return 1
+  eval "$lines"
+}
+
+load_config() {
+  local key
+  if [[ $(stat -Lc '%a' "$config") != 600 ]]; then
+    log "$config must have mode 0600."
+    return 1
+  fi
+  # shellcheck disable=SC1090
+  source "$config" || return 1
+  for key in BACKUP_AGE_RECIPIENT BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET \
+    BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY; do
+    if [[ -z ${!key:-} ]]; then
+      log "$key is missing in $config."
+      return 1
+    fi
+  done
+}
+
+# notify TEXT: one message to the admin webhook. TEXT is always one of the fixed texts of
+# this script, never the output of a command, so it cannot hold a secret.
+notify() {
+  if [[ -z ${app_ADMIN_DISCORD_WEBHOOK_URL:-} ]]; then
+    log 'ADMIN_DISCORD_WEBHOOK_URL is not set or cannot be read; no message sent.'
+    return 1
+  fi
+  # The address goes through the environment: arguments are visible in the process list.
+  if HOOK=$app_ADMIN_DISCORD_WEBHOOK_URL python3 -c '
+import json, os, sys, urllib.request
+body = json.dumps({"content": sys.argv[1], "allowed_mentions": {"parse": []}}).encode()
+request = urllib.request.Request(os.environ["HOOK"], body, {
+    "content-type": "application/json", "user-agent": "trip-board-backup"})
+try:
+    urllib.request.urlopen(request, timeout=15).close()
+except Exception as error:
+    sys.exit(type(error).__name__)  # not the text: it can hold the address
+' "$1"; then
+    log 'message sent.'
+  else
+    log 'the message could not be sent.'
+    return 1
+  fi
+}
+
+# rclone in a container, on the network of the stack, because MinIO publishes no port.
+# The keys are passed by name, so they are not in the process list.
+rclone() {
+  local args=() name
+  export RCLONE_CONFIG_SRC_TYPE=s3 RCLONE_CONFIG_SRC_PROVIDER=Other
+  export RCLONE_CONFIG_SRC_ENDPOINT=$app_S3_ENDPOINT RCLONE_CONFIG_SRC_REGION=$app_S3_REGION
+  export RCLONE_CONFIG_SRC_ACCESS_KEY_ID=$app_S3_ACCESS_KEY
+  export RCLONE_CONFIG_SRC_SECRET_ACCESS_KEY=$app_S3_SECRET_KEY
+  export RCLONE_CONFIG_DST_TYPE=s3 RCLONE_CONFIG_DST_PROVIDER=Other
+  export RCLONE_CONFIG_DST_ENDPOINT=$BACKUP_S3_ENDPOINT RCLONE_CONFIG_DST_REGION=$BACKUP_S3_REGION
+  export RCLONE_CONFIG_DST_ACCESS_KEY_ID=$BACKUP_S3_ACCESS_KEY
+  export RCLONE_CONFIG_DST_SECRET_ACCESS_KEY=$BACKUP_S3_SECRET_KEY
+  for name in "${!RCLONE_CONFIG_@}"; do args+=(-e "$name"); done
+  docker run --rm --network "$network" --memory 192m -v "$tmp:/backup:ro" "${args[@]}" \
+    "$rclone_image" --s3-no-check-bucket --transfers 2 --checkers 4 "$@"
+}
+
+# A full file first, then the upload: a dump that breaks off must not end up in the bucket,
+# where nobody can delete it.
+dump() {
+  compose exec -T postgres pg_dump -U tripboard -Fc tripboard |
+    age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/$name"
+}
+
+# upload FOLDER [PERIOD]: with a PERIOD only when none was uploaded for it yet, so a week
+# or month whose first night failed still gets its backup.
+upload() {
+  local folder=$1 period=${2:-}
+  if [[ -n $period && $(cat "$state/last-$folder" 2>/dev/null) == "$period" ]]; then
+    return 0
+  fi
+  rclone copyto "/backup/$name" "dst:$BACKUP_S3_BUCKET/db/$folder/$name" || return 1
+  if [[ -n $period ]]; then
+    echo "$period" >"$state/last-$folder"
+  fi
+}
+
+upload_all() {
+  upload daily &&
+    upload weekly "$(date -u -d "@$now" +%G-W%V)" &&
+    upload monthly "$(date -u -d "@$now" +%Y-%m)"
+}
+
+# Every photo key starts with trips/ and its content never changes, so names and sizes are
+# enough to find new ones. A photo that is gone from the app gets a delete marker here: the
+# bucket keeps the version below it for as long as its rule says (docs/BACKUP.md).
+photos() {
+  rclone sync "src:$app_S3_BUCKET/trips" "dst:$BACKUP_S3_BUCKET/trips" --size-only
+}
+
+run() {
+  local failed=() text
+  mkdir -p "$state"
+  exec 9>"$state/lock"
+  if ! flock -n 9; then
+    log 'another backup is running.'
+    exit 1
+  fi
+  rm -rf "$state"/tmp.* # left behind when the server went down during a run
+  tmp=$(mktemp -d "$state/tmp.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  name=tripboard-$(date -u -d "@$now" +%Y%m%dT%H%M%SZ).dump.age
+
+  if ! load_app || ! load_config; then
+    failed+=('reading the settings')
+  else
+    if ! dump; then
+      failed+=('database dump')
+    elif ! upload_all; then
+      failed+=('database upload')
+    fi
+    # After the dump, so that every photo the dump names is copied.
+    photos || failed+=('photo copy')
+  fi
+
+  if ((${#failed[@]} == 0)); then
+    echo "$now" >"$state/last-success"
+    log "$name and the photos are copied."
+    return 0
+  fi
+  text=$(printf ', %s' "${failed[@]}")
+  log "failed: ${text:2}."
+  notify "**Trip Board backup failed**
+Failed part: ${text:2}
+Site: ${app_WEB_ORIGIN:-unknown}
+Details on the server: journalctl -u trip-board-backup" || true
+  return 1
+}
+
+check() {
+  local last since
+  if last=$(cat "$state/last-success" 2>/dev/null); then
+    since="Last good backup: $(date -u -d "@$last" '+%Y-%m-%d %H:%M') UTC"
+  elif [[ -f $config ]]; then
+    # Never one so far: count from the setup.
+    last=$(stat -Lc %Y "$config")
+    since='There has been no good backup since the setup'
+  else
+    return 0
+  fi
+  if ((now - last <= max_age)); then
+    return 0
+  fi
+  # One message per gap, not one per hour.
+  if [[ $(cat "$state/stale-reported" 2>/dev/null) == "$last" ]]; then
+    return 0
+  fi
+  log 'no good backup for more than 36 hours.'
+  load_app || true
+  notify "**Trip Board has no backup from the last 36 hours**
+$since
+Site: ${app_WEB_ORIGIN:-unknown}
+Details on the server: journalctl -u trip-board-backup" || return 1
+  mkdir -p "$state"
+  echo "$last" >"$state/stale-reported"
+}
+
+case ${1:-} in
+  run)
+    if [[ ! -f $config ]]; then
+      log "$config does not exist, so backups are not set up (docs/BACKUP.md)."
+      exit 0
+    fi
+    run
+    ;;
+  check) check ;;
+  *)
+    echo 'Usage: trip-board-backup run|check' >&2
+    exit 2
+    ;;
+esac
