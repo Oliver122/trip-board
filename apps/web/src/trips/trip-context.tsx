@@ -138,6 +138,8 @@ type TripState = {
   trip: Trip
   spots: Spot[]
   total: number
+  /** Goes up when a fetched list replaces the spots, not on local changes. */
+  spotsRevision: number
   entries: PlanEntry[] | null
   selectedEntryId: string | null
 }
@@ -182,6 +184,7 @@ export function TripProvider({
     trip,
     spots,
     total,
+    spotsRevision: 0,
     entries: null,
     selectedEntryId: null,
   })
@@ -203,6 +206,7 @@ export function TripProvider({
       ...current,
       spots: keepNewer(current.spots, next),
       total: nextTotal,
+      spotsRevision: current.spotsRevision + 1,
     }))
   }, [])
   const updateSpots = useCallback((fn: (spots: Spot[]) => Spot[]) => {
