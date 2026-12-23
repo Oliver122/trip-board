@@ -294,7 +294,7 @@ function isPublicV6(address: string): boolean {
   return true
 }
 
-function expandV6(address: string): number[] | null {
+export function expandV6(address: string): number[] | null {
   let text = address.toLowerCase()
   const zone = text.indexOf('%')
   if (zone >= 0) text = text.slice(0, zone)

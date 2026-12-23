@@ -241,6 +241,20 @@ async function insertSession(
   return token
 }
 
+/** R-63-02: whose session this is, without sliding it or marking the user seen. */
+export async function sessionUserId(
+  pool: Pool,
+  token: string,
+  now: Date,
+): Promise<string | null> {
+  if (token.length < 32 || token.length > 128) return null
+  const found = await pool.query<{ user_id: string }>(
+    'SELECT user_id FROM sessions WHERE id = $1 AND expires_at > $2',
+    [hashSessionToken(token), now],
+  )
+  return found.rows[0]?.user_id ?? null
+}
+
 export async function authenticate(
   pool: Pool,
   token: string,

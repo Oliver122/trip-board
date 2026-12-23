@@ -227,7 +227,7 @@ export const tripInvites = pgTable(
     unique('trip_invites_code_key').on(table.code),
     check(
       'trip_invites_code_check',
-      sql`${table.code} ~ '^[A-Z0-9]{3}-[A-Z0-9]{4}$'`,
+      sql`${table.code} ~ '^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$'`,
     ),
     check(
       'trip_invites_role_check',

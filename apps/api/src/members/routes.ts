@@ -30,6 +30,7 @@ import {
   updateMemberRole,
   type MemberFailure,
 } from './store.js'
+import { ipKey } from '../http/client-key.js'
 import { sendError } from '../http/errors.js'
 import { idParams, idUserParams, parseParams } from '../http/params.js'
 import { secureCookies } from '../auth/cookies.js'
@@ -198,7 +199,7 @@ export function registerMemberRoutes(
   app.get('/join/:code', async (request, reply) => {
     const params = parseParams(codeParams, request.params, reply)
     if (!params) return
-    if (!limiter.allow(request.ip, now())) {
+    if (!limiter.allow(ipKey(request.ip), now())) {
       return sendError(reply, 429, 'rate_limited')
     }
     const result = await previewInvite(pool, params.code, now())
@@ -214,7 +215,7 @@ export function registerMemberRoutes(
   app.post('/join/:code', async (request, reply) => {
     const params = parseParams(codeParams, request.params, reply)
     if (!params) return
-    if (!limiter.allow(request.ip, now())) {
+    if (!limiter.allow(ipKey(request.ip), now())) {
       return sendError(reply, 429, 'rate_limited')
     }
     const user = await requireUser(request, reply, pool, now(), secure)

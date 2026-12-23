@@ -9,6 +9,8 @@ import type { TripHub } from './hub.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
 
+export const liveEventsRoute = '/trips/:id/events'
+
 export function registerLiveRoutes(
   app: FastifyInstance,
   options: {
@@ -21,7 +23,7 @@ export function registerLiveRoutes(
   const { pool, config, now, hub } = options
   const secure = secureCookies(config)
 
-  app.get('/trips/:id/events', async (request, reply) => {
+  app.get(liveEventsRoute, async (request, reply) => {
     const user = await requireUser(request, reply, pool, now(), secure)
     if (!user) return
     const params = parseParams(idParams, request.params, reply)
@@ -65,10 +67,6 @@ export function registerLiveRoutes(
       opened.release()
     })
   })
-}
-
-export function isLiveEvents(url: string): boolean {
-  return /\/trips\/[^/]+\/events(?:\?|$)/.test(url)
 }
 
 export function invalidExpected(reply: FastifyReply) {

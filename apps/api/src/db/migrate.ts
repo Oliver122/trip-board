@@ -17,6 +17,7 @@ const MIGRATION_FILES = [
   '0009_photobook.sql',
   '0010_image_traffic.sql',
   '0011_discord_notifications.sql',
+  '0012_longer_invite_codes.sql',
 ] as const
 
 export async function applyMigrations(pool: Pool): Promise<void> {

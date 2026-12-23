@@ -81,7 +81,7 @@ export function safeNextPath(input: string | null | undefined): string {
   return value
 }
 
-const inviteCodePattern = /^\/join\/([A-Z0-9]{3}-[A-Z0-9]{4})$/
+const inviteCodePattern = /^\/join\/([A-Z0-9]{3}-(?:[A-Z0-9]{4}|[A-Z0-9]{8}))$/
 
 export function inviteCodeFromPath(path: string): string | null {
   return inviteCodePattern.exec(path)?.[1] ?? null
