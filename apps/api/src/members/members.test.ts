@@ -739,6 +739,16 @@ describe('members', () => {
             headers: writeHeaders(world.cookies[actor]),
           }),
       },
+      ...(['PUT', 'DELETE'] as const).map((method) => ({
+        name: `${method} /spots/:id/vote`,
+        expected: { owner: 204, planner: 204, visitor: 204, outsider: 404 },
+        run: (world: World, actor: Actor) =>
+          app.inject({
+            method,
+            url: `/spots/${world.spotId}/vote`,
+            headers: writeHeaders(world.cookies[actor]),
+          }),
+      })),
       {
         name: 'POST /trips/:id/plan',
         expected: { owner: 201, planner: 201, visitor: 403, outsider: 404 },

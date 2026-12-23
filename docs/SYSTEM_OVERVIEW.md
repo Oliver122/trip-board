@@ -53,7 +53,7 @@ flowchart LR
   ghcr -->|"pull by SHA"| proxy
 ```
 
-Planner adds a spot (`POST /trips/:id/spots`, `apps/api/src/spots/routes.ts:75`, `apps/api/src/spots/store.ts:224`):
+Planner adds a spot (`POST /trips/:id/spots`, `apps/api/src/spots/routes.ts:76`, `apps/api/src/spots/store.ts:231`):
 
 ```mermaid
 sequenceDiagram
@@ -122,9 +122,9 @@ Counts are the active rules and the _Known gaps_ bullets in each core file at th
 
 ### Spots
 
-- **Users can:** create, edit and delete spots (title, address, point, info, link), search addresses, paste a Google Maps link, switch between spots.
-- **Roles:** planner and above write; visitors read.
-- **Routes:** `GET` and `POST /trips/:id/spots`, `POST /trips/:id/spots/import`, `GET`, `PATCH`, `DELETE /spots/:id`, `GET /geocode/search`, `GET /geocode/reverse`, `POST /trips/:id/places/from-link`.
+- **Users can:** create, edit and delete spots (title, address, point, info, link), search addresses, paste a Google Maps link, switch between spots. Every member can vote for the spots they want to visit (*I want to go*, step 83); the card and the panel show how many and who.
+- **Roles:** planner and above write; visitors read and vote.
+- **Routes:** `GET` and `POST /trips/:id/spots`, `POST /trips/:id/spots/import`, `GET`, `PATCH`, `DELETE /spots/:id`, `PUT`, `DELETE /spots/:id/vote`, `GET /geocode/search`, `GET /geocode/reverse`, `POST /trips/:id/places/from-link`.
 - **Touches:** kinds, home, images, planning, list, live, Nominatim, Google Maps.
 - **Core:** [`spots.md`](../requirements/core/spots.md) — 29 active rules, 3 Known gaps.
 
@@ -459,7 +459,7 @@ Sorted by severity, then category. _To verify_ means the finding depends on the 
 Topics of the review that did not need an issue row, each with the evidence that was read.
 
 - **Session and cookie settings:** the cookie is `HttpOnly`, `SameSite=Lax`, `Max-Age` 30 days and `Secure` when `NODE_ENV=production` and `WEB_ORIGIN` starts with `https://` (`apps/api/src/auth/cookies.ts:6`, `apps/api/src/auth/cookies.ts:76`); the token is 32 random bytes and only its SHA-256 hash is stored (`apps/api/src/auth/login.ts:38`); suspended users lose their session on the next request (`apps/api/src/auth/login.ts:250`); logout closes live streams (`apps/api/src/auth/routes.ts:193`). The live site gets an https origin only with `docs/HTTPS.md` (I-36).
-- **CSRF and origin checks:** every `POST`, `PATCH`, `PUT` and `DELETE` route compares `Origin` with `WEB_ORIGIN` (counted per route file: `apps/api/src/spots/routes.ts:76`, `apps/api/src/members/routes.ts:75`, `apps/api/src/admin/routes.ts:182`), requests without an `Origin` are refused, and `SameSite=Lax` backs it up (`C-AUTH-13`).
+- **CSRF and origin checks:** every `POST`, `PATCH`, `PUT` and `DELETE` route compares `Origin` with `WEB_ORIGIN` (counted per route file: `apps/api/src/spots/routes.ts:77`, `apps/api/src/members/routes.ts:75`, `apps/api/src/admin/routes.ts:182`), requests without an `Origin` are refused, and `SameSite=Lax` backs it up (`C-AUTH-13`).
 - **Cross-trip access, 404 versus 403:** a non-member gets 404 and a member with too low a role gets 403 from one guard, so trip ids of other people are not confirmed (`apps/api/src/trips/roles.ts:25`); isolation tests cover it (`apps/api/src/db/isolation-a.test.ts`, `apps/api/src/db/isolation-b.test.ts`); non-admins get 404 on `/admin/*` (`apps/api/src/auth/require-role.ts:27`).
 - **SSRF on URL image fetch and short-link resolve:** the image download resolves the host, refuses non-public addresses, pins the connection to the checked address and re-checks every redirect (`apps/api/src/images/web-fetch.ts:162`, `apps/api/src/images/web-fetch.ts:166`); the short-link resolver only ever requests two fixed hosts and accepts only Google Maps redirect targets (`apps/api/src/places/resolve.ts:13`, `apps/api/src/places/resolve.ts:43`). The pixel limit is pinned since step 44 (I-18).
 - **Image content sniffing and size:** the type comes from the bytes, not the name or header (`apps/api/src/images/sniff.ts:14`), the size cap is the uploader's own file limit, 10 MB by default (`apps/api/src/images/routes.ts:127`), the request body limit is set in `apps/api/src/app.ts:78`, and the image is re-encoded to WebP without metadata (`apps/api/src/images/process.ts:23`).
