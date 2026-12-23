@@ -496,7 +496,8 @@ CREATE TABLE blob_deletions (
   storage_key  text        NOT NULL,
   enqueued_at  timestamptz NOT NULL DEFAULT now(),
   attempts     integer     NOT NULL DEFAULT 0,
-  last_error   text
+  last_error   text,
+  next_try_at  timestamptz NOT NULL DEFAULT now()  -- later after each failure (step 78)
 );
 
 CREATE FUNCTION enqueue_blob_deletion() RETURNS trigger

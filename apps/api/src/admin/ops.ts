@@ -6,6 +6,7 @@ import {
 import type { Pool } from 'pg'
 import { readJobRuns, type JobRunRow } from '../housekeeping/runs.js'
 import type { HousekeepingJobs } from '../housekeeping/jobs.js'
+import { readWaitingDeletions } from '../images/worker.js'
 import { num } from './page.js'
 
 type OpsRange = (typeof opsRanges)[number]
@@ -21,7 +22,7 @@ export async function readOps(
   now: Date,
 ): Promise<AdminOps> {
   const dayCount = Number.parseInt(range, 10)
-  const [counters, runs] = await Promise.all([
+  const [counters, runs, waiting] = await Promise.all([
     pool.query<{
       day: string
       http_5xx: number
@@ -45,10 +46,12 @@ export async function readOps(
       [now, dayCount],
     ),
     readJobRuns(pool),
+    readWaitingDeletions(pool),
   ])
   const byJob = new Map(runs.map((run) => [run.job, run]))
   return {
     startedAt: startedAt.toISOString(),
+    waitingDeletions: { count: waiting.count, oldestAt: iso(waiting.oldestAt) },
     days: counters.rows.map((row) => ({
       day: row.day,
       http5xx: row.http_5xx,

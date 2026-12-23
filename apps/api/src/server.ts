@@ -20,9 +20,14 @@ export async function start() {
   const limiter =
     config.NODE_ENV === 'test' ? new RequestLimiter(Infinity) : undefined
   const app = await buildApp(pool, { config, storage, limiter })
-  const stopHousekeeping = startHousekeeping(pool, storage, () => new Date(), {
-    url: config.ADMIN_DISCORD_WEBHOOK_URL,
-  })
+  const stopHousekeeping = startHousekeeping(
+    pool,
+    storage,
+    () => new Date(),
+    { url: config.ADMIN_DISCORD_WEBHOOK_URL },
+    // The e2e suite checks the seeded overdue and never-run jobs (T-45-10).
+    config.NODE_ENV !== 'test',
+  )
 
   app.addHook('onClose', async () => {
     stopHousekeeping()
