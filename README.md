@@ -313,6 +313,8 @@ Logs go to the journal: `sudo journalctl CONTAINER_NAME=trip-board-api-1` (also 
 
 To roll back by hand, run `sudo trip-board-deploy <older sha> </dev/null` as `admin`. It starts that commit's images with the `compose.yaml` and `.env` already on the server, so it works only while `compose.yaml` is the same as in that commit; otherwise re-run the `deploy` job of that commit.
 
+Every night `trip-board-backup` sends an encrypted database dump and the new photos to a second bucket, once [`docs/BACKUP.md`](docs/BACKUP.md) is done. That guide also has the restore (`scripts/restore.sh`) and the drill.
+
 The **Uptime** workflow (`.github/workflows/uptime.yml`) checks `${WEB_ORIGIN}/api/health` every 15 minutes. After three failed tries it fails the run and posts once to the admin Discord webhook, with the status, the time and the commit from `/REVISION`. It posts again only after a green run. Two things to know: GitHub disables scheduled workflows after 60 days without repository activity, and a protection rule with required reviewers on `production` would block this workflow.
 
 The break-in that led to this setup is written up in [`docs/INCIDENT-2026-12-03.md`](docs/INCIDENT-2026-12-03.md).
