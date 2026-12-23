@@ -35,7 +35,9 @@ RUN pnpm --filter @tripboard/api deploy --prod --legacy /out \
     -prune -exec rm -rf {} +
 
 FROM node AS api
-ENV NODE_ENV=production API_HOST=0.0.0.0
+# R-67-06: glibc keeps freed photo buffers in its arenas, so the api crept
+# past its 384 MB after several 50 MP uploads. Large blocks go back to the OS.
+ENV NODE_ENV=production API_HOST=0.0.0.0 MALLOC_MMAP_THRESHOLD_=1048576
 # R-50-04: the base image lags behind Debian's security fixes. CI passes the
 # date, so the build cache cannot keep an old package set for longer than a day.
 ARG OS_UPDATES=unset

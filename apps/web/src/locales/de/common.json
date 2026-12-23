@@ -1269,5 +1269,27 @@
   },
   "mentions": {
     "listLabel": "Reisemitglieder zum Erwähnen"
+  },
+  "compress": {
+    "label": "Fotos komprimieren",
+    "hint": "Spart Speicher. Ausschalten, um Originale mit vollem Zoom zu behalten.",
+    "originalsSize": "Originale: {{size}}",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "zoom": {
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Volle Auflösung wird geladen",
+    "detailFailed": "Volle Auflösung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "loadFullDetail": "Volle Auflösung laden ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Foto",
+    "fullPicture": "Ganzes Bild",
+    "exitFullPicture": "Ganzes Bild beenden",
+    "downloadOriginal": "Original herunterladen ({{size}})"
   }
 }
