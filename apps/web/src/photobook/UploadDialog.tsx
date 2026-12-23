@@ -3,15 +3,23 @@ import { ErrorNotice } from '../components/notice'
 import { Button } from '../components/ui/button'
 import { Modal } from '../components/ui/modal'
 import { Switch } from '../components/ui/switch'
+import { CompressSwitch, useCompressChoice } from '../images/compress'
 import { formatSize } from '../images/format'
 import { cn } from '../lib/utils'
 import type { UploadItem, Uploads } from './use-uploads'
 
 /** The review dialog of an upload (R-56-11). */
 export function UploadDialog({ uploads }: { uploads: Uploads }) {
+  // Mounted per opening, so *Compress photos* starts at the setting again.
+  return uploads.open ? <Review uploads={uploads} /> : null
+}
+
+function Review({ uploads }: { uploads: Uploads }) {
   const { t, i18n } = useTranslation()
-  if (!uploads.open) return null
   const { items, running, useLocations } = uploads
+  const [choice, setChoice] = useCompressChoice()
+  // Opened again during a run, the switch shows what that run is sending.
+  const compress = uploads.runCompress ?? choice
 
   const ready = items.filter((item) => item.status === 'ready')
   const withLocation = useLocations
@@ -60,7 +68,7 @@ export function UploadDialog({ uploads }: { uploads: Uploads }) {
               uploads.reading ||
               ready.length === 0
             }
-            onClick={uploads.start}
+            onClick={() => uploads.start(compress)}
           >
             {t('photobook.upload.start')}
           </Button>
@@ -93,6 +101,14 @@ export function UploadDialog({ uploads }: { uploads: Uploads }) {
             >
               {t('photobook.upload.useLocations')}
             </Switch>
+            <CompressSwitch
+              checked={compress}
+              onChange={setChoice}
+              disabled={running}
+              files={items
+                .filter((item) => item.status !== 'skipped')
+                .map((item) => item.file)}
+            />
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
               {items.map((item) => (
                 <li

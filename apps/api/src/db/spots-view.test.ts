@@ -44,7 +44,7 @@ describe.skipIf(!hasDb)('view helpers', () => {
     expect(quota).toMatchObject({
       userId: seedIds.users.sven,
       maxImages: 100,
-      maxBytes: 209715200,
+      maxBytes: 2147483648,
       hasOverride: false,
       usedImages: 2,
       usedBytes: Number(photos.rows[0]?.bytes),
