@@ -139,7 +139,7 @@ sudo docker compose down                    # the OLD stack. No -v!
 
 This stops the old Postgres and MinIO containers and keeps their volumes. (Skip it if `docker compose ps` shows nothing.)
 
-Now merge the pull request. The `image` job pushes the two images, then the `deploy` job runs. If the merge already happened, re-run the `deploy` job of the latest `main` run. Watch the job log: the deploy script prints the step it is in (login, pull, verify, migrate, install, start) and names the one that fails.
+Now merge the pull request. The `image` job pushes the two images, then the `deploy` job runs. If the merge already happened, re-run the `deploy` job of the latest `main` run. Watch the job log: the deploy script names the step that fails (login, pull, verify, dump, migrate, install, start).
 
 **Check**, on the server:
 
@@ -194,6 +194,7 @@ The deploy script stops at the failing step and names it. Before its `start` ste
 | --- | --- | --- |
 | `login` or `pull` | wrong or expired `GHCR_READ_TOKEN`, or the image of that commit was not pushed | check the token has `read:packages` and can see the package; wait for the `image` job |
 | `verify` | `compose.yaml` does not match the image's label | re-run the `deploy` job of the same commit, not a newer or older file |
+| `dump` | the database could not be saved: the disk is full, or Postgres does not start | `df -h /var/lib/trip-board`, `sudo docker logs trip-board-postgres-1`; nothing was migrated |
 | `migrate` | wrong database password | run `ALTER USER` (below), or set `POSTGRES_PASSWORD` to the old password and re-run the `deploy` job |
 | `start` | port 80 is taken | `sudo ss -tlnp \| grep ':80 '`, stop what holds it |
 
@@ -235,3 +236,70 @@ Two things can still stop the old API from working:
 - **A migration that already ran.** The volumes are the same, so the data is the same, but the old code may not understand a newer schema. Then restore `/root/move-backup/tripboard.dump` with `pg_restore --clean` (ask first: it overwrites newer data).
 
 Do not delete the old tree until the container setup has run for a few days.
+
+## 8. Go back after a bad migration
+
+Each deploy saves the database just before its migrations, in `/var/lib/trip-board/dumps/<time>-<commit running before>.dump` (UTC time, readable by root only). The last 5 are kept. They lie on the same disk as the database, so they help against a bad release and not against a lost server.
+
+### Update the deploy script once
+
+A deploy does not update `/usr/local/bin/trip-board-deploy`. Until you replace it by hand, **no dump is made**. From a checkout of `main` with step 69:
+
+```bash
+scp -i ~/.ssh/trip-board-admin deploy/trip-board-deploy admin@<host>:trip-board-deploy.new
+ssh -i ~/.ssh/trip-board-admin admin@<host> \
+  'sudo install -o root -g root -m 0755 trip-board-deploy.new /usr/local/bin/trip-board-deploy && rm trip-board-deploy.new'
+```
+
+**Check:** after the next deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump, and this lists its tables:
+
+```bash
+sudo cat /var/lib/trip-board/dumps/<name>.dump | sudo docker exec -i trip-board-postgres-1 pg_restore --list | head -30
+```
+
+### Restore
+
+Use this when a migration succeeded but removed or changed the wrong data. When a migration failed, it was rolled back and there is nothing to restore. When only the code is bad, start the earlier commit without a restore.
+
+**What is lost:** everything written since that deploy: trips, spots, plans, comments, photos, new users and logins. Photos deleted since then come back as entries without their file. Tell people first, and let nobody merge to `main` until you are done.
+
+1. Log in as `admin` and choose the dump the bad deploy made. Its name ends with the commit you go back to.
+
+   ```bash
+   cd /opt/trip-board
+   sudo ls -l /var/lib/trip-board/dumps
+   dump=/var/lib/trip-board/dumps/<name>.dump
+   ```
+
+2. Stop the API and restore. The dump goes into a new database, which then takes the place of the changed one. If a command fails, the ones after it do not run and the changed database is still in place.
+
+   <!-- restore:start (scripts/image-restore.sh runs this block in CI) -->
+
+   ```bash
+   stack() { sudo docker compose --env-file .env --env-file IMAGE_TAG "$@"; }
+   stack stop api &&
+     stack exec -T postgres dropdb -U tripboard --if-exists tripboard_restored &&
+     stack exec -T postgres createdb -U tripboard -T template0 tripboard_restored &&
+     sudo cat "$dump" | stack exec -T postgres pg_restore -U tripboard -d tripboard_restored --exit-on-error &&
+     stack exec -T postgres psql -U tripboard -d postgres -v ON_ERROR_STOP=1 -1 \
+       -c 'ALTER DATABASE tripboard RENAME TO tripboard_bad' \
+       -c 'ALTER DATABASE tripboard_restored RENAME TO tripboard'
+   ```
+
+   <!-- restore:end -->
+
+3. Start the earlier commit: re-run the `deploy` job of its run on `main`. If `compose.yaml` did not change since, this does the same on the server:
+
+   ```bash
+   sudo trip-board-deploy <commit from the dump's name> </dev/null
+   ```
+
+   Do not start the bad commit again: its migration would run again.
+
+4. **Check:** `curl -s http://127.0.0.1/api/health` answers `{"status":"ok","db":"ok"}` (with HTTPS on, use the public address), and the lost data is there.
+5. Take the bad migration out of `dev` or correct it before the next release candidate is merged.
+6. The changed database is kept as `tripboard_bad`, so you can still copy single rows out of it. Delete it when you are sure; a second restore needs the name to be free:
+
+   ```bash
+   sudo docker exec trip-board-postgres-1 dropdb -U tripboard tripboard_bad
+   ```

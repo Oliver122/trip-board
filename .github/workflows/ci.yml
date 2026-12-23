@@ -454,6 +454,9 @@ jobs:
       # T-67-05: two 50-megapixel originals within the api's 384 MB.
       - name: Check the memory of photo processing
         run: bash scripts/image-memory.sh
+      # T-69-02: a deploy's dump brings the data back as docs/SERVER_MOVE.md says.
+      - name: Restore the dump of a deploy
+        run: bash scripts/image-restore.sh
       # Only after the scan and the smoke test passed, and only on main.
       - name: Log in to GHCR
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
