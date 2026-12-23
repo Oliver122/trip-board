@@ -3,8 +3,8 @@
 **Goal:** Request limits count the right caller, one upload cannot use up the API's memory, the web app's pages carry security headers, and invite codes are too long to guess.
 **Depends on:** 62
 **Result:** the app works as before; `curl -I` of `/` shows a `Content-Security-Policy`, and a new invite code reads `XXX-XXXXXXXX`
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-14, C-LIVE-07, C-MEMB-16, C-IMG-02, C-OPS-78, C-MEMB-11
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: the key and the exemption of the global rate limit; the address grouping of the global and join limits; the pixel limit and the queue of image processing; the headers of the pages nginx serves; the length of new invite codes.
@@ -18,8 +18,8 @@
 | R-63-03 | Wherever a limit is keyed by IP address (global limit and join limit), an IPv6 address counts as its `/64` prefix. An IPv4 address, also when written as `::ffff:a.b.c.d`, counts as itself. |
 | R-63-04 | An uploaded or downloaded image may have at most 50,331,648 pixels (8192 × 6144). A larger one answers 415 `unsupported_media`, stores nothing and does not count against the upload rate limit, like a file that fails to decode (R-44-07). |
 | R-63-05 | The API processes at most one image at a time; further uploads wait in order. A failed image does not stop the ones after it. |
-| R-63-06 | Every page and static file nginx serves itself (`/`, app paths, `/join/:code` for people, `/assets/*`, `/REVISION`) carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Content-Security-Policy` with `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' '<sha256 of the inline theme script>'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tiles.openfreemap.org https://upload.wikimedia.org https://cdn.discordapp.com; connect-src 'self' https://tiles.openfreemap.org; font-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:`. Both the plain and the TLS server send them. Responses passed on from the API keep the API's headers and none appears twice. |
-| R-63-07 | Under that policy the production build has no CSP violation: the map and its worker load, the theme is set before the first paint and Discord avatars show. |
+| R-63-06 | Every page and static file nginx serves itself (`/`, app paths, `/join/:code` for people, `/assets/*`, `/REVISION`) carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Content-Security-Policy` with `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' '<sha256 of the inline theme script>'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tiles.openfreemap.org https://upload.wikimedia.org https://cdn.discordapp.com; connect-src 'self' https://tiles.openfreemap.org https://upload.wikimedia.org https://cdn.discordapp.com; font-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:`. The image hosts are in `connect-src` too, because `sw.js` fetches images itself. Both the plain and the TLS server send them. Responses passed on from the API keep the API's headers and none appears twice. |
+| R-63-07 | Under that policy the production build has no CSP violation: the map and its worker load, the theme is set before the first paint and Discord avatars show. The web app therefore runs Zod without its `eval` path. |
 | R-63-08 | A new invite code is `XXX-` plus 8 random Crockford characters. Codes with 4 characters that already exist keep working until they expire: the API, the database constraint (new migration), `next=` handling at sign-up, the nginx join location and the dev join preview accept exactly 4 or 8. |
 
 ## Core changes
