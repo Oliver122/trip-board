@@ -3,8 +3,8 @@
 **Goal:** Agents read less to plan a step, and the documents you pick work from do not list solved problems.
 **Depends on:** 30, 37, 66
 **Result:** INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63".
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-41, C-OPS-40, C-OPS-42, C-OPS-47, C-OPS-09
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: How INDEX.md is written, what /req-new reads, a link between steps and issues, and the outdated statements named above.
