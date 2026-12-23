@@ -62,6 +62,7 @@ export function buildPlanScene({
           spotId: stop.spotId,
           title: stop.title,
           stopNumber: stop.stopNumber,
+          colorIndex: stop.colorIndex,
           lng: spot.lng,
           lat: spot.lat,
         },

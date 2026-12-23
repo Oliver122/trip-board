@@ -1,6 +1,5 @@
 import {
   defaultSpotListQuery,
-  normalizePlanDraft,
   normalizeSpotLink,
   planEntrySchema,
   type CreatePlanEntryInput,
@@ -19,8 +18,14 @@ import { useConfirm } from '../components/ui/confirm'
 import { activeLocale } from '../i18n'
 import { boundsForPoints } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
-import { ConflictDialog, type ConflictRow } from '../live/ConflictDialog'
+import { ConflictDialog } from '../live/ConflictDialog'
 import { EntryDialog } from '../plan/EntryDialog'
+import {
+  draftFromEntry,
+  emptyDraft,
+  planConflictRows,
+  writeBody,
+} from '../plan/entry-draft'
 import {
   addPlanSpot,
   createPlanEntry,
@@ -593,62 +598,6 @@ function toMapSpots(spots: Spot[]): MapSpot[] {
 function blank(value: string): string | null {
   const trimmed = value.trim()
   return trimmed.length === 0 ? null : trimmed
-}
-
-function emptyDraft(type: PlanEntryType): PlanDraft {
-  return {
-    type,
-    title: '',
-    startDate: '',
-    endDate: null,
-    startTime: null,
-    endTime: null,
-    info: null,
-  }
-}
-
-function draftFromEntry(entry: PlanEntry): PlanDraft {
-  return {
-    type: entry.type,
-    title: entry.title,
-    startDate: entry.startDate,
-    endDate: entry.endDate,
-    startTime: entry.startTime,
-    endTime: entry.endTime,
-    info: entry.info,
-  }
-}
-
-function planConflictRows(
-  t: (key: string) => string,
-  mine: CreatePlanEntryInput,
-  theirs: PlanEntry,
-): ConflictRow[] {
-  const pairs: Array<[string, string, string]> = [
-    [t('schedule.fieldTitle'), mine.title, theirs.title],
-    [t('schedule.startDate'), mine.startDate ?? '', theirs.startDate],
-    [t('schedule.endDate'), mine.endDate ?? '', theirs.endDate ?? ''],
-    [t('schedule.startTime'), mine.startTime ?? '', theirs.startTime ?? ''],
-    [t('schedule.endTime'), mine.endTime ?? '', theirs.endTime ?? ''],
-    [t('schedule.info'), mine.info ?? '', theirs.info ?? ''],
-  ]
-  return pairs
-    .filter(([, left, right]) => left !== right)
-    .map(([label, left, right]) => ({ label, mine: left, theirs: right }))
-}
-
-function writeBody(draft: PlanDraft): CreatePlanEntryInput {
-  const normalized = normalizePlanDraft(draft)
-  return {
-    type: normalized.type,
-    title: normalized.title,
-    startDate: normalized.startDate,
-    endDate: normalized.endDate,
-    startTime: normalized.startTime,
-    endTime: normalized.endTime,
-    info: normalized.info,
-    ...(normalized.type === 'single' ? { date: normalized.startDate } : {}),
-  }
 }
 
 function reorderLocally(entry: PlanEntry, linkIds: string[]): PlanEntry {

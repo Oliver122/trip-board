@@ -338,7 +338,20 @@
     "movedTo": "Verschoben nach {{day}}, Stopp {{stop}}",
     "movedToAnyDay": "Verschoben nach {{entry}}, ohne Tag",
     "moveError": "Der Besuch konnte nicht verschoben werden.",
-    "dropHere": "Auf {{day}} ablegen"
+    "dropHere": "Auf {{day}} ablegen",
+    "color": "Farbe",
+    "colorAuto": "Automatisch",
+    "colorNames": {
+      "1": "Rot",
+      "2": "Orange",
+      "3": "Ocker",
+      "4": "Grün",
+      "5": "Petrol",
+      "6": "Blau",
+      "7": "Lila",
+      "8": "Pink"
+    },
+    "colorMarker": "Farbe: {{color}}"
   },
   "members": {
     "title": "Mitglieder",

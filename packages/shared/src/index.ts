@@ -222,9 +222,12 @@ export {
   addPlanSpotSchema,
   createPlanEntrySchema,
   normalizePlanDraft,
+  isPlanEntryColor,
   outsideVisitMessage,
   patchPlanEntrySchema,
   patchPlanSpotSchema,
+  planEntryColorCount,
+  planEntryColorSchema,
   planEntryErrors,
   planEntrySchema,
   planEntryTypeSchema,
@@ -243,10 +246,12 @@ export type {
   CreatePlanEntry,
   CreatePlanEntryInput,
   PatchPlanEntry,
+  PatchPlanEntryInput,
   PatchPlanSpot,
   PatchPlanSpotInput,
   PlanDraft,
   PlanEntry,
+  PlanEntryColor,
   PlanEntryType,
   PlanEntryUpdate,
   PlanLink,
@@ -254,7 +259,12 @@ export type {
   SpotDetail,
   SpotPlan,
 } from './plans.js'
-export { colorIndexFor, dayColorCount, planDays } from './plan-days.js'
+export {
+  colorIndexFor,
+  dayColorCount,
+  entryColorIndex,
+  planDays,
+} from './plan-days.js'
 export type { PlanDay, PlanDays, PlanStop } from './plan-days.js'
 export {
   activeFilterCount,

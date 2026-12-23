@@ -34,6 +34,7 @@ const entry: PlanEntry = {
   info: null,
   sortOrder: 0,
   outsideTripDates: false,
+  color: null,
   home: null,
   spots: [
     { ...day(1, 1, '2026-04-12'), visitTime: '09:00' },

@@ -6,7 +6,7 @@ import {
   type AddPlanSpotInput,
   type CreatePlanEntryInput,
   type PatchPlanSpotInput,
-  type PatchPlanEntry,
+  type PatchPlanEntryInput,
   type PlanEntry,
   type PlanEntryUpdate,
   type PlanLink,
@@ -35,7 +35,7 @@ export async function createPlanEntry(
 
 export async function updatePlanEntry(
   entryId: string,
-  body: PatchPlanEntry,
+  body: PatchPlanEntryInput,
   expectedUpdatedAt?: string,
 ): Promise<PlanEntryUpdate> {
   return requestJson(`/api/plan/${entryId}`, planEntryUpdateSchema, {

@@ -21,6 +21,7 @@ const entry: PlanEntry = {
   info: null,
   sortOrder: 0,
   outsideTripDates: false,
+  color: null,
   home: null,
   spots: [
     {
@@ -44,10 +45,10 @@ const entry: PlanEntry = {
   ],
 }
 
-function renderList() {
+function renderList(entries: PlanEntry[] = [entry]) {
   render(
     <ScheduleList
-      entries={[entry]}
+      entries={entries}
       spots={[]}
       canEdit
       selectedId={null}
@@ -238,5 +239,22 @@ describe('schedule day groups', () => {
     // the untimed visit of day 1 is alone in its untimed list
     fireEvent.click(screen.getByTestId(`row-menu-${untimed?.id}`))
     expect(screen.queryByTestId(`move-up-${untimed?.id}`)).toBeNull()
+  })
+})
+
+describe('schedule entry colour', () => {
+  beforeEach(async () => {
+    cleanup()
+    await i18n.changeLanguage('en')
+  })
+
+  it('T-64-10 a coloured entry has a named marker, an uncoloured one none', () => {
+    renderList([{ ...entry, color: 6 }])
+    const marker = screen.getByTestId(`entry-color-marker-${entry.id}`)
+    expect(marker).toHaveTextContent('Colour: Blue')
+    expect(marker.style.background).toContain('var(--day-6)')
+    cleanup()
+    renderList()
+    expect(screen.queryByTestId(`entry-color-marker-${entry.id}`)).toBeNull()
   })
 })

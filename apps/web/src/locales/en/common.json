@@ -338,7 +338,20 @@
     "movedTo": "Moved to {{day}}, stop {{stop}}",
     "movedToAnyDay": "Moved to {{entry}}, any day",
     "moveError": "The visit could not be moved.",
-    "dropHere": "Drop on {{day}}"
+    "dropHere": "Drop on {{day}}",
+    "color": "Colour",
+    "colorAuto": "Automatic",
+    "colorNames": {
+      "1": "Red",
+      "2": "Orange",
+      "3": "Ochre",
+      "4": "Green",
+      "5": "Teal",
+      "6": "Blue",
+      "7": "Purple",
+      "8": "Pink"
+    },
+    "colorMarker": "Colour: {{color}}"
   },
   "members": {
     "title": "Members",

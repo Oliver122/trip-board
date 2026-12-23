@@ -357,6 +357,7 @@ CREATE TABLE plan_entries (
   created_by  uuid            REFERENCES users(id) ON DELETE SET NULL,
   created_at  timestamptz     NOT NULL DEFAULT now(),
   updated_at  timestamptz     NOT NULL DEFAULT now(),
+  color       smallint        CONSTRAINT plan_entries_color_check CHECK (color IS NULL OR color BETWEEN 1 AND 8),
   UNIQUE (trip_id, id),
   CHECK (
     (type = 'single' AND (end_date IS NULL OR end_date = start_date)) OR

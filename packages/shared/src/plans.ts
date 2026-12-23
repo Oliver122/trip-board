@@ -15,6 +15,32 @@ export const outsideVisitMessage =
 
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/
 
+/**
+ * R-64-07: a plan entry's colour is null (automatic, the day colours) or the
+ * number 1..8 of a `--day-N` token.
+ */
+export const planEntryColorCount = 8
+
+export const planEntryColorSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(planEntryColorCount)
+  .nullable()
+
+export type PlanEntryColor = z.infer<typeof planEntryColorSchema>
+
+/** True for null or an integer 1..8 (R-64-07). */
+export function isPlanEntryColor(value: unknown): value is PlanEntryColor {
+  return (
+    value === null ||
+    (typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= planEntryColorCount)
+  )
+}
+
 export type PlanDraft = {
   type: PlanEntryType
   title: string
@@ -23,6 +49,8 @@ export type PlanDraft = {
   startTime: string | null
   endTime: string | null
   info: string | null
+  /** R-64-07: null = automatic, else 1..8. */
+  color: PlanEntryColor
 }
 
 export const planLinkSchema = z.object({
@@ -47,6 +75,7 @@ export const planEntrySchema = z.object({
   startTime: z.string().nullable(),
   endTime: z.string().nullable(),
   info: z.string().nullable(),
+  color: planEntryColorSchema,
   sortOrder: z.number().int(),
   updatedAt: z.string().optional(),
   outsideTripDates: z.boolean(),
@@ -125,6 +154,7 @@ export function normalizePlanDraft(draft: PlanDraft): PlanDraft {
     startTime: cleanTime(draft.startTime),
     endTime: cleanTime(draft.endTime),
     info: cleanInfo(draft.info),
+    color: draft.color,
   }
 }
 
@@ -177,6 +207,7 @@ const createShape = z.object({
   startTime: z.string().nullable().optional(),
   endTime: z.string().nullable().optional(),
   info: z.string().nullable().optional(),
+  color: z.unknown().optional(),
 })
 
 type CreateInput = z.infer<typeof createShape>
@@ -198,6 +229,7 @@ function draftFromCreate(data: CreateInput): PlanDraft {
     startTime: data.startTime ?? null,
     endTime: data.endTime ?? null,
     info: data.info ?? null,
+    color: isPlanEntryColor(data.color) ? data.color : null,
   })
 }
 
@@ -223,6 +255,9 @@ export const createPlanEntrySchema = createShape
     ) {
       issue(ctx, 'startDate', 'invalid')
       return
+    }
+    if (data.color !== undefined && !isPlanEntryColor(data.color)) {
+      issue(ctx, 'color', 'invalid')
     }
     const errors = planEntryErrors(draftFromCreate(data))
     for (const [key, message] of Object.entries(errors)) {
@@ -273,9 +308,14 @@ export const patchPlanEntrySchema = z
     endTime: z.string().nullable().optional(),
     info: z.string().nullable().optional(),
     sortOrder: z.number().int().nonnegative().optional(),
+    color: z.unknown().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.color !== undefined && !isPlanEntryColor(data.color)) {
+      issue(ctx, 'color', 'invalid')
+    }
     if (
+      data.color === undefined &&
       data.title === undefined &&
       data.date === undefined &&
       data.startDate === undefined &&
@@ -308,8 +348,14 @@ export const patchPlanEntrySchema = z
       issue(ctx, 'startDate', 'invalid')
     }
   })
+  .transform(({ color, ...rest }) => ({
+    ...rest,
+    /** undefined keeps the colour, null clears it (R-64-07). */
+    color: color as PlanEntryColor | undefined,
+  }))
 
 export type PatchPlanEntry = z.infer<typeof patchPlanEntrySchema>
+export type PatchPlanEntryInput = z.input<typeof patchPlanEntrySchema>
 
 export const addPlanSpotSchema = z
   .object({

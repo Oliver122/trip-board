@@ -1,4 +1,9 @@
-import type { PlanDays, PlanEntry, PlanLink } from '@tripboard/shared'
+import {
+  entryColorIndex,
+  type PlanDays,
+  type PlanEntry,
+  type PlanLink,
+} from '@tripboard/shared'
 
 export type DayRow = {
   link: PlanLink
@@ -40,7 +45,12 @@ export function dayGroups(entry: PlanEntry, planned: PlanDays): DayGroup[] {
       return link ? [{ link, stopNumber: stop.stopNumber }] : []
     })
     if (rows.length > 0) {
-      groups.push({ date: day.date, colorIndex: day.colorIndex, rows })
+      groups.push({
+        date: day.date,
+        // R-64-09: inside an entry its own colour, never the day's chosen one.
+        colorIndex: entryColorIndex(entry, day.autoColorIndex),
+        rows,
+      })
     }
   }
   const any = planned.anyDay[entry.id] ?? []

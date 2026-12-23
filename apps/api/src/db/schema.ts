@@ -14,6 +14,7 @@ import {
   pgTable,
   pgView,
   primaryKey,
+  smallint,
   text,
   time,
   timestamp,
@@ -489,6 +490,7 @@ export const planEntries = pgTable(
     }),
     createdAt: timestamps.createdAt,
     updatedAt: timestamps.updatedAt,
+    color: smallint('color'),
   },
   (table) => [
     unique('plan_entries_trip_id_id_key').on(table.tripId, table.id),
@@ -497,6 +499,10 @@ export const planEntries = pgTable(
       sql`char_length(btrim(${table.title})) BETWEEN 1 AND 120`,
     ),
     check('plan_entries_info_check', sql`char_length(${table.info}) <= 2000`),
+    check(
+      'plan_entries_color_check',
+      sql`${table.color} IS NULL OR ${table.color} BETWEEN 1 AND 8`,
+    ),
     check(
       'plan_entries_type_dates_check',
       sql`(${table.type} = 'single' AND (${table.endDate} IS NULL OR ${table.endDate} = ${table.startDate})) OR (${table.type} = 'bucket' AND ${table.endDate} IS NOT NULL AND ${table.endDate} >= ${table.startDate})`,

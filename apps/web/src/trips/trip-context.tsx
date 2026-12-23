@@ -39,6 +39,8 @@ export type PlanMapStop = {
   spotId: string
   title: string
   stopNumber: number
+  /** R-64-10: 0..7, its entry's chosen colour, else the day's automatic one. */
+  colorIndex: number
   lng: number
   lat: number
 }
@@ -49,7 +51,10 @@ export type PlanMapDay = {
   date: string
   /** Localised short day, e.g. "Mon 13 Apr" / "Mo., 13. Apr.". */
   label: string
-  /** 0..7, picks `dayColor` / `--day-N`. */
+  /**
+   * 0..7, picks `dayColor` / `--day-N` for the line and the card: a chosen
+   * colour shared by all its stops, else the automatic one (R-64-10).
+   */
   colorIndex: number
   /** Stops with coordinates, in day order. */
   stops: PlanMapStop[]

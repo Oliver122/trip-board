@@ -264,6 +264,19 @@ export function ScheduleList({
                   onClick={() => onSelect(entry.id)}
                 >
                   <span className="block font-semibold">
+                    {entry.color != null ? (
+                      <span
+                        data-testid={`entry-color-marker-${entry.id}`}
+                        className="mr-2 inline-block size-3 rounded-full align-baseline"
+                        style={{ background: dayColorVar(entry.color - 1) }}
+                      >
+                        <span className="sr-only">
+                          {t('schedule.colorMarker', {
+                            color: t(`schedule.colorNames.${entry.color}`),
+                          })}
+                        </span>
+                      </span>
+                    ) : null}
                     {entry.title}
                     {home ? (
                       <span className="ml-2 font-normal text-muted">

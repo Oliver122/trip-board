@@ -13,6 +13,7 @@ const base = {
   info: null,
   sortOrder: 0,
   outsideTripDates: false,
+  color: null,
   home: null,
 }
 const link = {

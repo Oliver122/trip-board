@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { FieldError } from '../components/notice'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../spots/Dialog'
+import { ColorPicker } from './ColorPicker'
 import { clearedVisitCount } from './dates'
 
 const inputClass =
@@ -47,6 +48,7 @@ export function EntryDialog({
   const [startTime, setStartTime] = useState(initial.startTime ?? '')
   const [endTime, setEndTime] = useState(initial.endTime ?? '')
   const [info, setInfo] = useState(initial.info ?? '')
+  const [color, setColor] = useState<PlanDraft['color']>(initial.color)
   const [confirming, setConfirming] = useState(false)
   const deleteRef = useRef<HTMLDivElement>(null)
   const refocusDelete = useRef(false)
@@ -68,6 +70,7 @@ export function EntryDialog({
     startTime: startTime || null,
     endTime: endTime || null,
     info: info || null,
+    color,
   })
   const errors = planEntryErrors(draft)
   const cleared =
@@ -169,6 +172,8 @@ export function EntryDialog({
               className={inputClass}
             />
           </FieldError>
+
+          <ColorPicker value={color} onChange={setColor} />
 
           {cleared > 0 ? (
             <p role="status" data-testid="clear-warning">

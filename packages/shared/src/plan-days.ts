@@ -11,6 +11,8 @@ export type PlanStop = {
   visitTime: string | null
   /** 1-based position inside its day. */
   stopNumber: number
+  /** R-64-10: 0..7, the entry's chosen colour, else the day's automatic one. */
+  colorIndex: number
 }
 
 export type PlanDay = {
@@ -18,8 +20,13 @@ export type PlanDay = {
   date: string
   /** 1-based day of the trip (from the trip start, else the first dated visit). */
   dayNumber: number
-  /** 0..7, `(dayNumber - 1) mod 8`. */
+  /**
+   * 0..7: the chosen colour shared by the entries of all its stops, else
+   * `autoColorIndex` (R-64-10).
+   */
   colorIndex: number
+  /** 0..7, `(dayNumber - 1) mod 8`; never changed by a chosen colour. */
+  autoColorIndex: number
   stops: PlanStop[]
 }
 
@@ -66,10 +73,15 @@ export function planDays(
     const candidates = byDate.get(date) ?? []
     candidates.sort(compareStops)
     const dayNumber = origin ? daysBetween(origin, date) + 1 : 1
+    const autoColorIndex = colorIndexFor(dayNumber)
+    const chosen = new Set(candidates.map(({ entry }) => entry.color ?? null))
+    const [shared] = [...chosen]
     return {
       date,
       dayNumber,
-      colorIndex: colorIndexFor(dayNumber),
+      colorIndex:
+        chosen.size === 1 && shared != null ? shared - 1 : autoColorIndex,
+      autoColorIndex,
       stops: candidates.map(({ link, entry }, index) => ({
         linkId: link.id,
         entryId: entry.id,
@@ -77,10 +89,19 @@ export function planDays(
         title: link.title,
         visitTime: link.visitTime,
         stopNumber: index + 1,
+        colorIndex: entryColorIndex(entry, autoColorIndex),
       })),
     }
   })
   return { days, anyDay }
+}
+
+/** The entry's chosen colour as 0..7, else the given automatic one (R-64-09, R-64-10). */
+export function entryColorIndex(
+  entry: Pick<PlanEntry, 'color'>,
+  autoColorIndex: number,
+): number {
+  return entry.color != null ? entry.color - 1 : autoColorIndex
 }
 
 /** `(dayNumber - 1) mod 8`, also for days before the trip start. */
