@@ -3,8 +3,8 @@
 **Goal:** Planners can move one entry or the whole trip by a number of days without losing visit dates and times.
 **Depends on:** 10, 11, 12, 19, 46
 **Result:** In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order.
-**Core:** —
-**Status:** planned
+**Core:** C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Moving the whole trip by whole days from trip settings; keeping visits on the same day of an entry when that entry is moved; a preview before saving.
