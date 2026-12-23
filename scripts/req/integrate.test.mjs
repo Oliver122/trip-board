@@ -418,7 +418,7 @@ test('T-54-07 the worker command keeps its safety rules', () => {
       fileURLToPath(new URL(`../../${file}`, import.meta.url)),
       'utf8',
     )
-  const text = read('.claude/commands/req-integrate.md')
+  const text = read('.claude/skills/req-integrate/SKILL.md')
   for (const needle of [
     'Never push, never merge the pull request',
     'node_modules/.integrate/brief.md',
@@ -429,7 +429,10 @@ test('T-54-07 the worker command keeps its safety rules', () => {
     assert.ok(text.includes(needle), `missing ${needle}`)
   for (const line of text.split('\n'))
     if (/--admin|git add -A/.test(line)) assert.match(line, /never/i, line)
-  assert.match(read('.claude/commands/req-implement.md'), /Never merge a PR/)
+  assert.match(
+    read('.claude/skills/req-implement/SKILL.md'),
+    /Never merge a PR/,
+  )
 })
 
 const RC = 'rc-2026-12-23'

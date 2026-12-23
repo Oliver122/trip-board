@@ -67,3 +67,5 @@ New steps (from 31) have, after `## Requirements`:
 ```
 
 `Change` is `add`, `modify` or `remove`.
+
+The skills that write and build steps, `/req-new` and `/req-implement`, are in `.claude/skills/` and run in the Herdr desktop app. They read the step file template from `.claude/skills/req-new/template.md`.
