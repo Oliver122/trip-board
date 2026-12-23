@@ -86,7 +86,7 @@ export function SchedulePage() {
   const [conflict, setConflict] = useState<{
     current: PlanEntry
     updatedByName: string
-    body: CreatePlanEntryInput
+    body: CreatePlanEntryInput & { moveVisits?: boolean }
   } | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToastState] = useState<ToastMessage | null>(null)
@@ -403,10 +403,10 @@ export function SchedulePage() {
     return true
   }
 
-  async function save(draft: PlanDraft) {
+  async function save(draft: PlanDraft, moveVisits: boolean) {
     if (!dialog) return
     setSaving(true)
-    const body = writeBody(draft)
+    const body = { ...writeBody(draft), ...(moveVisits && { moveVisits }) }
     try {
       if (dialog.mode === 'create') await createPlanEntry(tripId, body)
       else await updatePlanEntry(dialog.entry.id, body, dialog.entry.updatedAt)
@@ -628,8 +628,8 @@ export function SchedulePage() {
           visits={dialog.mode === 'edit' ? dialog.entry.spots : []}
           saving={saving}
           onClose={() => setDialog(null)}
-          onSave={(draft) => {
-            void save(draft)
+          onSave={(draft, moveVisits) => {
+            void save(draft, moveVisits)
           }}
           onDelete={
             dialog.mode === 'edit'
