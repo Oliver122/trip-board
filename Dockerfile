@@ -72,7 +72,7 @@ ARG OS_UPDATES=unset
 RUN echo "OS updates: ${OS_UPDATES}" && apk upgrade --no-cache
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 # R-58-01: the site, the TLS server and the script that switches TLS on.
-COPY deploy/nginx/site.conf deploy/nginx/tls.conf deploy/nginx/cloudflare-origin-pull-ca.pem /etc/nginx/trip-board/
+COPY deploy/nginx/site.conf deploy/nginx/tls.conf deploy/nginx/cloudflare-origin-pull-ca.pem deploy/nginx/page-headers.conf /etc/nginx/trip-board/
 COPY --chmod=0755 deploy/nginx/40-trip-board-tls.sh /docker-entrypoint.d/
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 ARG REVISION=unknown

@@ -104,7 +104,7 @@ test('T-28-25 a used invite disappears from the open Members dialog and its link
   await expect(dialog.getByText('Each link works for one person')).toBeVisible()
   await dialog.getByRole('button', { name: 'Create' }).click()
   const code = (await dialog.getByTestId('invite-code').textContent()) ?? ''
-  expect(code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{4}$/)
+  expect(code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{8}$/)
   await expect(dialog.getByTestId('invite-card')).toHaveCount(1)
 
   const first = await browser.newContext()

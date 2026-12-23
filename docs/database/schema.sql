@@ -122,7 +122,7 @@ CREATE TRIGGER trips_updated_at BEFORE UPDATE ON trips
 CREATE TABLE trip_invites (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   trip_id     uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  code        text        NOT NULL UNIQUE CHECK (code ~ '^[A-Z0-9]{3}-[A-Z0-9]{4}$'),
+  code        text        NOT NULL UNIQUE CHECK (code ~ '^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$'),
   role        trip_role   NOT NULL DEFAULT 'visitor' CHECK (role IN ('planner', 'visitor')),
   created_by  uuid        REFERENCES users(id) ON DELETE SET NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),

@@ -4,7 +4,7 @@ export const inviteRoles = ['planner', 'visitor'] as const
 export const inviteRoleSchema = z.enum(inviteRoles)
 export type InviteRole = z.infer<typeof inviteRoleSchema>
 
-export const inviteCodePattern = /^[A-Z0-9]{3}-[A-Z0-9]{4}$/
+export const inviteCodePattern = /^[A-Z0-9]{3}-(?:[A-Z0-9]{4}|[A-Z0-9]{8})$/
 
 export const createInviteSchema = z
   .object({
