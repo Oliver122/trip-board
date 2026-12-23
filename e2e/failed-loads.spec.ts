@@ -30,7 +30,11 @@ test('T-73-03 a blocked map file leaves the list and an open draft alone', async
   await page.goto(japanTrip)
   const error = page.getByTestId('map-load-error')
   await expect(error).toContainText('The map could not be loaded.')
-  await page.screenshot({ path: 'test-results/73/map-1280.png' })
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(error).toBeInViewport()
+    await page.screenshot({ path: `test-results/73/map-${width}.png` })
+  }
 
   await page.getByTestId(`card-${fushimi}`).click()
   const panel = page.getByRole('dialog', { name: 'Edit spot' })
@@ -63,7 +67,11 @@ test('T-73-03 a blocked import file leaves the board and shows an error', async 
     'The import could not be loaded.',
   )
   await expect(page.getByTestId(`card-${fushimi}`)).toBeVisible()
-  await page.screenshot({ path: 'test-results/73/import-1280.png' })
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(dialog.getByRole('alert')).toBeInViewport()
+    await page.screenshot({ path: `test-results/73/import-${width}.png` })
+  }
   await expectNoSeriousViolations(page, 'import error')
 
   await dialog.getByRole('button', { name: 'Close' }).click()
