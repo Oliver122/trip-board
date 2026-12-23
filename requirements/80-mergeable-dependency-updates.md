@@ -3,8 +3,8 @@
 **Goal:** Small updates arrive in a pull request that can go green on its own, and big ones no longer block them.
 **Depends on:** 50, 65
 **Result:** The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-65, C-OPS-83
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Grouping in dependabot.yml, holding back TypeScript majors, showing Dependabot pull requests in req:status, and merging the small updates that are open now.
