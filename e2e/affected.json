@@ -526,6 +526,7 @@
     "scripts/ui-review/**",
     "scripts/deploy*.sh",
     "scripts/host-setup.sh",
+    "scripts/restore.sh",
     "scripts/write-deploy-env.sh",
     "scripts/image-smoke.sh",
     "scripts/image-memory.sh",
