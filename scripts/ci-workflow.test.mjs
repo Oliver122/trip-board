@@ -268,6 +268,8 @@ test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-5
   assert.ok(at('write-deploy-env.sh') < at('deploy.sh "$GITHUB_SHA"'))
   assert.ok(at('deploy.sh "$GITHUB_SHA"') < at('deploy-health.sh'))
   assert.match(j, /POSTGRES_PASSWORD: \$\{\{ secrets\.POSTGRES_PASSWORD \}\}/)
+  // R-79-05
+  assert.match(j, /API_DB_PASSWORD: \$\{\{ secrets\.API_DB_PASSWORD \}\}/)
   assert.match(
     j,
     /MINIO_ROOT_PASSWORD: \$\{\{ secrets\.MINIO_ROOT_PASSWORD \}\}/,

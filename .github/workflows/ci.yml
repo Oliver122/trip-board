@@ -533,6 +533,7 @@ jobs:
       DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
       AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      API_DB_PASSWORD: ${{ secrets.API_DB_PASSWORD }}
       MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
       GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
       ADMIN_DISCORD_IDS: ${{ vars.ADMIN_DISCORD_IDS }}

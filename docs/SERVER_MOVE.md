@@ -23,7 +23,7 @@ This is the runbook for step 50 ([`requirements/50-containers-and-locked-down-ho
    ```
 
 3. Collect the host key for CI: `ssh-keyscan -t ed25519 <host>`. Compare its fingerprint (`ssh-keygen -lf -`) with the one the server shows (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) before you trust it.
-4. Make two passwords for the containers, only with `A-Z a-z 0-9 . _ ~ -` (they go into a URL). Read step 3 first: for the database you may have to reuse the old one.
+4. Make two passwords for the containers and one for the API's database login, only with `A-Z a-z 0-9 . _ ~ -` (they go into a URL). Read step 3 first: for the database you may have to reuse the old one.
 5. In GitHub → Settings → Environments → **production**, set:
 
    | Name                     | Value                                                                     |
@@ -32,6 +32,7 @@ This is the runbook for step 50 ([`requirements/50-containers-and-locked-down-ho
    | `DEPLOY_SSH_PRIVATE_KEY` | the content of `~/.ssh/trip-board-deploy` (the private key; replace)      |
    | `DEPLOY_KNOWN_HOSTS`     | the `ssh-keyscan` line from step 1.3                                      |
    | `POSTGRES_PASSWORD`      | see step 3                                                                |
+   | `API_DB_PASSWORD`        | a third password, for the API's own database login (step 79)              |
    | `MINIO_ROOT_PASSWORD`    | a new password (MinIO takes the new root password when it starts)         |
    | `GHCR_READ_TOKEN`        | the token from step 1.1                                                   |
    | `S3_ACCESS_KEY`          | **the value the server uses today** (see step 3), or leave it unset if it is `tripboard` |
@@ -40,7 +41,7 @@ This is the runbook for step 50 ([`requirements/50-containers-and-locked-down-ho
 
 6. These are not used any more. Delete them **after** the move works (step 6): `DEPLOY_PATH`, `DATABASE_URL`, `S3_ENDPOINT`, `S3_SECRET_KEY`, `WEB_PORT`, `API_PORT`.
 
-**Check:** the `production` environment lists the seven values above. `GHCR_READ_TOKEN` is a secret.
+**Check:** the `production` environment lists the eight values above. `GHCR_READ_TOKEN` is a secret.
 
 ## 2. Back up Postgres and MinIO off the host
 
