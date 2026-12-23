@@ -25,13 +25,13 @@ A shared, map-first travel planning board: create a trip (e.g. *Japan 2026*), pi
 | 6 | Invite codes | **Expire after 7 days**; owner can regenerate/revoke any time |
 | 7 | Map scope | One trip, any number of areas: the map scope is a bounding box that **auto-expands to fit all spots** (+ padding) and can be adjusted manually |
 | 8 | Times | Specific times are **optional**; every spot and plan entry has a free-text **info** field (“opens at 12”, “closed Mondays”) |
-| 9 | Images | Uploads (also from a web address or Wikimedia Commons), stored in blob storage (S3-compatible). **Per-user quota** on image count and total MB |
+| 9 | Images | Uploads (also from a web address or Wikimedia Commons), stored in blob storage (S3-compatible). Compressed to 2048 px unless the user keeps originals (step 67). **Per-user quota** on image count and total MB |
 | 10 | Language | **English + German** via translation files |
 | 11 | Design | **Minimal**: neutral surfaces, category color only as accent |
 | 12 | Mobile | **Responsive** from day one; below 640 px a phone layout (bottom tab bar, one view per tab, fewer features) from step 38, with a *Low data* mode and an *Open in Google Maps* link on every spot |
 | 13 | Hosting | Not part of this plan. The app stays provider-agnostic (env-based config, Docker-friendly) |
 | 14 | Invite role | Owner picks the role per invite; **default visitor** |
-| 15 | Quotas | 100 images / 200 MB per user, 10 MB per file by default; the platform admin sets the per-file limit per user and as a platform default (1–50 MB, step 43). No trip-wide cap for now |
+| 15 | Quotas | 100 images / 2 GB per user, 25 MB per file by default (step 67); the platform admin sets the per-file limit per user and as a platform default (1–50 MB, step 43). No trip-wide cap for now |
 | 16 | Owners | **Exactly one owner** per trip, transferable |
 | 17 | Export | **CSV, PDF, iCal**. JSON / GPX / KML are not built |
 | 18 | Extras | Only what is built is described in this document; ideas that are not built are in §10 |
@@ -199,16 +199,18 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 - Expired/revoked/used codes show a friendly “ask the owner for a new link” page.
 
 ### 5.7 Image uploads & quotas
-- Images are sent to the API, checked (type, size), resized to max 2048 px, converted to WebP, then stored in blob storage. Only the object key + metadata go into Postgres.
+- Images are sent to the API, checked (type, size, at most 50,331,648 pixels), resized to max 2048 px, converted to WebP, then stored in blob storage. Only the object keys + metadata go into Postgres. Every normal view shows this 2048 px file.
+- **Compress or original** (step 67): *Compress photos* in *Account & settings* is on by default and keeps only the 2048 px file. It belongs to the account and applies on every device. The photobook's review dialog, the gallery's drop zone and the *Photos* section of add mode have a switch that starts at the setting and changes only that upload; off, the review dialog and add mode show the size of the originals. Photos uploaded uncompressed additionally keep the file byte for byte and, if the longest side is over 2048 px, a zoom file: full resolution, JPEG quality 90, upright, without GPS or other EXIF except an orientation tag. Photos uploaded before step 67 or compressed have no original.
 - **Per-user quota**: a platform default (set by admins) that an admin can override per user:
   - images (default **100**)
-  - bytes (default **200 MB**, counted after compression)
-  - largest file (default **10 MB** before compression, 1–50 MB; a per-user override and a platform default, step 43). The client checks it before sending and the error names the user's limit.
-- Photos from the web: a Wikimedia original or oversized thumbnail link is fetched as its 2048 px rendition (the image is resized to 2048 px anyway), and a Wikipedia / Commons `File:` page link is stored like a Commons suggestion, with credit and license (step 43).
+  - bytes (default **2 GB**, the sum of all stored files of a photo; a photo still counts as one image)
+  - largest file (default **25 MB** as uploaded, 1–50 MB; a per-user override and a platform default, step 43). The client checks it before sending and the error names the user's limit.
+- Photos from the web: a Wikimedia original or oversized thumbnail link is fetched as its 2048 px rendition (the image is resized to 2048 px anyway), and a Wikipedia / Commons `File:` page link is stored like a Commons suggestion, with credit and license (step 43). Everything added by link, from Commons, or dropped or pasted from a web page as a `data:` image is a web photo (step 67): it is always compressed, has no original, shows in its spot's gallery but not in the photobook, and never exists without a spot. A file or a pasted screenshot is the user's own photo.
+- **Viewer** (step 67): the photobook and the spot gallery share one full-screen viewer with *Previous* / *Next*. It zooms with the wheel, a pinch, a double click or tap, buttons and the keys `+`, `-` and `0`, up to 100 % (one photo pixel per CSS pixel of the largest file) or twice the fitted size; a zoomed photo is moved by dragging or with the arrow keys. The zoom file is loaded at the first zoom only; with low data only after *Load full detail*. *Full picture* (button and `F`) shows only the photo, with the controls over it fading after 3 s. The uploader, and nobody else, can *Download original*.
 - Usage shown in account settings and in the upload control (“42 / 100 images · 63 / 200 MB”).
 - Deleting an image or spot frees quota. Images of a deleted trip are removed by a cleanup job.
 - Upload rate limit per user (e.g. 30/min) on top of the quota.
-- **Photobook** (steps 47 and 56, `/trips/:id/photos`, tab after *Schedule*, in the phone's *More* sheet): photos that belong to the trip, not only to a spot (`images.spot_id` is nullable). Planners pick files with *Add photos* or drop them anywhere on the book, up to 50 at a time; the browser reads GPS and `DateTimeOriginal` with `exifr` and a review dialog shows them ("4 with location · 1 without") before the upload, which goes on when the dialog is closed. The switch *Use photo locations* (on by default, kept per device) turns GPS off. The server still strips all metadata from the stored file; the point (`lat`, `lng`, `place_source` `exif` or `manual`) and the camera's wall-clock `taken_at` live in the row. A photo within 150 m of a spot is linked to the nearest one and also shows in its gallery. The book has a cover (trip name, dates, counts, one photo), then one page per day and *No date*, each with a place line (spot title or "Near …"), large photos and the captions printed under them; a day bar jumps between the pages. A click on a photo opens a full-screen viewer that moves through the whole book, where planners edit the caption or delete the photo after a confirmation. The map is closed by default from 640 px and *Map* opens it next to or below the book. Planners see the number of photos without a place under the cover, with *Place on map* and *Pick a spot*. Every placed photo is a round thumbnail marker (clustered, draggable for planners). Low data shows placeholders with *Load photo* and *Load all*. Deleting a spot deletes its photos without a point of their own and keeps the others.
+- **Photobook** (steps 47 and 56, `/trips/:id/photos`, tab after *Schedule*, in the phone's *More* sheet): photos that belong to the trip, not only to a spot (`images.spot_id` is nullable). Planners pick files with *Add photos* or drop them anywhere on the book, up to 50 at a time; the browser reads GPS and `DateTimeOriginal` with `exifr` and a review dialog shows them ("4 with location · 1 without") before the upload, which goes on when the dialog is closed. The switch *Use photo locations* (on by default, kept per device) turns GPS off. The server still strips all metadata from the stored file; the point (`lat`, `lng`, `place_source` `exif` or `manual`) and the camera's wall-clock `taken_at` live in the row. A photo within 150 m of a spot is linked to the nearest one and also shows in its gallery. The book has a cover (trip name, dates, counts, one photo), then one page per day and *No date*, each with a place line (spot title or "Near …"), large photos and the captions printed under them; a day bar jumps between the pages. A click on a photo opens the full-screen viewer, which moves through the whole book and where planners edit the caption or delete the photo after a confirmation. Web photos are not part of the book (step 67). The map is closed by default from 640 px and *Map* opens it next to or below the book. Planners see the number of photos without a place under the cover, with *Place on map* and *Pick a spot*. Every placed photo is a round thumbnail marker (clustered, draggable for planners). Low data shows placeholders with *Load photo* and *Load all*. Deleting a spot deletes its photos without a point of their own, and its web photos, and keeps the others.
 
 ### 5.8 Internationalisation
 - `en` and `de` JSON files, namespaced keys (`board.addNew`, `spot.category`, …).
@@ -356,15 +358,16 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/geocode/reverse` | signed in | Nominatim reverse lookup, cached |
 | POST | `/trips/:id/places/from-link` | planner | Turn a Google Maps link into a place (20 a minute per user) |
 | GET | `/spots/:id/images` | visitor | A spot's images with signed file URLs |
-| POST | `/spots/:id/images` | planner | Upload one image (multipart `file`) |
+| POST | `/spots/:id/images` | planner | Upload one image (multipart `file`, optional `compress`, `fromWeb`) |
 | POST | `/spots/:id/images/from-url` | planner | Fetch an image from a web address and store it |
 | POST | `/spots/:id/images/from-commons` | planner | Store a Wikimedia Commons suggestion with credit |
 | GET | `/trips/:id/photo-suggestions` | planner | Commons photo suggestions around the `lat` and `lng` in the query |
-| GET | `/trips/:id/photos` | visitor | The photobook: every image of the trip |
-| POST | `/trips/:id/photos` | planner | Upload a photobook photo (multipart `file`, optional point, time, spot, caption) |
+| GET | `/trips/:id/photos` | visitor | The photobook: every image of the trip except web photos |
+| POST | `/trips/:id/photos` | planner | Upload a photobook photo (multipart `file`, optional point, time, spot, caption, `compress`, `fromWeb`) |
 | GET | `/images/:id` | visitor | One image with a signed file URL |
 | PATCH | `/images/:id` | planner | Place, move, link or caption an image |
 | DELETE | `/images/:id` | planner | Delete an image |
+| GET | `/images/:id/original` | visitor | Download the kept original; only the uploader gets it |
 | GET | `/images/:id/file` | signed URL | The image bytes; the signature in the query replaces the session (`file`) |
 | GET | `/admin/streams` | platform admin | Live streams open on this API process |
 | GET | `/admin/stats` | platform admin | Dashboard counts |
