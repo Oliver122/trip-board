@@ -1180,7 +1180,18 @@
     "card": "{{day}} · {{stops}}",
     "cardAction": "auf der Karte zeigen",
     "dayCards": "Tageskarten",
-    "hint": "Gib Besuchen einen Tag, um deine Route auf der Karte zu sehen"
+    "hint": "Gib Besuchen einen Tag, um deine Route auf der Karte zu sehen",
+    "popupLabel": "{{spot}} zum Plan hinzufügen",
+    "addTo": "Zu {{entry}} hinzufügen",
+    "addToDay": "Zu {{entry}}, {{day}} hinzufügen",
+    "moveTo": "Auf {{day}} verschieben",
+    "alreadyIn": "Schon in {{entry}}",
+    "openEntryHint": "Öffne einen Eintrag in der Liste, um diesen Ort hinzuzufügen.",
+    "noEntriesHint": "Lege zuerst einen Abschnitt oder Einzeltermin an.",
+    "added": "{{spot}} zu {{entry}} hinzugefügt",
+    "addedDay": "{{spot}} zu {{entry}}, {{day}} hinzugefügt",
+    "movedSpot": "{{spot}} auf {{day}} verschoben",
+    "closePopup": "Schließen"
   },
   "photobook": {
     "cluster": "{{count}} Fotos",

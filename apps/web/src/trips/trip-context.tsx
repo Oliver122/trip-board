@@ -23,6 +23,7 @@ import {
 import type { Category, KindMark } from '../components/category'
 import type { LngLatBounds } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
+import type { AddTarget } from '../plan/add-target'
 
 type MapDraft = {
   lng: number
@@ -71,6 +72,11 @@ export type PlanMapScene = {
   selectedLinkId: string | null
   /** R-46-09: the plan has entries but no visit has a date. */
   showHint: boolean
+  /**
+   * What the popup of a normal pin offers for a spot (R-64-01); absent for
+   * visitors, who get no popup.
+   */
+  add?: ((spotId: string) => AddTarget) | null
 }
 
 /** One placed photo on the photobook map (R-47-07). */
@@ -120,6 +126,8 @@ type MapHandlers = {
   onPlanStop?: (linkId: string, date: string) => void
   /** A day card was clicked, or Escape / the focused card ended the focus (R-46-07). */
   onFocusDay?: (date: string | null) => void
+  /** The popup's add / move button; true when it worked (R-64-05). */
+  onAddToPlan?: (spotId: string) => Promise<boolean>
   /** A photo marker was clicked (R-47-07). */
   onPhoto?: (id: string) => void
   /** A planner dropped a dragged photo marker (R-47-09). */

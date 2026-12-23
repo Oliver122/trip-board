@@ -36,8 +36,9 @@ import {
   reorderPlanSpots,
   updatePlanEntry,
 } from '../plan/client'
+import { addTarget } from '../plan/add-target'
 import { moveLink } from '../plan/day-groups'
-import { buildPlanScene } from '../plan/plan-scene'
+import { buildPlanScene, formatDayLabel } from '../plan/plan-scene'
 import { ScheduleList } from '../plan/ScheduleList'
 import {
   draftsEqual,
@@ -96,6 +97,7 @@ export function SchedulePage() {
   const [planError, setPlanError] = useState(false)
   const [focusedDate, setFocusedDate] = useState<string | null>(null)
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
   const [spotPanel, setSpotPanel] = useState<SpotPanelState | null>(null)
   const [spotSaving, setSpotSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
@@ -198,16 +200,37 @@ export function SchedulePage() {
   const plan = useMemo(
     () =>
       entries
-        ? buildPlanScene({
-            entries,
-            spots,
-            tripStart: trip.startDate,
-            locale: lang,
-            focusedDate,
-            selectedLinkId,
-          })
+        ? {
+            ...buildPlanScene({
+              entries,
+              spots,
+              tripStart: trip.startDate,
+              locale: lang,
+              focusedDate,
+              selectedLinkId,
+            }),
+            // R-64-01: planners get the add popup, visitors none.
+            add: canEdit
+              ? (spotId: string) =>
+                  addTarget({
+                    spotId,
+                    entries,
+                    openEntryId: selectedEntryId,
+                    focusedDate,
+                  })
+              : null,
+          }
         : null,
-    [entries, focusedDate, lang, selectedLinkId, spots, trip.startDate],
+    [
+      canEdit,
+      entries,
+      focusedDate,
+      lang,
+      selectedEntryId,
+      selectedLinkId,
+      spots,
+      trip.startDate,
+    ],
   )
   const scene = useMemo<MapScene>(
     () => ({
@@ -254,6 +277,7 @@ export function SchedulePage() {
       setFocusedDate(date)
     },
     onFocusDay: setFocusedDate,
+    onAddToPlan: (spotId) => addFromMap(spotId),
     onPlace: placing
       ? (lng, lat) => {
           void place(lng, lat)
@@ -327,6 +351,56 @@ export function SchedulePage() {
       return
     }
     setToast(t('schedule.saveError'))
+  }
+
+  /** R-64-05: the popup's button; true when the spot was added or moved. */
+  async function addFromMap(spotId: string): Promise<boolean> {
+    if (!entries || !canEdit) return false
+    const target = addTarget({
+      spotId,
+      entries,
+      openEntryId: selectedEntryId,
+      focusedDate,
+    })
+    if (target.kind !== 'add' && target.kind !== 'move') return false
+    const spotTitle = spots.find((spot) => spot.id === spotId)?.title ?? ''
+    let linkId: string
+    try {
+      if (target.kind === 'add') {
+        const link = await addPlanSpot(target.entryId, {
+          spotId,
+          ...(target.visitDate ? { visitDate: target.visitDate } : {}),
+        })
+        linkId = link.id
+      } else {
+        await movePlanSpot(target.entryId, target.linkId, {
+          visitDate: target.visitDate,
+        })
+        linkId = target.linkId
+      }
+      await refresh()
+    } catch (error) {
+      fail(error)
+      return false
+    }
+    const day = target.visitDate ? formatDayLabel(target.visitDate, lang) : null
+    setAnnouncement(
+      target.kind === 'move'
+        ? t('planMap.movedSpot', { spot: spotTitle, day })
+        : day
+          ? t('planMap.addedDay', {
+              spot: spotTitle,
+              entry: target.entryTitle,
+              day,
+            })
+          : t('planMap.added', { spot: spotTitle, entry: target.entryTitle }),
+    )
+    focusPin(
+      target.visitDate
+        ? `[data-testid="plan-pin-${linkId}"]`
+        : `[data-testid="pin-${spotId}"]`,
+    )
+    return true
   }
 
   async function save(draft: PlanDraft) {
@@ -577,9 +651,31 @@ export function SchedulePage() {
           onTheirs={useTheirs}
         />
       ) : null}
+      <p
+        role="status"
+        aria-live="polite"
+        data-testid="plan-live"
+        className="sr-only"
+      >
+        {announcement}
+      </p>
       {toast ? <Toast toast={toast} onClose={() => setToast('')} /> : null}
     </main>
   )
+}
+
+/** Focuses a pin once the map has drawn it (R-64-05). */
+function focusPin(selector: string) {
+  const started = performance.now()
+  const attempt = () => {
+    const pin = document.querySelector<HTMLElement>(selector)
+    if (pin) {
+      pin.focus()
+      return
+    }
+    if (performance.now() - started < 3000) requestAnimationFrame(attempt)
+  }
+  requestAnimationFrame(attempt)
 }
 
 function toMapSpots(spots: Spot[]): MapSpot[] {

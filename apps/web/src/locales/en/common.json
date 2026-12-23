@@ -1180,7 +1180,18 @@
     "card": "{{day}} · {{stops}}",
     "cardAction": "show on the map",
     "dayCards": "Day cards",
-    "hint": "Give visits a day to see your route on the map"
+    "hint": "Give visits a day to see your route on the map",
+    "popupLabel": "Add {{spot}} to the plan",
+    "addTo": "Add to {{entry}}",
+    "addToDay": "Add to {{entry}}, {{day}}",
+    "moveTo": "Move to {{day}}",
+    "alreadyIn": "Already in {{entry}}",
+    "openEntryHint": "Open an entry in the list to add this spot.",
+    "noEntriesHint": "Create a bucket or single first.",
+    "added": "Added {{spot}} to {{entry}}",
+    "addedDay": "Added {{spot}} to {{entry}}, {{day}}",
+    "movedSpot": "Moved {{spot}} to {{day}}",
+    "closePopup": "Close"
   },
   "photobook": {
     "cluster": "{{count}} photos",
