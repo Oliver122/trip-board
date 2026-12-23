@@ -3,8 +3,8 @@
 **Goal:** Every member can mark the spots they want to visit, and the group can sort the list by that.
 **Depends on:** 07, 09, 13, 19, 24, 38
 **Result:** Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first.
-**Core:** —
-**Status:** planned
+**Core:** C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: One vote per member and spot, the count on card and panel, names in the panel, and a sort order.
