@@ -7,7 +7,7 @@ const CORE_ID = /^C-([A-Z]+)-(\d{2,3})$/
 const CHANGES = new Set(['add', 'modify', 'remove'])
 
 // Returns a list of "file:line: message" strings; empty means OK.
-export async function runCheck(model) {
+export function runCheck(model) {
   const problems = []
   const add = (file, line, msg) =>
     problems.push(line ? `${file}:${line}: ${msg}` : `${file}: ${msg}`)
@@ -202,7 +202,7 @@ export async function runCheck(model) {
 
   const indexRel = 'requirements/INDEX.md'
   const indexPath = path.join(model.root, indexRel)
-  const fresh = await buildIndex(model)
+  const fresh = buildIndex(model)
   if (!fs.existsSync(indexPath)) add(indexRel, 0, 'missing, run pnpm req:build')
   else if (fs.readFileSync(indexPath, 'utf8') !== fresh)
     add(indexRel, 0, 'is stale, run pnpm req:build and commit the result')
