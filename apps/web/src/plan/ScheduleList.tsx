@@ -48,6 +48,7 @@ import { MoveDialog } from './MoveDialog'
 import { formatDayLabel } from './plan-scene'
 import { RowStrip, RowSymbol } from './RowKind'
 import { VisitDatePicker } from './VisitDatePicker'
+import { VisitMapsLink, VisitTitle } from './VisitLinks'
 
 const inputClass =
   'w-full min-h-11 rounded-[8px] border border-border bg-card px-3 text-foreground'
@@ -794,12 +795,11 @@ function VisitRow({
           </span>
         ) : null}
         <div className="min-w-0 flex-1">
-          <span
-            data-testid={`visit-title-${link.id}`}
-            className="block font-medium"
-          >
-            {link.title}
-          </span>
+          <VisitTitle
+            spot={rowSpot}
+            title={link.title}
+            testId={`visit-title-${link.id}`}
+          />
           <span className="block text-sm text-muted">
             <VisitLabel link={link} locale={locale} />
           </span>
@@ -808,6 +808,7 @@ function VisitRow({
           ) : null}
         </div>
         <RowSymbol spot={rowSpot} />
+        <VisitMapsLink spot={rowSpot} testId={`visit-maps-${link.id}`} />
         {canEdit ? (
           <Menu
             label={t('schedule.rowActions', { spot: link.title })}
