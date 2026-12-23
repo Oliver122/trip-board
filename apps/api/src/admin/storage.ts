@@ -43,11 +43,11 @@ export async function readStorage(
       ),
       pool.query<{ id: string; name: string; bytes: string }>(
         `
-      SELECT u.id, COALESCE(u.display_name, u.username) AS name, sum(i.bytes)::bigint AS bytes
+      SELECT u.id, COALESCE(u.display_name, u.username) AS name, sum(i.total_bytes)::bigint AS bytes
       FROM images i
       JOIN users u ON u.id = i.uploaded_by
       GROUP BY u.id
-      ORDER BY sum(i.bytes) DESC, name
+      ORDER BY sum(i.total_bytes) DESC, name
       LIMIT 10
       `,
       ),
@@ -61,7 +61,7 @@ export async function readStorage(
       `,
       ),
       pool.query<{ bytes: string }>(
-        'SELECT COALESCE(sum(bytes), 0)::bigint AS bytes FROM images',
+        'SELECT COALESCE(sum(total_bytes), 0)::bigint AS bytes FROM images',
       ),
       // R-59-06: the last 30 UTC days, today included.
       pool.query<{ bytes: string }>(

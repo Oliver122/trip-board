@@ -81,6 +81,8 @@ export const users = pgTable(
     // Step 60: Discord DM opt-ins, both off until the user turns them on.
     notifyMessages: boolean('notify_messages').notNull().default(false),
     notifyMentions: boolean('notify_mentions').notNull().default(false),
+    // Step 67: uploads keep only the 2048 px WebP unless switched off.
+    compressPhotos: boolean('compress_photos').notNull().default(true),
   },
   (table) => [
     unique('users_discord_id_key').on(table.discordId),
@@ -587,6 +589,18 @@ export const images = pgTable(
     takenAt: timestamp('taken_at', { mode: 'string' }),
     placeSource: text('place_source'),
     caption: text('caption'),
+    // Step 67: the kept original, the zoom file and the web mark.
+    originalKey: text('original_key'),
+    originalBytes: integer('original_bytes'),
+    originalMime: text('original_mime'),
+    zoomKey: text('zoom_key'),
+    zoomBytes: integer('zoom_bytes'),
+    fullWidth: integer('full_width'),
+    fullHeight: integer('full_height'),
+    fromWeb: boolean('from_web').notNull().default(false),
+    totalBytes: bigint('total_bytes', { mode: 'number' }).generatedAlwaysAs(
+      sql`bytes::bigint + COALESCE(original_bytes, 0) + COALESCE(zoom_bytes, 0)`,
+    ),
   },
   (table) => [
     unique('images_storage_key_key').on(table.storageKey),
@@ -623,6 +637,30 @@ export const images = pgTable(
     ),
     check('images_credit_check', sql`char_length(${table.credit}) <= 300`),
     check('images_license_check', sql`char_length(${table.license}) <= 100`),
+    check('images_original_bytes_check', sql`${table.originalBytes} > 0`),
+    check(
+      'images_original_mime_check',
+      sql`${table.originalMime} IN ('image/jpeg', 'image/png', 'image/webp', 'image/heic')`,
+    ),
+    check('images_zoom_bytes_check', sql`${table.zoomBytes} > 0`),
+    check('images_full_width_check', sql`${table.fullWidth} > 0`),
+    check('images_full_height_check', sql`${table.fullHeight} > 0`),
+    check(
+      'images_original_check',
+      sql`num_nulls(${table.originalKey}, ${table.originalBytes}, ${table.originalMime}) IN (0, 3)`,
+    ),
+    check(
+      'images_zoom_check',
+      sql`num_nulls(${table.zoomKey}, ${table.zoomBytes}, ${table.fullWidth}, ${table.fullHeight}) IN (0, 4)`,
+    ),
+    check(
+      'images_from_web_files_check',
+      sql`NOT ${table.fromWeb} OR (${table.originalKey} IS NULL AND ${table.zoomKey} IS NULL)`,
+    ),
+    check(
+      'images_from_web_spot_check',
+      sql`NOT ${table.fromWeb} OR ${table.spotId} IS NOT NULL`,
+    ),
     index('images_spot_idx').on(table.spotId, table.sortOrder),
     index('images_uploaded_by_idx').on(table.uploadedBy),
   ],
@@ -720,7 +758,7 @@ export const appSettings = pgTable(
     defaultMaxImages: integer('default_max_images').notNull().default(100),
     defaultMaxBytes: bigint('default_max_bytes', { mode: 'number' })
       .notNull()
-      .default(209715200),
+      .default(2147483648),
     dbCapacityBytes: bigint('db_capacity_bytes', { mode: 'number' })
       .notNull()
       .default(1073741824),
@@ -733,7 +771,7 @@ export const appSettings = pgTable(
     defaultMaxKinds: integer('default_max_kinds').notNull().default(12),
     defaultMaxFileBytes: bigint('default_max_file_bytes', { mode: 'number' })
       .notNull()
-      .default(10485760),
+      .default(26214400),
     updatedBy: uuid('updated_by').references(() => users.id, {
       onDelete: 'set null',
     }),

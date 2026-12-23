@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import {
   photoLimits,
   photoSchema,
+  type ImageOriginal,
+  type ImageZoom,
   type PatchImageBody,
   type Photo,
   type PlaceSource,
@@ -11,8 +13,8 @@ import type { Pool, PoolClient } from 'pg'
 import { activity } from '../activity/record.js'
 import { withTransaction } from '../db/transaction.js'
 import { requireTripRole } from '../trips/roles.js'
-import type { ProcessedImage } from './process.js'
-import { signImagePath } from './sign.js'
+import type { ProcessedUpload } from './process.js'
+import { signImagePath, type SignedFile } from './sign.js'
 import type { ObjectStorage } from './storage.js'
 
 type ImageRecord = {
@@ -34,9 +36,21 @@ type ImageRecord = {
   takenAt: string | null
   placeSource: PlaceSource | null
   caption: string | null
+  // Step 67: the zoom file and, for the uploader, the kept original.
+  zoom: ImageZoom | null
+  original: ImageOriginal | null
 }
 
-type ImageRow = {
+/** The columns of the step 67 files, in image and photo rows. */
+type FileRow = {
+  uploaded_by: string | null
+  original_bytes: number | null
+  zoom_bytes: number | null
+  full_width: number | null
+  full_height: number | null
+}
+
+type ImageRow = FileRow & {
   id: string
   trip_id: string
   spot_id: string | null
@@ -57,9 +71,10 @@ type ImageRow = {
 
 // taken_at is a timestamp without a zone: read as text so it is never shifted.
 const imageColumns = `id, trip_id, spot_id, bytes, width, height, sort_order, created_at, source_url, credit, license,
-  lat, lng, to_char(taken_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS taken_at, place_source, caption`
+  lat, lng, to_char(taken_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS taken_at, place_source, caption,
+  uploaded_by, original_bytes, zoom_bytes, full_width, full_height`
 
-type PhotoRow = {
+type PhotoRow = FileRow & {
   id: string
   trip_id: string
   bytes: number
@@ -72,7 +87,6 @@ type PhotoRow = {
   spot_title: string | null
   place_source: PlaceSource | null
   caption: string | null
-  uploaded_by: string | null
   uploader_name: string | null
   created_at: Date
 }
@@ -84,7 +98,7 @@ const photoSelect = `
     to_char(i.taken_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS taken_at,
     i.spot_id, s.title AS spot_title, i.place_source, i.caption,
     i.uploaded_by, COALESCE(u.display_name, u.username) AS uploader_name,
-    i.created_at
+    i.created_at, i.original_bytes, i.zoom_bytes, i.full_width, i.full_height
   FROM images i
   LEFT JOIN spots s ON s.id = i.spot_id
   LEFT JOIN users u ON u.id = i.uploaded_by
@@ -201,7 +215,7 @@ export async function listImages(
   )
   return {
     ok: true,
-    images: rows.rows.map((row) => toImage(row, secret, now)),
+    images: rows.rows.map((row) => toImage(row, userId, secret, now)),
     uploadsEnabled: await uploadsEnabled(pool),
   }
 }
@@ -227,21 +241,68 @@ export async function getImage(
   if (!image) return { ok: false, status: 404 }
   const access = await requireTripRole(pool, image.trip_id, userId, 'visitor')
   if (!access.ok) return access
-  return { ok: true, image: toImage(image, secret, now) }
+  return { ok: true, image: toImage(image, userId, secret, now) }
 }
 
+/** The bytes of a signed file; null when the photo does not have it. */
 export async function readImageBytes(
   pool: Pool,
   storage: ObjectStorage,
   imageId: string,
+  file: SignedFile = 'display',
 ): Promise<Buffer | null> {
-  const row = await pool.query<{ storage_key: string }>(
-    'SELECT storage_key FROM images WHERE id = $1',
+  const column = file === 'zoom' ? 'zoom_key' : 'storage_key'
+  const row = await pool.query<{ key: string | null }>(
+    `SELECT ${column} AS key FROM images WHERE id = $1`,
     [imageId],
   )
-  const key = row.rows[0]?.storage_key
+  const key = row.rows[0]?.key
   if (!key) return null
   return storage.get(key)
+}
+
+const originalExtensions: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+}
+
+/**
+ * R-67-11: the kept original, for its uploader who is still a member. A
+ * non-member or a photo without an original is 404, another member 403.
+ */
+export async function readOriginal(
+  pool: Pool,
+  storage: ObjectStorage,
+  imageId: string,
+  userId: string,
+): Promise<
+  | { ok: true; bytes: Buffer; mime: string; filename: string }
+  | { ok: false; status: 403 | 404 }
+> {
+  const result = await pool.query<{
+    trip_id: string
+    uploaded_by: string | null
+    original_key: string | null
+    original_mime: string | null
+  }>(
+    'SELECT trip_id, uploaded_by, original_key, original_mime FROM images WHERE id = $1',
+    [imageId],
+  )
+  const row = result.rows[0]
+  if (!row?.original_key || !row.original_mime) {
+    return { ok: false, status: 404 }
+  }
+  const access = await requireTripRole(pool, row.trip_id, userId, 'visitor')
+  if (!access.ok) return access
+  if (row.uploaded_by !== userId) return { ok: false, status: 403 }
+  return {
+    ok: true,
+    bytes: await storage.get(row.original_key),
+    mime: row.original_mime,
+    filename: `${imageId}.${originalExtensions[row.original_mime]}`,
+  }
 }
 
 /** Where an upload goes: a spot's gallery or the trip's photobook (R-47-02). */
@@ -254,11 +315,15 @@ export async function storeImage(
   input: {
     userId: string
     target: UploadTarget
-    image: ProcessedImage
+    files: ProcessedUpload
+    /** The uploaded file, kept byte for byte (R-67-01). */
+    original?: { data: Buffer; mime: string }
     secret: string
     now: Date
     beforeInsert?: () => Promise<void>
     source?: ImageSource
+    /** R-67-07: a photo from the web, which stays in its spot's gallery. */
+    fromWeb?: boolean
   },
 ): Promise<
   | { ok: true; image: ImageRecord; photo?: Photo }
@@ -272,10 +337,26 @@ export async function storeImage(
   if (!access.ok) return access
 
   const imageId = randomUUID()
-  const key = spot
-    ? `trips/${tripId}/spots/${spot.id}/${imageId}.webp`
-    : `trips/${tripId}/photos/${imageId}.webp`
-  let uploaded = false
+  const base = spot
+    ? `trips/${tripId}/spots/${spot.id}/${imageId}`
+    : `trips/${tripId}/photos/${imageId}`
+  const { image: display, zoom } = input.files
+  const { original } = input
+  const key = `${base}.webp`
+  const originalKey = original
+    ? `${base}-original.${originalExtensions[original.mime]}`
+    : null
+  const zoomKey = zoom ? `${base}-zoom.jpg` : null
+  const totalBytes =
+    display.data.length +
+    (original?.data.length ?? 0) +
+    (zoom?.data.length ?? 0)
+  // Every key a put was started for; all are removed when the upload fails.
+  const written: string[] = []
+  const put = async (name: string, body: Buffer, type: string) => {
+    written.push(name)
+    await storage.put(name, body, type)
+  }
   try {
     const image = await withTransaction(pool, async (tx) => {
       await tx.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [
@@ -285,7 +366,7 @@ export async function storeImage(
       if (!quota) return { missing: true as const }
       const allowed =
         quota.usedImages + 1 <= quota.maxImages &&
-        quota.usedBytes + input.image.data.length <= quota.maxBytes
+        quota.usedBytes + totalBytes <= quota.maxBytes
       if (!allowed) throw new QuotaExceeded(quota)
 
       // The same Commons file twice on one spot (R-34-09).
@@ -309,20 +390,26 @@ export async function storeImage(
         linked = await nearestSpot(tx, tripId, photo.lat!, photo.lng!)
       }
 
-      await storage.put(key, input.image.data)
-      uploaded = true
+      await put(key, display.data, 'image/webp')
+      if (original && originalKey) {
+        await put(originalKey, original.data, original.mime)
+      }
+      if (zoom && zoomKey) await put(zoomKey, zoom.data, 'image/jpeg')
       if (input.beforeInsert) await input.beforeInsert()
 
       const inserted = await tx.query<ImageRow>(
         `
         INSERT INTO images (
           id, trip_id, spot_id, uploaded_by, storage_key, bytes, width, height, sort_order,
-          source_url, credit, license, lat, lng, taken_at, place_source, caption
+          source_url, credit, license, lat, lng, taken_at, place_source, caption,
+          original_key, original_bytes, original_mime,
+          zoom_key, zoom_bytes, full_width, full_height, from_web
         )
         VALUES (
           $1, $2, $3::uuid, $4, $5, $6, $7, $8,
           COALESCE((SELECT max(sort_order) + 1 FROM images WHERE spot_id = $3::uuid), 0),
-          $9, $10, $11, $12, $13, $14::timestamp, $15, $16
+          $9, $10, $11, $12, $13, $14::timestamp, $15, $16,
+          $17, $18, $19, $20, $21, $22, $23, $24
         )
         RETURNING ${imageColumns}
         `,
@@ -332,9 +419,9 @@ export async function storeImage(
           linked?.id ?? null,
           input.userId,
           key,
-          input.image.data.length,
-          input.image.width,
-          input.image.height,
+          display.data.length,
+          display.width,
+          display.height,
           input.source?.url ?? null,
           input.source?.credit ?? null,
           input.source?.license ?? null,
@@ -343,6 +430,14 @@ export async function storeImage(
           photo?.takenAt ?? null,
           hasPoint ? 'exif' : null,
           photo?.caption || null,
+          originalKey,
+          original?.data.length ?? null,
+          original?.mime ?? null,
+          zoomKey,
+          zoom?.data.length ?? null,
+          zoom?.width ?? null,
+          zoom?.height ?? null,
+          input.fromWeb ?? false,
         ],
       )
       const row = inserted.rows[0]
@@ -363,20 +458,18 @@ export async function storeImage(
         missing: false as const,
         row,
         photo: photo
-          ? await readPhoto(tx, row.id, input.secret, input.now)
+          ? await readPhoto(tx, row.id, input.userId, input.secret, input.now)
           : null,
       }
     })
     if (image.missing) return { ok: false, status: 404 }
     return {
       ok: true,
-      image: toImage(image.row, input.secret, input.now),
+      image: toImage(image.row, input.userId, input.secret, input.now),
       ...(image.photo ? { photo: image.photo } : {}),
     }
   } catch (error) {
-    if (uploaded) {
-      await storage.delete(key).catch(() => undefined)
-    }
+    await discard(pool, storage, written)
     if (error instanceof QuotaExceeded) {
       return { ok: false, status: 413, quota: error.quota }
     }
@@ -388,7 +481,24 @@ export async function storeImage(
   }
 }
 
-/** Every image of the trip, gallery photos included (R-47-03). */
+/** Removes the files of a failed upload; what fails now is queued (R-67-03). */
+async function discard(
+  pool: Pool,
+  storage: ObjectStorage,
+  keys: string[],
+): Promise<void> {
+  for (const key of keys) {
+    await storage
+      .delete(key)
+      .catch(() =>
+        pool
+          .query('INSERT INTO blob_deletions (storage_key) VALUES ($1)', [key])
+          .catch(() => undefined),
+      )
+  }
+}
+
+/** The trip's photos, gallery photos included, web photos not (R-67-08). */
 export async function listPhotos(
   pool: Pool,
   tripId: string,
@@ -403,13 +513,13 @@ export async function listPhotos(
   if (!access.ok) return access
   const rows = await pool.query<PhotoRow>(
     `${photoSelect}
-    WHERE i.trip_id = $1
+    WHERE i.trip_id = $1 AND NOT i.from_web
     ORDER BY i.taken_at ASC NULLS LAST, i.created_at, i.id`,
     [tripId],
   )
   return {
     ok: true,
-    photos: rows.rows.map((row) => toPhoto(row, secret, now)),
+    photos: rows.rows.map((row) => toPhoto(row, userId, secret, now)),
     uploadsEnabled: await uploadsEnabled(pool),
   }
 }
@@ -441,7 +551,10 @@ export async function patchImage(
       const locked = await tx.query<{
         spot_id: string | null
         lat: number | null
-      }>('SELECT spot_id, lat FROM images WHERE id = $1 FOR UPDATE', [imageId])
+        from_web: boolean
+      }>('SELECT spot_id, lat, from_web FROM images WHERE id = $1 FOR UPDATE', [
+        imageId,
+      ])
       const current = locked.rows[0]
       if (!current) return { ok: false as const, status: 404 as const }
 
@@ -460,8 +573,12 @@ export async function patchImage(
         spotId = near?.id ?? null
         spotTitle = near?.title ?? null
       }
-      // Unlinking must not leave a photo on neither the map nor a gallery.
-      if (body.spotId === null && !hasPoint && current.lat === null) {
+      // Unlinking must not leave a photo on neither the map nor a gallery;
+      // a web photo is only ever in a gallery (R-67-09).
+      if (
+        body.spotId === null &&
+        (current.from_web || (!hasPoint && current.lat === null))
+      ) {
         return {
           ok: false as const,
           status: 400 as const,
@@ -512,7 +629,7 @@ export async function patchImage(
           },
         })
       }
-      const photo = await readPhoto(tx, imageId, secret, now)
+      const photo = await readPhoto(tx, imageId, userId, secret, now)
       return photo
         ? { ok: true as const, photo }
         : { ok: false as const, status: 404 as const }
@@ -616,6 +733,7 @@ async function nearestSpot(
 async function readPhoto(
   db: Pool | PoolClient,
   imageId: string,
+  viewerId: string,
   secret: string,
   now: Date,
 ): Promise<Photo | null> {
@@ -623,10 +741,39 @@ async function readPhoto(
     imageId,
   ])
   const row = result.rows[0]
-  return row ? toPhoto(row, secret, now) : null
+  return row ? toPhoto(row, viewerId, secret, now) : null
 }
 
-function toPhoto(row: PhotoRow, secret: string, now: Date): Photo {
+/** R-67-10: `zoom` for every viewer, `original` only for the uploader. */
+function files(
+  row: FileRow & { id: string },
+  viewerId: string,
+  secret: string,
+  now: Date,
+): { zoom: ImageZoom | null; original: ImageOriginal | null } {
+  return {
+    zoom:
+      row.zoom_bytes && row.full_width && row.full_height
+        ? {
+            url: signImagePath(row.id, secret, now, 'zoom'),
+            bytes: Number(row.zoom_bytes),
+            width: Number(row.full_width),
+            height: Number(row.full_height),
+          }
+        : null,
+    original:
+      row.original_bytes && row.uploaded_by === viewerId
+        ? { bytes: Number(row.original_bytes) }
+        : null,
+  }
+}
+
+function toPhoto(
+  row: PhotoRow,
+  viewerId: string,
+  secret: string,
+  now: Date,
+): Photo {
   return photoSchema.parse({
     id: row.id,
     tripId: row.trip_id,
@@ -645,10 +792,16 @@ function toPhoto(row: PhotoRow, secret: string, now: Date): Photo {
       ? { id: row.uploaded_by, name: row.uploader_name ?? '' }
       : null,
     createdAt: row.created_at.toISOString(),
+    ...files(row, viewerId, secret, now),
   })
 }
 
-function toImage(row: ImageRow, secret: string, now: Date): ImageRecord {
+function toImage(
+  row: ImageRow,
+  viewerId: string,
+  secret: string,
+  now: Date,
+): ImageRecord {
   return {
     id: row.id,
     tripId: row.trip_id,
@@ -667,6 +820,7 @@ function toImage(row: ImageRow, secret: string, now: Date): ImageRecord {
     takenAt: row.taken_at,
     placeSource: row.place_source,
     caption: row.caption,
+    ...files(row, viewerId, secret, now),
   }
 }
 

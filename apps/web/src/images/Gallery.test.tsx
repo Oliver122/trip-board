@@ -32,6 +32,8 @@ const image = {
   takenAt: null,
   placeSource: null,
   caption: null,
+  zoom: null,
+  original: null,
 }
 const quota = {
   usedImages: 1,
