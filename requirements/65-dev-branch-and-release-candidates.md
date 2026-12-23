@@ -3,8 +3,8 @@
 **Goal:** steps are merged into `dev` after a quick CI run of only the tests their change can affect, every merge is then tested in full in CI, the watchdog offers each fully tested `dev` as a release candidate for `main`, and the laptop no longer runs whole test suites.
 **Depends on:** 36, 50, 54
 **Result:** a step pull request that only changes `apps/web/src/photobook/` runs the photobook specs and the smoke specs in Chromium, not all 74 specs in three browsers, and is merged into `dev` without a deploy. After the full run on `dev` is green, a pull request `Release candidate <date>` to `main` lists that step, and merging it deploys
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-03, C-OPS-07, C-OPS-18, C-OPS-21, C-OPS-23, C-OPS-43, C-OPS-44, C-OPS-45, C-OPS-46, C-OPS-66, C-OPS-73, C-OPS-79, C-OPS-80
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: the long-lived branch `dev` and its ruleset; the affected-test selection and the CI plan built from it; the full run on `dev`; the watchdog's target branch and release candidates; the base branch and the local checks of `/req-implement`; `pnpm test:changed`; Dependabot's target branch; the docs of the flow.
