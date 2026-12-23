@@ -173,6 +173,22 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
     expect(audit.rowCount).toBe(1)
   })
 
+  it('T-78-03 returns how many files wait for deletion and the oldest', async () => {
+    const admin = await login('100000000000000431')
+    const none = await get('/admin/ops', admin.cookie)
+    expect(none.json().waitingDeletions).toEqual({ count: 0, oldestAt: null })
+    await db.pool.query(`
+      INSERT INTO blob_deletions (storage_key, attempts, enqueued_at) VALUES
+        ('a', 12, '2026-06-13T09:00:00Z'),
+        ('b', 0, '2026-06-15T11:59:00Z')
+    `)
+    const some = await get('/admin/ops', admin.cookie)
+    expect(some.json().waitingDeletions).toEqual({
+      count: 2,
+      oldestAt: '2026-06-13T09:00:00.000Z',
+    })
+  })
+
   it('T-59-07 carries photo reads and served bytes on each day', async () => {
     await db.pool.query(`
       INSERT INTO ops_counters (day, image_reads, image_bytes_served)

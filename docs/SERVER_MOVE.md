@@ -81,10 +81,10 @@ MinIO is easier: the root user and password come from the environment each time 
 
 ## 4. Set up the host
 
-On your laptop, from a checkout of this branch, copy the two files to the server (there is no checkout there):
+On your laptop, from a checkout of this branch, copy the three files to the server (there is no checkout there):
 
 ```bash
-scp scripts/host-setup.sh deploy/trip-board-deploy root@<host>:/root/
+scp scripts/host-setup.sh deploy/trip-board-deploy deploy/trip-board-backup root@<host>:/root/
 ```
 
 On the server, as root, with the **public** keys:
@@ -97,7 +97,7 @@ bash /root/host-setup.sh
 
 (Copy the two `.pub` files over first, or paste the key lines in quotes.) The script refuses a private key, two keys that are the same, and a key with options. It is safe to run again.
 
-It creates `admin` (full sudo) and `deploy` (one command), installs the deploy script as `/usr/local/bin/trip-board-deploy`, turns on the firewall (`ssh` and `http`), fail2ban and automatic updates, installs Docker with a safe `daemon.json`, and switches root and password login off **last**.
+It creates `admin` (full sudo) and `deploy` (one command), installs the deploy script as `/usr/local/bin/trip-board-deploy`, turns on the firewall (`ssh` and `http`), fail2ban and automatic updates, installs Docker with a safe `daemon.json` and the backup timers (they do nothing until [`BACKUP.md`](BACKUP.md) is done), and switches root and password login off **last**.
 
 **Do not close the root session yet.** Open a second terminal on your laptop and test:
 
