@@ -3,8 +3,8 @@
 **Goal:** A break-in through the API or the web container cannot change the database structure, erase the audit log or take over the database server.
 **Depends on:** 50, 58, 59
 **Result:** In the API container, `DROP TABLE trips` and `DELETE FROM admin_audit_log` answer “permission denied”, and the site works as before.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-11, C-OPS-25, C-OPS-68, C-OPS-69, C-OPS-87
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: A separate database login for the API, an audit log it can only add to, separate container networks.
