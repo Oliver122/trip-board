@@ -52,7 +52,7 @@ test('T-34-08 suggestions load on demand, add to the gallery and credit the auth
   await expect(items).toHaveCount(total - 1)
 
   await page.getByRole('button', { name: 'Photo', exact: true }).click()
-  const link = page.getByTestId('lightbox').getByRole('link', {
+  const link = page.getByTestId('photo-lightbox').getByRole('link', {
     name: `Photo: ${artist} · ${license} · Wikimedia Commons`,
   })
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
