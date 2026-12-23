@@ -3,8 +3,8 @@
 **Goal:** Dates typed in the schedule dialog are read in the order the field shows.
 **Depends on:** 11, 64
 **Result:** On a browser that shows dates as TT.MM.JJJJ, open *+ Bucket*, type 05042026 into *Start date*: the field shows 05.04.2026 and the saved bucket starts on 5 April.
-**Core:** —
-**Status:** planned
+**Core:** C-PLAN-11
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Start and end date in the schedule entry dialog; its keyboard test.
