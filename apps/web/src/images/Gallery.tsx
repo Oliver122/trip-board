@@ -1,6 +1,6 @@
 import type { Quota, SpotImage } from '@tripboard/shared'
 import { ImageIcon, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/http'
@@ -9,7 +9,6 @@ import { hoverClass } from '../components/ui/hover'
 import { useDataSaver } from '../lib/data-saver'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
-import { PhotoViewer } from '../photobook/PhotoViewer'
 import {
   addImageFromCommons,
   addImageFromUrl,
@@ -25,6 +24,14 @@ import { DropZone, onPasteImage } from './DropZone'
 import { formatSize, megabytes } from './format'
 import { photoErrorMessage, tooLargeMessage } from './reasons'
 import { Suggestions } from './Suggestions'
+
+// The gallery is on the first route, the zoom viewer is not (C-OPS-17).
+const loadViewer = () => import('../photobook/PhotoViewer')
+type Viewer = Awaited<ReturnType<typeof loadViewer>>['PhotoViewer']
+// `lazy` drops the type parameter of the component.
+const PhotoViewer = lazy(() =>
+  loadViewer().then((mod) => ({ default: mod.PhotoViewer })),
+) as unknown as Viewer
 
 /**
  * Photos shown or asked for while the page is open (R-38-08): they stay shown
@@ -101,6 +108,12 @@ export function Gallery({
       ?.focus()
     returnTo.current = null
   }, [openId])
+
+  // Fetched as soon as there is a photo to open, so a click does not wait for it.
+  const hasImages = images.length > 0
+  useEffect(() => {
+    if (hasImages) loadViewer().catch(() => undefined)
+  }, [hasImages])
 
   // Without low data every image is on screen, and it stays when low data turns on.
   useEffect(() => {
@@ -394,24 +407,26 @@ export function Gallery({
       {gallery}
       {openId !== null
         ? createPortal(
-            <PhotoViewer
-              // A preview stands in for the 2048 px file (R-38-08).
-              photos={images.map((image) => ({
-                ...image,
-                url: previews.get(image.id) ?? image.url,
-              }))}
-              photoId={openId}
-              lowData={lowData}
-              isShown={(id) =>
-                images.some((image) => image.id === id && isShown(image))
-              }
-              labelOf={() => t('board.photo')}
-              onMove={view}
-              onLoad={(image) => show([image])}
-              onClose={() => view(null)}
-              onDelete={canEdit ? removeViewed : undefined}
-              details={(image) => <ImageSource image={image} />}
-            />,
+            <Suspense fallback={null}>
+              <PhotoViewer
+                // A preview stands in for the 2048 px file (R-38-08).
+                photos={images.map((image) => ({
+                  ...image,
+                  url: previews.get(image.id) ?? image.url,
+                }))}
+                photoId={openId}
+                lowData={lowData}
+                isShown={(id) =>
+                  images.some((image) => image.id === id && isShown(image))
+                }
+                labelOf={() => t('board.photo')}
+                onMove={view}
+                onLoad={(image) => show([image])}
+                onClose={() => view(null)}
+                onDelete={canEdit ? removeViewed : undefined}
+                details={(image) => <ImageSource image={image} />}
+              />
+            </Suspense>,
             document.getElementById('root') ?? document.body,
           )
         : null}

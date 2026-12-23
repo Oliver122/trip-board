@@ -191,7 +191,7 @@ describe('gallery viewer', () => {
       target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Photo' }))
-    expect(screen.getByTestId('viewer-photo')).toHaveAttribute(
+    expect(await screen.findByTestId('viewer-photo')).toHaveAttribute(
       'src',
       'blob:preview',
     )
