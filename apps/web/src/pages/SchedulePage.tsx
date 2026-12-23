@@ -617,7 +617,8 @@ export function SchedulePage() {
       ) : null}
       {dialog ? (
         <EntryDialog
-          key={formKey}
+          // A click on another entry replaces the open dialog: start afresh.
+          key={`${formKey}-${dialog.mode === 'edit' ? dialog.entry.id : dialog.type}`}
           mode={dialog.mode}
           type={dialog.mode === 'create' ? dialog.type : dialog.entry.type}
           initial={

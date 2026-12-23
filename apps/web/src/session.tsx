@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { isAuth, requestJson } from './api/http'
+import { clearDrafts } from './comments/drafts'
 import { syncLocale } from './i18n'
 import { browserLanguages, detectLocale } from './lib/locale'
 
@@ -43,6 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (controller.signal.aborted) return
         if (isAuth(error)) {
+          clearDrafts()
           await syncLocale(detectLocale(undefined, browserLanguages()))
           if (!controller.signal.aborted) {
             setState({ status: 'anonymous', user: null })

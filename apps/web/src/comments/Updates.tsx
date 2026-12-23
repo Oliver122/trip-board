@@ -10,6 +10,7 @@ import { useSession } from '../session'
 import { CommentBody } from './body'
 import { onUpdatesChanged } from './bus'
 import { createUpdate, listUpdates } from './client'
+import { useKeptText } from './drafts'
 import { MentionField } from './MentionField'
 import { Avatar } from './SpotDiscussion'
 import { fullDate, relativeTime } from './time'
@@ -33,7 +34,7 @@ export function Updates({
   const [updates, setUpdates] = useState<TripUpdate[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useKeptText(`update:${tripId}`)
   const [busy, setBusy] = useState(false)
   const [sendFailed, setSendFailed] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)

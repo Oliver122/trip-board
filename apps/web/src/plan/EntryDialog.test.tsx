@@ -1,35 +1,39 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanDraft } from '@tripboard/shared'
+import { ConfirmProvider } from '../components/ui/confirm'
 import i18n from '../i18n'
 import { EntryDialog } from './EntryDialog'
 
 function renderDialog(
   color: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | null = null,
   onSave: (d: PlanDraft) => void = () => undefined,
+  onClose: () => void = () => undefined,
 ) {
   render(
-    <EntryDialog
-      mode="edit"
-      type="single"
-      initial={{
-        type: 'single',
-        title: 'Dinner',
-        startDate: '2026-04-12',
-        endDate: null,
-        startTime: null,
-        endTime: null,
-        info: null,
-        color,
-      }}
-      visits={[]}
-      saving={false}
-      onClose={() => undefined}
-      onSave={onSave}
-      onDelete={() => undefined}
-    />,
+    <ConfirmProvider>
+      <EntryDialog
+        mode="edit"
+        type="single"
+        initial={{
+          type: 'single',
+          title: 'Dinner',
+          startDate: '2026-04-12',
+          endDate: null,
+          startTime: null,
+          endTime: null,
+          info: null,
+          color,
+        }}
+        visits={[]}
+        saving={false}
+        onClose={onClose}
+        onSave={onSave}
+        onDelete={() => undefined}
+      />
+    </ConfirmProvider>,
   )
 }
 
@@ -91,5 +95,84 @@ describe('entry dialog colour', () => {
     fireEvent.click(screen.getByTestId('entry-color-auto'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(saved.map((draft) => draft.color)).toEqual([6, null])
+  })
+})
+
+describe('entry dialog unsaved changes', () => {
+  beforeEach(async () => {
+    cleanup()
+    await i18n.changeLanguage('en')
+  })
+
+  const ways: Array<[string, () => void]> = [
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['✕', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    [
+      'Cancel',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+    ],
+    [
+      'a click beside it',
+      () => {
+        fireEvent.mouseDown(document.body)
+        fireEvent.click(document.body)
+      },
+    ],
+  ]
+
+  it.each(ways)('T-76-03 %s asks when a field changed', async (_n, leave) => {
+    const onClose = vi.fn()
+    renderDialog(null, undefined, onClose)
+    const title = screen.getByRole('textbox', { name: 'Title' })
+    fireEvent.change(title, { target: { value: 'Late dinner' } })
+    leave()
+    expect(await screen.findByText('Discard unsaved changes?')).toBeVisible()
+    fireEvent.click(screen.getByTestId('confirm-cancel'))
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId('confirm-dialog')).toBeNull(),
+    )
+    expect(onClose).not.toHaveBeenCalled()
+    expect(title).toHaveValue('Late dinner')
+
+    leave()
+    fireEvent.click(await screen.findByTestId('confirm-accept'))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  })
+
+  it.each(ways)('T-76-03 %s closes at once when unchanged', (_n, leave) => {
+    const onClose = vi.fn()
+    renderDialog(3, undefined, onClose)
+    leave()
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull()
+  })
+
+  it('T-76-03 a changed colour or time counts, a changed-back one does not', async () => {
+    const onClose = vi.fn()
+    renderDialog(3, undefined, onClose)
+    fireEvent.click(screen.getByTestId('entry-color-6'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(await screen.findByTestId('confirm-cancel'))
+    fireEvent.click(screen.getByTestId('entry-color-3'))
+    fireEvent.change(screen.getByLabelText('Start time'), {
+      target: { value: '19:00' },
+    })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(await screen.findByTestId('confirm-cancel'))
+    fireEvent.change(screen.getByLabelText('Start time'), {
+      target: { value: '' },
+    })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('T-76-03 dragging the map or selecting text past the edge is no click', () => {
+    const onClose = vi.fn()
+    renderDialog(null, undefined, onClose)
+    fireEvent.mouseDown(document.body, { clientX: 10, clientY: 10 })
+    fireEvent.click(document.body, { clientX: 90, clientY: 10 })
+    fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Title' }))
+    fireEvent.click(document.body)
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

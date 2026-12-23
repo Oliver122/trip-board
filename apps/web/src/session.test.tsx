@@ -9,6 +9,7 @@ import {
 import '@testing-library/jest-dom/vitest'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearDrafts, useKeptText } from './comments/drafts'
 import { LanguageSwitch } from './components/Preferences'
 import { DevLoginProvider, useDevLogin } from './dev-login'
 import i18n from './i18n'
@@ -129,6 +130,44 @@ describe('session', () => {
     await waitFor(() =>
       expect(screen.getByTestId('status')).toHaveTextContent('ready'),
     )
+  })
+})
+
+describe('kept text', () => {
+  function Draft() {
+    const [text, setText] = useKeptText('comment:s1')
+    return (
+      <button data-testid="draft" onClick={() => setText('Half')}>
+        {text}
+      </button>
+    )
+  }
+
+  it('T-76-04 an expired session clears it, a reload of the session does not', async () => {
+    function Reload() {
+      const { reload } = useSession()
+      return <button data-testid="reload" onClick={reload} />
+    }
+    stubApi({ 'GET /api/me': ok(me) })
+    render(
+      <SessionProvider>
+        <Probe />
+        <Reload />
+        <Draft />
+      </SessionProvider>,
+    )
+    const status = screen.getByTestId('status')
+    await waitFor(() => expect(status).toHaveTextContent('ready'))
+    fireEvent.click(screen.getByTestId('draft'))
+    fireEvent.click(screen.getByTestId('reload'))
+    await waitFor(() => expect(status).toHaveTextContent('ready'))
+    expect(screen.getByTestId('draft')).toHaveTextContent('Half')
+
+    stubApi({ 'GET /api/me': 401 })
+    fireEvent.click(screen.getByTestId('reload'))
+    await waitFor(() => expect(status).toHaveTextContent('anonymous'))
+    expect(screen.getByTestId('draft')).toBeEmptyDOMElement()
+    clearDrafts()
   })
 })
 
