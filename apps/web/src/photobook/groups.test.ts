@@ -19,6 +19,8 @@ function photo(id: string, change: Partial<Photo> = {}): Photo {
     caption: null,
     uploadedBy: null,
     createdAt: '2026-05-01T00:00:00.000Z',
+    zoom: null,
+    original: null,
     ...change,
   }
 }

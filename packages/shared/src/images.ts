@@ -8,8 +8,48 @@ import { z } from 'zod'
 export const fileSizeLimits = {
   min: 1024 * 1024,
   max: 50 * 1024 * 1024,
-  default: 10 * 1024 * 1024,
+  /** R-67-05: fits camera files. */
+  default: 25 * 1024 * 1024,
 } as const
+
+/** R-67-05: the platform default of the storage per user. */
+export const defaultMaxBytes = 2 * 1024 * 1024 * 1024
+
+/**
+ * R-67-10: the full-resolution JPEG of a photo uploaded uncompressed whose
+ * longest side is over 2048 px. `url` is signed like the image's own `url`.
+ */
+export const imageZoomSchema = z.object({
+  url: z.string().min(1),
+  bytes: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+})
+
+export type ImageZoom = z.infer<typeof imageZoomSchema>
+
+/** R-67-10: the kept original; only set for its uploader. */
+export const imageOriginalSchema = z.object({
+  bytes: z.number().int().positive(),
+})
+
+export type ImageOriginal = z.infer<typeof imageOriginalSchema>
+
+const booleanField = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true')
+
+/**
+ * R-67-21, R-67-07: multipart text fields of both upload routes, sent before
+ * the file. `compress` absent means the uploader's setting decides;
+ * `fromWeb=true` always compresses. Any other value is 400.
+ */
+export const uploadOptionFieldsSchema = z.object({
+  compress: booleanField.optional(),
+  fromWeb: booleanField.optional(),
+})
+
+export type UploadOptionFields = z.infer<typeof uploadOptionFieldsSchema>
 
 /** A per-file limit in bytes: whole bytes from 1 MiB to 50 MiB (R-43-05). */
 export const maxFileBytesSchema = z
@@ -39,6 +79,9 @@ export const imageSchema = z.object({
   takenAt: z.string().nullable().default(null),
   placeSource: z.enum(['exif', 'manual']).nullable().default(null),
   caption: z.string().max(500).nullable().default(null),
+  /** Step 67 (R-67-10). */
+  zoom: imageZoomSchema.nullable().default(null),
+  original: imageOriginalSchema.nullable().default(null),
 })
 
 export type SpotImage = z.infer<typeof imageSchema>
@@ -161,6 +204,9 @@ export const photoSchema = z.object({
   /** Null when the uploader's account is gone. */
   uploadedBy: z.object({ id: z.guid(), name: z.string() }).nullable(),
   createdAt: z.string().datetime(),
+  /** Step 67 (R-67-10). */
+  zoom: imageZoomSchema.nullable().default(null),
+  original: imageOriginalSchema.nullable().default(null),
 })
 
 export type Photo = z.infer<typeof photoSchema>

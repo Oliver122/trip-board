@@ -12,7 +12,8 @@ import {
 import type { AppConfig } from '../config.js'
 
 export type ObjectStorage = {
-  put(key: string, body: Buffer): Promise<void>
+  /** `contentType` defaults to WebP, the type of the 2048 px file. */
+  put(key: string, body: Buffer, contentType?: string): Promise<void>
   delete(key: string): Promise<void>
   get(key: string): Promise<Buffer>
   exists(key: string): Promise<boolean>
@@ -104,14 +105,14 @@ export function createS3Storage(
   }
 
   return {
-    async put(key, body) {
+    async put(key, body, contentType = 'image/webp') {
       await ensureBucket()
       await client.send(
         new PutObjectCommand({
           Bucket: bucket,
           Key: prefix + key,
           Body: body,
-          ContentType: 'image/webp',
+          ContentType: contentType,
         }),
       )
     },
