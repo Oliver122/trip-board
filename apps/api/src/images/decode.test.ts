@@ -112,6 +112,28 @@ describe('decode failures (R-44-07)', () => {
     expect(await imageCount()).toBe(0)
   })
 
+  it('T-63-04 more than 8192 x 6144 pixels is 415 and costs no upload', async () => {
+    const { cookie, spotId } = await setup('100000000000006304')
+    const plain = (width: number, height: number) =>
+      sharp({
+        create: { width, height, channels: 3, background: '#000' },
+      })
+        .png()
+        .toBuffer()
+    const before = await storage.list()
+    const over = await plain(8193, 6144)
+    for (let i = 0; i < 31; i += 1) {
+      expect((await upload(cookie, spotId, over, 'over.png')).statusCode).toBe(
+        415,
+      )
+    }
+    expect(await imageCount()).toBe(0)
+    expect(await storage.list()).toEqual(before)
+
+    const at = await plain(8192, 6144)
+    expect((await upload(cookie, spotId, at, 'at.png')).statusCode).toBe(201)
+  }, 120_000)
+
   async function setup(discordId: string) {
     const login = await app.inject({
       method: 'POST',
