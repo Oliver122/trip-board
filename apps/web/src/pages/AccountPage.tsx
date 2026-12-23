@@ -142,6 +142,7 @@ export function AccountPage() {
                 </Switch>
               }
             />
+            <CompressPhotosRow />
           </SettingsCard>
           <DiscordNotifications />
           <StorageCard />
@@ -367,6 +368,63 @@ function StorageCard() {
         />
       ) : null}
     </SettingsCard>
+  )
+}
+
+/** R-67-20: the account's *Compress photos*; saves at once. */
+function CompressPhotosRow() {
+  const { t } = useTranslation()
+  const { user, setUser } = useSession()
+  // The value shown while its save runs; dropping it reverts to the stored one.
+  const [pending, setPending] = useState<boolean | null>(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const latest = useRef<MeResponse | null>(user)
+  latest.current = user
+
+  if (!user) return null
+
+  async function save(value: boolean) {
+    if (pending !== null) return
+    setPending(value)
+    setToast(null)
+    try {
+      const saved = await requestJson('/api/me', meResponseSchema, {
+        method: 'PATCH',
+        body: JSON.stringify({ compressPhotos: value }),
+      })
+      // Only this flag: a reply may be older than another switch's save.
+      if (latest.current) {
+        setUser({ ...latest.current, compressPhotos: saved.compressPhotos })
+      }
+    } catch {
+      setToast({ kind: 'error', message: t('compress.saveFailed') })
+    } finally {
+      setPending(null)
+    }
+  }
+
+  return (
+    <>
+      {/* The Switch is its own row: its label toggles it (C-APP-40). */}
+      <SettingsRow
+        className="block sm:block"
+        label={
+          <Switch
+            checked={pending ?? user.compressPhotos}
+            onChange={(value) => void save(value)}
+            testId="compress-photos-setting"
+            // Below 640 px the switch wraps under the label (R-62-04).
+            className="max-sm:flex-col max-sm:items-start max-sm:gap-2"
+          >
+            <span className="block">{t('compress.label')}</span>
+            <span className="mt-0.5 block font-normal text-muted">
+              {t('compress.hint')}
+            </span>
+          </Switch>
+        }
+      />
+      {toast ? <Toast toast={toast} onClose={() => setToast(null)} /> : null}
+    </>
   )
 }
 

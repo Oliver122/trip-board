@@ -20,10 +20,13 @@ const api = vi.hoisted(() => ({
   request: vi.fn(),
   getQuota: vi.fn(),
   listMyQuotaRequests: vi.fn(),
+  requestJson: vi.fn(),
+  setUser: vi.fn(),
 }))
 vi.mock('../api/http', async (original) => ({
   ...(await original<typeof import('../api/http')>()),
   request: api.request,
+  requestJson: api.requestJson,
 }))
 vi.mock('../images/client', () => ({ getQuota: api.getQuota }))
 vi.mock('../admin/client', () => ({
@@ -44,8 +47,9 @@ vi.mock('../session', () => ({
       notifyMessages: false,
       notifyMentions: false,
       discordNotificationsAvailable: true,
+      compressPhotos: true,
     },
-    setUser: () => {},
+    setUser: api.setUser,
   }),
 }))
 
@@ -240,5 +244,40 @@ describe('account page controls', () => {
         )
       })
     expect(offenders).toEqual([])
+  })
+})
+
+describe('account page compress setting', () => {
+  const compress = () => screen.getByRole('switch', { name: /Compress photos/ })
+
+  it('T-67-18 is on, sits in Map and data and saves at once', async () => {
+    api.requestJson.mockResolvedValue({ compressPhotos: false })
+    open()
+    const card = screen.getByRole('region', { name: 'Map and data' })
+    expect(within(card).getByRole('switch', { name: /Compress photos/ })).toBe(
+      compress(),
+    )
+    expect(compress()).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(compress())
+    await vi.waitFor(() =>
+      expect(api.setUser).toHaveBeenCalledWith(
+        expect.objectContaining({ compressPhotos: false }),
+      ),
+    )
+    expect(api.requestJson).toHaveBeenCalledWith('/api/me', expect.anything(), {
+      method: 'PATCH',
+      body: JSON.stringify({ compressPhotos: false }),
+    })
+  })
+
+  it('T-67-18 turns back with a toast when the save fails', async () => {
+    api.requestJson.mockRejectedValue(new Error('offline'))
+    open()
+    fireEvent.click(compress())
+    expect(
+      await screen.findByText('The setting could not be saved.'),
+    ).toBeVisible()
+    expect(compress()).toHaveAttribute('aria-checked', 'true')
+    expect(api.setUser).not.toHaveBeenCalled()
   })
 })

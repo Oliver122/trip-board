@@ -197,7 +197,7 @@ test('T-66-11 --yes removes a merged, clean worktree and passes on its exact nam
   assert.ok(at(/rb --force/) < at(/branch -d/))
   assert.ok(
     !w.calls.some(
-      (c) => /--force|-D|push|checkout/.test(c) && c.startsWith('git'),
+      (c) => / (--force|-D|push|checkout)/.test(c) && c.startsWith('git'),
     ),
   )
 })

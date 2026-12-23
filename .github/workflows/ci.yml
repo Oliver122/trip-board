@@ -451,6 +451,9 @@ jobs:
           SMOKE_PORT: '18080'
           SMOKE_TLS_PORT: '18443'
         run: bash scripts/image-smoke.sh
+      # T-67-05: two 50-megapixel originals within the api's 384 MB.
+      - name: Check the memory of photo processing
+        run: bash scripts/image-memory.sh
       # Only after the scan and the smoke test passed, and only on main.
       - name: Log in to GHCR
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
