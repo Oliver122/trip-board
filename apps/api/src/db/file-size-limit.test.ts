@@ -24,11 +24,11 @@ describe.skipIf(!hasDb)('T-43-01 migration 0007 file size limit', () => {
     await db?.drop()
   })
 
-  it('defaults the platform limit to 10 MiB', async () => {
+  it('T-67-02 defaults the platform limit to 25 MiB', async () => {
     const result = await db.pool.query(
       'SELECT default_max_file_bytes FROM app_settings',
     )
-    expect(Number(result.rows[0].default_max_file_bytes)).toBe(10485760)
+    expect(Number(result.rows[0].default_max_file_bytes)).toBe(26214400)
   })
 
   it('refuses values below 1 MiB and above 50 MiB', async () => {
@@ -68,7 +68,7 @@ describe.skipIf(!hasDb)('T-43-01 migration 0007 file size limit', () => {
     const byUser = new Map(rows.rows.map((row) => [row.user_id, row]))
     expect(Number(byUser.get(limited).max_file_bytes)).toBe(20971520)
     expect(byUser.get(limited).has_override).toBe(true)
-    expect(Number(byUser.get(plain).max_file_bytes)).toBe(10485760)
+    expect(Number(byUser.get(plain).max_file_bytes)).toBe(26214400)
     expect(byUser.get(plain).has_override).toBe(false)
 
     await db.pool.query(
