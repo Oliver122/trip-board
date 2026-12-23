@@ -3,6 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { createStorageProbe } from '../images/storage-backend.js'
 import { createTestStorage } from '../images/test-storage.js'
@@ -25,7 +26,7 @@ describe('admin storage backend', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
       S3_ACCESS_KEY: 'tripboard',
       S3_SECRET_KEY: 'tripboard-secret',
     })
@@ -59,7 +60,7 @@ describe('admin storage backend', () => {
     expect(response.json()).toEqual({
       provider: 'minio',
       endpointHost: 'localhost:9000',
-      bucket: 'tripboard-test',
+      bucket: config.S3_BUCKET,
       region: 'us-east-1',
       reachable: true,
       latencyMs: expect.any(Number),

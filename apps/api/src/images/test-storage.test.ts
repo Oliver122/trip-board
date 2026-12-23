@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '../config.js'
+import { testBucket } from './test-bucket.js'
 import { createS3Storage } from './storage.js'
 import { createTestStorage, testStoragePrefix } from './test-storage.js'
 
@@ -8,7 +9,7 @@ describe('test storage prefix', () => {
     DATABASE_URL: 'postgres://unused',
     NODE_ENV: 'test',
     WEB_ORIGIN: 'http://127.0.0.1:5180',
-    S3_BUCKET: 'tripboard-test',
+    S3_BUCKET: testBucket('tripboard-test'),
   })
   const other = createS3Storage(config, {
     prefix: 'test/other-file.test/',

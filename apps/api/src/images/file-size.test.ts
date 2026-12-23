@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from './test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { type ObjectStorage } from './storage.js'
 import { createTestStorage } from './test-storage.js'
@@ -32,7 +33,7 @@ describe('per-user file size limit', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
     })
     storage = createTestStorage(config, import.meta.url)
     small = await sharp({

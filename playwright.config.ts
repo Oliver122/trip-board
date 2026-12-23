@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test'
+// @ts-expect-error plain JavaScript without types
+import { ports, readEnv } from './scripts/req/env.mjs'
 
-const webPort = Number(process.env.WEB_PORT || 5180)
+// The environment wins over the .env next to this file (step 66), so every
+// worktree tests its own server. Without both, the ports are 5180 and 4080.
+const { web: webPort, api: apiPort } = ports(
+  process.env,
+  readEnv(import.meta.dirname),
+) as { web: number; api: number }
 
 // Dev login signs in as Sven and flips his stored language, which every other
 // spec that signs in as Sven reads. It runs alone, as a teardown after the
@@ -117,5 +124,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${webPort}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: { WEB_PORT: String(webPort), API_PORT: String(apiPort) },
   },
 })
