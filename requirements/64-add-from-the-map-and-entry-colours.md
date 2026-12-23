@@ -3,8 +3,8 @@
 **Goal:** Planners add a spot to the open plan entry by clicking its pin on the schedule map, and can give a bucket or single its own colour.
 **Depends on:** 46
 **Result:** on the Schedule tab, open *Tokyo*, click a faded pin and press *Add to Tokyo*: the spot is in the list; edit *Tokyo*, pick a colour, and its marker, stop numbers and map pins change to it
-**Core:** —
-**Status:** planned
+**Core:** C-MAP-19, C-MAP-20, C-PLAN-01, C-PLAN-02, C-PLAN-03, C-PLAN-10, C-PLAN-11, C-PLAN-21, C-PLAN-23, C-PLAN-24
+**Status:** integrated 2026-12-23
 
 *Open entry* means the entry selected in the schedule list (C-PLAN-16). *Automatic colour* means the day colour from C-PLAN-21.
 
