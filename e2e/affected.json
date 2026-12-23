@@ -78,7 +78,11 @@
         "e2e/file-size-limit.spec.ts",
         "e2e/low-data.spec.ts",
         "e2e/a11y-low-data.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
       ]
     },
     {
@@ -201,7 +205,11 @@
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
         "e2e/a11y-schedule-add.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
       ],
       "note": "Route pages"
     },
@@ -213,7 +221,11 @@
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
         "e2e/a11y-photobook.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
       ]
     },
     {
@@ -357,7 +369,11 @@
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
         "e2e/a11y-photobook.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
       ]
     },
     {

@@ -48,6 +48,17 @@ const spies = {
 let setPhotos: (change: (photos: Photo[]) => Photo[]) => void
 let preloaded: string[] = []
 
+/** jsdom has no PointerEvent, so coordinates and pointer ids would be lost. */
+class TestPointerEvent extends MouseEvent {
+  pointerId: number
+  pointerType: string
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init)
+    this.pointerId = init.pointerId ?? 1
+    this.pointerType = init.pointerType ?? 'mouse'
+  }
+}
+
 function Parent({
   initial,
   start,
@@ -109,14 +120,22 @@ const focusInside = () =>
     document.activeElement as HTMLElement,
   )
 
+const touchAt = (id: number, x: number, y: number) => ({
+  pointerType: 'touch',
+  pointerId: id,
+  clientX: x,
+  clientY: y,
+})
+
 function swipe(dx: number, dy = 0, fingers = 1) {
-  const area = get('viewer-photo').parentElement!
-  const point = { clientX: 200, clientY: 200 }
-  fireEvent.touchStart(area, { touches: Array(fingers).fill(point) })
-  fireEvent.touchEnd(area, {
-    touches: [],
-    changedTouches: [{ clientX: 200 + dx, clientY: 200 + dy }],
-  })
+  const area = get('viewer-photo')
+  for (let id = 1; id <= fingers; id++) {
+    fireEvent.pointerDown(area, touchAt(id, 200, 200))
+  }
+  for (let id = 1; id <= fingers; id++) {
+    fireEvent.pointerMove(area, touchAt(id, 200 + dx, 200 + dy))
+    fireEvent.pointerUp(area, touchAt(id, 200 + dx, 200 + dy))
+  }
 }
 
 async function accept() {
@@ -131,6 +150,17 @@ beforeEach(async () => {
   vi.clearAllMocks()
   spies.save.mockResolvedValue(true)
   preloaded = []
+  vi.stubGlobal('PointerEvent', TestPointerEvent)
+  // A stage with a size, so that the fit and the zoom levels are real.
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 800,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 600,
+  })
+  HTMLImageElement.prototype.decode = () => new Promise<void>(() => undefined)
   vi.stubGlobal(
     'Image',
     class {
@@ -295,6 +325,74 @@ describe('photo viewer', () => {
     expect(spies.showOnMap).toHaveBeenCalledOnce()
     press('ArrowRight')
     expect(screen.queryByTestId('viewer-show-on-map')).not.toBeInTheDocument()
+  })
+
+  const full = () => get('viewer-full-picture').getAttribute('aria-pressed')
+  const level = () => get('zoom-stage').getAttribute('data-zoom-percent')
+  const doubleTap = () => {
+    const area = get('viewer-photo')
+    for (let tap = 0; tap < 2; tap++) {
+      fireEvent.pointerDown(area, touchAt(1, 100, 100))
+      fireEvent.pointerUp(area, touchAt(1, 100, 100))
+    }
+  }
+
+  it('T-67-14 F and the zoom keys type text in the caption field', () => {
+    open()
+    const fit = level()
+    fireEvent.click(get('caption-edit'))
+    for (const key of ['f', 'F', '+', '-', '0']) {
+      // Not prevented: the key reaches the field.
+      expect(press(key)).toBe(true)
+    }
+    expect(full()).toBe('false')
+    expect(level()).toBe(fit)
+    fireEvent.click(get('caption-cancel'))
+    press('+')
+    expect(level()).not.toBe(fit)
+    press('0')
+    expect(level()).toBe(fit)
+    press('f')
+    expect(full()).toBe('true')
+    press('Escape')
+    expect(full()).toBe('false')
+    expect(spies.close).not.toHaveBeenCalled()
+  })
+
+  it('T-67-14 a double tap zooms, and a swipe while zoomed keeps the photo', () => {
+    open()
+    const fit = level()
+    doubleTap()
+    expect(level()).not.toBe(fit)
+    swipe(-80)
+    press('ArrowRight')
+    shows('b')
+    fireEvent.click(get('viewer-next'))
+    shows('c')
+    expect(level()).toBe(fit)
+    swipe(80)
+    shows('b')
+  })
+
+  it('T-67-14 a photo that is not loaded cannot be zoomed', () => {
+    open('b', three, true)
+    expect(get('viewer-zoom-in')).toBeDisabled()
+    expect(get('viewer-zoom-out')).toBeDisabled()
+    press('+')
+    expect(screen.queryByTestId('zoom-stage')).not.toBeInTheDocument()
+  })
+
+  it('T-67-14 offers the original only for a photo that has one', () => {
+    open('a', [photo('a', { original: { bytes: 2_000_000 } }), photo('b')])
+    expect(get('viewer-download-original')).toHaveAttribute(
+      'href',
+      '/api/images/a/original',
+    )
+    expect(get('viewer-download-original')).toHaveAttribute('download')
+    press('ArrowRight')
+    expect(
+      screen.queryByTestId('viewer-download-original'),
+    ).not.toBeInTheDocument()
   })
 
   it('T-56-08 picks the successor from the old order', () => {
