@@ -3,8 +3,8 @@
 **Goal:** With sign-ups off, only an invite that is still unused lets a new account in.
 **Depends on:** 28
 **Result:** With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”.
-**Core:** —
-**Status:** planned
+**Core:** C-AUTH-07
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: The invite check at login and its tests.
