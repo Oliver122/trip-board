@@ -1,6 +1,7 @@
 import type { Connect, Plugin, PreviewServer, ViteDevServer } from 'vite'
 
-const joinPath = /^\/join\/([A-Z0-9]{3}-[A-Z0-9]{4})\/?(?:\?.*)?$/
+const joinPath =
+  /^\/join\/([A-Z0-9]{3}-(?:[A-Z0-9]{4}|[A-Z0-9]{8}))\/?(?:\?.*)?$/
 
 function isPreviewBot(userAgent: string | undefined): boolean {
   const ua = userAgent ?? ''

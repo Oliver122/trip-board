@@ -268,7 +268,7 @@ One row per Discord account. `discord_id` is the stable identity; `username`, `d
 - `invited_via` records which invite a member used (audit).
 
 ### trip_invites
-- `code` format `^[A-Z0-9]{3}-[A-Z0-9]{4}$`, e.g. `JPN-7K3Q`. The prefix comes from the trip name, the suffix is random (Crockford alphabet, no `0/O/1/I`).
+- `code` format `^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$`, e.g. `JPN-7K3Q9MPT` (4 characters are codes from before step 63). The prefix comes from the trip name, the suffix is random (Crockford alphabet, no `0/O/1/I`).
 - Default `role = visitor`; `owner` and `admin` are rejected.
 - `expires_at` defaults to and may not exceed `created_at + 7 days`.
 - One code = one new member. `used_at` and `used_by` (FK to `users`, `ON DELETE SET NULL`) are set in the same transaction as the membership row; `CHECK (used_by IS NULL OR used_at IS NOT NULL)` keeps a code used when its user is deleted. The old `uses` counter is gone.
