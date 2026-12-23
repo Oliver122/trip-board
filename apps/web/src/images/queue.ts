@@ -5,7 +5,17 @@ import { photoErrorMessage } from './reasons'
 
 /** A photo picked in add mode, sent once the spot exists. */
 export type QueuedPhoto =
-  | { id: string; kind: 'file'; file: File; preview: string; label: string }
+  | {
+      id: string
+      kind: 'file'
+      file: File
+      preview: string
+      label: string
+      /** *Compress photos* of add mode (R-67-22); left out, the setting decides. */
+      compress?: boolean
+      /** A `data:` image from a web page (R-67-07). */
+      fromWeb?: boolean
+    }
   | { id: string; kind: 'url'; url: string; preview: string; label: string }
   | {
       id: string
@@ -30,7 +40,10 @@ export async function sendQueuedPhotos(
   for (const photo of photos) {
     try {
       if (photo.kind === 'file') {
-        await uploadImage(spotId, photo.file, () => undefined)
+        await uploadImage(spotId, photo.file, () => undefined, {
+          compress: photo.compress,
+          fromWeb: photo.fromWeb,
+        })
       } else if (photo.kind === 'url') {
         await addImageFromUrl(spotId, photo.url)
       } else {
