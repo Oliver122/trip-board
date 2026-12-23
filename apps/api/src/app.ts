@@ -9,6 +9,7 @@ import Fastify from 'fastify'
 import type { Pool } from 'pg'
 import { readCookie, SESSION_COOKIE } from './auth/cookies.js'
 import { registerAdminRoutes } from './admin/routes.js'
+import { sessionUserId } from './auth/login.js'
 import { registerAuthRoutes } from './auth/routes.js'
 import { registerExportRoutes } from './export/routes.js'
 import { loadConfig, type AppConfig } from './config.js'
@@ -17,9 +18,10 @@ import { NominatimClient } from './geocode/nominatim.js'
 import { registerGeocodeRoutes } from './geocode/routes.js'
 import { createGeocodeService } from './geocode/store.js'
 import { applySecurityHeaders, blobOrigin } from './http/headers.js'
+import { ipKey } from './http/client-key.js'
 import { RequestLimiter } from './http/limit.js'
 import { TripHub } from './live/hub.js'
-import { isLiveEvents, registerLiveRoutes } from './live/routes.js'
+import { liveEventsRoute, registerLiveRoutes } from './live/routes.js'
 import { registerImageRoutes } from './images/routes.js'
 import type { WebFetchOptions } from './images/web-fetch.js'
 import { registerPlaceRoutes } from './places/routes.js'
@@ -124,9 +126,15 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
       production: config.NODE_ENV === 'production',
       blobOrigin: blobOrigin(config.S3_ENDPOINT),
     })
-    if (isLiveEvents(request.url)) return
+    // R-63-01: by the matched route, never by the text of the URL.
+    if (request.routeOptions.url === liveEventsRoute) return
+    // R-63-02: only a real session gets its own count. A failing lookup falls
+    // back to the address, so /health still answers when the database is down.
     const token = readCookie(request.headers.cookie, SESSION_COOKIE)
-    const key = token ? `user:${token}` : `ip:${request.ip}`
+    const userId = token
+      ? await sessionUserId(pool, token, now()).catch(() => null)
+      : null
+    const key = userId ? `user:${userId}` : `ip:${ipKey(request.ip)}`
     const decision = limiter.check(key, now())
     if (!decision.ok) {
       reply.header('retry-after', String(decision.retryAfter))
