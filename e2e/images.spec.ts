@@ -40,7 +40,7 @@ test('T-08-11 planner drops two images, sees progress, and opens the lightbox', 
   // The gallery renders its buttons again once the upload settles, and on
   // WebKit a click can land on the button that is replaced right after, so
   // click until the lightbox shows.
-  const lightbox = page.getByTestId('lightbox')
+  const lightbox = page.getByTestId('photo-lightbox')
   await expect(async () => {
     if (await lightbox.isVisible()) return
     await page

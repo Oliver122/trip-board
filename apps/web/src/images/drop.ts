@@ -2,7 +2,8 @@
 // test needs no browser events.
 
 export type Dropped =
-  | { kind: 'files'; files: File[] }
+  /** `fromWeb`: a `data:` image dropped or pasted from a web page (R-67-07). */
+  | { kind: 'files'; files: File[]; fromWeb?: boolean }
   | { kind: 'url'; url: string }
   | { kind: 'none' }
 
@@ -30,7 +31,7 @@ export function parseTransfer(transfer: TransferLike): Dropped {
 function fromText(text: string): Dropped | null {
   if (/^data:image\//i.test(text)) {
     const file = fileFromDataUri(text)
-    return file ? { kind: 'files', files: [file] } : null
+    return file ? { kind: 'files', files: [file], fromWeb: true } : null
   }
   if (!/^https?:\/\//i.test(text) || /\s/.test(text)) return null
   try {
