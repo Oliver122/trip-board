@@ -849,6 +849,11 @@
     "theirs": "Deren: {{value}}",
     "blank": "—"
   },
+  "offline": {
+    "banner": "Offline – gespeichert {{time}}",
+    "map": "Die Karte braucht eine Verbindung.",
+    "page": "Diese Seite braucht eine Verbindung."
+  },
   "notFound": {
     "title": "Seite nicht gefunden",
     "body": "Diese Seite gibt es nicht.",

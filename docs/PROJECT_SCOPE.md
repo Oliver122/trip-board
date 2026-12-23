@@ -410,9 +410,9 @@ Every trip-scoped route runs a role guard (`requireTripRole`); every `/admin/*` 
 
 ## 10. Not built
 
-Voting on spots · route lines with travel times between visits · budget per person · Discord bot · public read-only link · offline mode · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
+Voting on spots · route lines with travel times between visits · budget per person · Discord bot · public read-only link · changes made without a connection · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
 
-Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), the installable app and the photo journal (Photobook).
+Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), the installable app, reading a saved trip without a connection and the photo journal (Photobook).
 
 ---
 

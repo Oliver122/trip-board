@@ -1,4 +1,5 @@
 import {
+  defaultSpotListQuery,
   googleMapsUrlIn,
   normalizeSpotLink,
   parseSpotListQuery,
@@ -105,7 +106,9 @@ export function BoardPage() {
     notices,
     dismissNotice,
     liveError,
+    savedAt,
   } = useTripData()
+  const offline = savedAt != null
   const [params, setRawParams] = useSearchParams()
   const { phone, view, setView } = usePhoneView()
   // List filters rebuild the query string; the phone's ?view must survive it.
@@ -288,13 +291,14 @@ export function BoardPage() {
   }, [searchDraft])
 
   const filterKey = `${query.q}\n${query.cat.join(',')}\n${query.status}\n${query.by ?? ''}\n${query.entry ?? ''}\n${query.sort}`
-  const remote = needsRemoteList(query)
+  // Filters run on the server; the saved copy always shows every spot.
+  const remote = !offline && needsRemoteList(query)
   const kindsKey = (kinds ?? [])
     .map((kind) => `${kind.id}:${kind.name}:${kind.color}:${kind.symbol}`)
     .join('|')
 
   useEffect(() => {
-    if (!id) return
+    if (!id || offline) return
     const controller = new AbortController()
     void listPlan(id, controller.signal)
       .then(setEntries)
@@ -303,7 +307,7 @@ export function BoardPage() {
         if (isAuth(error)) reload()
       })
     return () => controller.abort()
-  }, [id, reload, setEntries])
+  }, [id, offline, reload, setEntries])
 
   useEffect(() => {
     if (!id || !remote) {
@@ -968,7 +972,8 @@ export function BoardPage() {
           canImport={canEdit}
           total={total}
           bounds={bounds}
-          query={query}
+          query={offline ? defaultSpotListQuery : query}
+          offline={offline}
           members={trip.members}
           entries={entries ?? []}
           searchDraft={searchDraft}
@@ -997,7 +1002,9 @@ export function BoardPage() {
           onDraft={changeDraft}
           onLinkPlace={fillFromLink}
           linkUnplaced={Boolean(panel.unplaced) && panel.draft.lat == null}
-          onShowOnMap={phone && panel.spot ? () => void showOnMap() : undefined}
+          onShowOnMap={
+            phone && panel.spot && !offline ? () => void showOnMap() : undefined
+          }
           onPickOnMap={phone ? () => setPicking(true) : undefined}
           onClose={() => void requestClose()}
           onSubmit={() => {

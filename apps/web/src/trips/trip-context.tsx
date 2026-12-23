@@ -145,6 +145,8 @@ type TripState = {
 export type LiveNotice = LiveChange & { actorName: string; token: number }
 
 type TripContextValue = TripState & {
+  /** Set while the trip is the copy saved on this device: when (R-84-04). */
+  savedAt: number | null
   setTrip: (trip: Trip) => void
   replaceSpots: (spots: Spot[], total: number) => void
   updateSpots: (fn: (spots: Spot[]) => Spot[]) => void
@@ -171,18 +173,23 @@ export function TripProvider({
   trip,
   spots,
   total,
+  entries = null,
+  savedAt = null,
   children,
 }: {
   trip: Trip
   spots: Spot[]
   total: number
+  /** The plan and the time of a saved copy; absent for a trip just loaded. */
+  entries?: PlanEntry[] | null
+  savedAt?: number | null
   children: ReactNode
 }) {
   const [state, setState] = useState<TripState>({
     trip,
     spots,
     total,
-    entries: null,
+    entries,
     selectedEntryId: null,
   })
   const [scene, setSceneState] = useState<MapScene | null>(null)
@@ -248,12 +255,12 @@ export function TripProvider({
     }
   }, [kindsKey, replaceSpots, trip.id])
 
-  useTripEvents(trip.id, {
+  const events = {
     replaceSpots,
     setEntries,
     setTrip,
     bumpImages: () => setImageRevision((value) => value + 1),
-    onNotices: (changes) => {
+    onNotices: (changes: LiveChange[]) => {
       const named = changes.map((change) => ({
         ...change,
         actorName:
@@ -266,11 +273,13 @@ export function TripProvider({
     },
     onLostAccess: () => setAccessLost(true),
     onPollError: () => setLiveError((value) => value + 1),
-  })
+  }
+  useTripEvents(trip.id, events, savedAt == null)
 
   const value = useMemo<TripContextValue>(
     () => ({
       ...state,
+      savedAt,
       setTrip,
       replaceSpots,
       updateSpots,
@@ -287,6 +296,7 @@ export function TripProvider({
     }),
     [
       state,
+      savedAt,
       setTrip,
       replaceSpots,
       updateSpots,

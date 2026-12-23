@@ -176,7 +176,9 @@ Planners can hand a place from Google Maps to a board by its link. Paste the lin
 - **Android:** install TripBoard from the browser menu, then Google Maps → _Share_ → _TripBoard_ and pick the trip (`/share`, a Web Share Target).
 - **iPhone:** Safari has no share targets; use _Share → Copy_ in Google Maps and paste into the _Google Maps link_ field.
 
-The installable app is `apps/web/public/manifest.webmanifest` plus a pass-through service worker (`sw.js`, production builds only; it caches nothing).
+The installable app is `apps/web/public/manifest.webmanifest` plus a service worker (`sw.js`, production builds only). The worker keeps `index.html` and the app's own script, style and font files, so the app starts without a connection; with a connection `index.html` always comes from the network first. `apps/web/app-files.ts` writes the file list of each build into it. API replies are never cached by the worker.
+
+Without a connection, the 5 trips opened last on the device can still be read: _Schedule_ and _List_ show the copy saved in the browser's IndexedDB (`apps/web/src/offline/`), read-only and with the time it was saved. The map, photos, comments, photobook and settings need a connection. _Log out_, an ended session and another user delete all saved trips.
 
 ## Live updates
 

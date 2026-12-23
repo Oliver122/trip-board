@@ -849,6 +849,11 @@
     "theirs": "Theirs: {{value}}",
     "blank": "—"
   },
+  "offline": {
+    "banner": "Offline – saved {{time}}",
+    "map": "The map needs a connection.",
+    "page": "This page needs a connection."
+  },
   "notFound": {
     "title": "Page not found",
     "body": "That page does not exist.",

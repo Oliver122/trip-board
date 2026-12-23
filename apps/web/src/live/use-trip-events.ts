@@ -33,11 +33,16 @@ type Refresh = {
 
 type TripSpots = Awaited<ReturnType<typeof listSpots>>['spots']
 
-export function useTripEvents(tripId: string, refresh: Refresh) {
+export function useTripEvents(
+  tripId: string,
+  refresh: Refresh,
+  enabled = true,
+) {
   const refreshRef = useRef(refresh)
   refreshRef.current = refresh
 
   useEffect(() => {
+    if (!enabled) return
     let closed = false
     let source: EventSource | null = null
     let failures = 0
@@ -202,5 +207,5 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
       source?.close()
       source = null
     }
-  }, [tripId])
+  }, [enabled, tripId])
 }

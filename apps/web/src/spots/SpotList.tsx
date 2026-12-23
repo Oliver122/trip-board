@@ -39,6 +39,7 @@ export function SpotList({
   onHover,
   onImported,
   onAuthError,
+  offline = false,
 }: {
   tripId: string
   tripName: string
@@ -60,6 +61,8 @@ export function SpotList({
   onHover: (id: string | null) => void
   onImported: (spots: Spot[]) => void
   onAuthError: () => void
+  /** The saved copy: no search, filters, import or export (R-84-04). */
+  offline?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const { enabled: listFollowsMap } = useListFollowsMap()
@@ -99,22 +102,24 @@ export function SpotList({
             : t('board.count', { count: shown.length })}
         </span>
       </div>
-      <SpotToolbar
-        tripId={tripId}
-        tripName={tripName}
-        timeZone={timeZone}
-        lang={lang}
-        query={query}
-        members={members}
-        entries={entries}
-        existingSpots={existingSpots}
-        canImport={canImport}
-        searchDraft={searchDraft}
-        onSearchDraft={onSearchDraft}
-        onQuery={onQuery}
-        onImported={onImported}
-        onAuthError={onAuthError}
-      />
+      {offline ? null : (
+        <SpotToolbar
+          tripId={tripId}
+          tripName={tripName}
+          timeZone={timeZone}
+          lang={lang}
+          query={query}
+          members={members}
+          entries={entries}
+          existingSpots={existingSpots}
+          canImport={canImport}
+          searchDraft={searchDraft}
+          onSearchDraft={onSearchDraft}
+          onQuery={onQuery}
+          onImported={onImported}
+          onAuthError={onAuthError}
+        />
+      )}
       <ul
         data-testid="spot-list-items"
         className={cn(
@@ -170,7 +175,7 @@ export function SpotList({
           )
         })}
       </ul>
-      {phone ? null : (
+      {phone || offline ? null : (
         <Switch
           checked={query.visible}
           onChange={(visible) => onQuery({ ...query, visible })}

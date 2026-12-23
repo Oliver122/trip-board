@@ -65,6 +65,7 @@ export function ScheduleList({
   entries,
   spots,
   canEdit,
+  showAddress = false,
   selectedId,
   tripStart = null,
   focusedDate = null,
@@ -82,6 +83,8 @@ export function ScheduleList({
   entries: PlanEntry[]
   spots: Spot[]
   canEdit: boolean
+  /** Without a connection the map cannot show where a stop is (R-84-04). */
+  showAddress?: boolean
   selectedId: string | null
   /** The trip's start date, so a day has the same colour as on the map. */
   tripStart?: string | null
@@ -222,6 +225,7 @@ export function ScheduleList({
   const shared = {
     spots,
     canEdit,
+    showAddress,
     locale,
     planned,
     focusedDate,
@@ -244,6 +248,9 @@ export function ScheduleList({
           const open = entry.type === 'single' || !closed[entry.id]
           const range = entryRange(entry, locale, t)
           const home = scheduleHome(entry, spots)
+          const homeAddress = showAddress
+            ? spots.find((spot) => spot.id === home?.spotId)?.address
+            : null
           return (
             <li
               key={entry.id}
@@ -285,6 +292,9 @@ export function ScheduleList({
                     ) : null}
                   </span>
                   <span className="block text-sm text-muted">{range}</span>
+                  {homeAddress ? (
+                    <span className="block text-sm">{homeAddress}</span>
+                  ) : null}
                   {entry.info ? (
                     <span className="mt-1 block text-sm">{entry.info}</span>
                   ) : null}
@@ -411,6 +421,7 @@ export function ScheduleList({
 type Shared = {
   spots: Spot[]
   canEdit: boolean
+  showAddress: boolean
   locale: AppLocale
   planned: PlanDays
   focusedDate: string | null
@@ -426,6 +437,7 @@ function BucketSpots({
   entry,
   spots,
   canEdit,
+  showAddress,
   locale,
   planned,
   focusedDate,
@@ -608,6 +620,7 @@ function BucketSpots({
                     row={row}
                     spots={spots}
                     canEdit={canEdit}
+                    showAddress={showAddress}
                     locale={locale}
                     selectedLinkId={selectedLinkId}
                     dragRef={dragRef}
@@ -697,6 +710,7 @@ function VisitRow({
   row,
   spots,
   canEdit,
+  showAddress,
   locale,
   selectedLinkId,
   dragRef,
@@ -717,6 +731,7 @@ function VisitRow({
   row: DayRow
   spots: Spot[]
   canEdit: boolean
+  showAddress: boolean
   locale: AppLocale
   selectedLinkId: string | null
   dragRef: { current: DragSource | null }
@@ -803,6 +818,9 @@ function VisitRow({
           <span className="block text-sm text-muted">
             <VisitLabel link={link} locale={locale} />
           </span>
+          {showAddress && rowSpot?.address ? (
+            <span className="block text-sm">{rowSpot.address}</span>
+          ) : null}
           {link.info ? (
             <span className="block text-sm">{link.info}</span>
           ) : null}

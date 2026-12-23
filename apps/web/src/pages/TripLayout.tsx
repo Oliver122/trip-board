@@ -1,20 +1,25 @@
 import { defaultSpotListQuery } from '@tripboard/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image as ImageIcon, Map as MapIcon } from 'lucide-react'
 import { Outlet, useMatch, useParams } from 'react-router'
 import { usePhoneView } from '../components/phone/use-phone'
-import { ErrorState, LoadingState } from '../components/states'
+import { EmptyState, ErrorState, LoadingState } from '../components/states'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { MapView } from '../map/MapView'
 import { mapLandColor } from '../map/style'
 import { viewportStorageKey, type ViewportScope } from '../map/viewport'
+import { emitMembersRefresh } from '../live/bus'
+import { OfflineBanner } from '../offline/OfflineBanner'
+import { forgetTrip, savedTrip, saveTrip } from '../offline/saved'
+import type { SavedTrip } from '../offline/store'
+import { useReconnect } from '../offline/use-reconnect'
 import { usePhotoMap } from '../photobook/use-photo-map'
 import { useSession } from '../session'
 import { useDark } from '../theme'
 import { listSpots } from '../spots/client'
-import { isAuth, isNotFound } from '../api/http'
+import { isAuth, isNotFound, isUnreachable } from '../api/http'
 import { getTrip } from '../trips/client'
 import { TripProvider, useTripData } from '../trips/trip-context'
 
@@ -26,41 +31,66 @@ export function TripLayout() {
   const [status, setStatus] = useState<
     'loading' | 'ready' | 'missing' | 'error'
   >('loading')
-  const [loaded, setLoaded] = useState<{
-    trip: Awaited<ReturnType<typeof getTrip>>
-    spots: Awaited<ReturnType<typeof listSpots>>
-  } | null>(null)
+  // `entries` and `savedAt` only come with the copy saved on this device.
+  const [loaded, setLoaded] = useState<
+    (Omit<SavedTrip, 'entries' | 'savedAt'> & Partial<SavedTrip>) | null
+  >(null)
+  const saved = loaded?.savedAt != null
+  const savedRef = useRef(saved)
+  savedRef.current = saved
 
-  useEffect(() => {
-    if (!id) {
-      setStatus('missing')
-      return
-    }
-    const controller = new AbortController()
-    setStatus('loading')
-    setLoaded(null)
-    void Promise.all([
-      getTrip(id, controller.signal),
-      listSpots(id, defaultSpotListQuery, controller.signal),
-    ])
-      .then(([trip, spotList]) => {
-        setLoaded({ trip, spots: spotList })
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      if (!id) {
+        setStatus('missing')
+        return
+      }
+      try {
+        const [trip, spotList] = await Promise.all([
+          getTrip(id, signal),
+          listSpots(id, defaultSpotListQuery, signal),
+        ])
+        if (signal.aborted) return
+        // The header could not load its name and members either (R-84-05).
+        if (savedRef.current) emitMembersRefresh()
+        setLoaded({ trip, ...spotList })
         setStatus('ready')
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
+      } catch (error) {
+        if (signal.aborted) return
         if (isAuth(error)) {
           reload()
           return
         }
         if (isNotFound(error)) {
+          void forgetTrip(id)
+          setLoaded(null)
           setStatus('missing')
           return
         }
-        setStatus('error')
-      })
+        // A failed retry leaves the saved copy on screen.
+        if (savedRef.current) return
+        const copy = isUnreachable(error) ? await savedTrip(id) : null
+        if (signal.aborted) return
+        // R-84-04: read-only for everyone, so shown as a visitor sees it.
+        if (copy) {
+          setLoaded({ ...copy, trip: { ...copy.trip, role: 'visitor' } })
+        }
+        setStatus(copy ? 'ready' : 'error')
+      }
+    },
+    [id, reload],
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    savedRef.current = false
+    setStatus('loading')
+    setLoaded(null)
+    void load(controller.signal)
     return () => controller.abort()
-  }, [attempt, id, reload])
+  }, [attempt, load])
+
+  useReconnect(saved, load)
 
   if (status === 'missing' || !id) {
     return (
@@ -86,10 +116,12 @@ export function TripLayout() {
 
   return (
     <TripProvider
-      key={loaded.trip.id}
+      key={`${loaded.trip.id}${loaded.savedAt ?? ''}`}
       trip={loaded.trip}
-      spots={loaded.spots.spots}
-      total={loaded.spots.total}
+      spots={loaded.spots}
+      total={loaded.total}
+      entries={loaded.entries}
+      savedAt={loaded.savedAt}
     >
       <TripWorkspace />
     </TripProvider>
@@ -98,7 +130,17 @@ export function TripLayout() {
 
 function TripWorkspace() {
   const { t } = useTranslation()
-  const { trip, scene, handlersRef, accessLost } = useTripData()
+  const { user } = useSession()
+  const {
+    trip,
+    spots,
+    total,
+    entries,
+    savedAt,
+    scene,
+    handlersRef,
+    accessLost,
+  } = useTripData()
   const schedule = useMatch('/trips/:id/schedule')
   const photobook = useMatch('/trips/:id/photos')
   const settings = useMatch('/trips/:id/settings')
@@ -123,6 +165,16 @@ function TripWorkspace() {
   const land = mapLandColor(dark ? 'dark' : 'light')
   const frame = scene?.focus ?? null
 
+  // R-84-02: after every load, also a live one, the device keeps the trip.
+  const userId = user?.id
+  useEffect(() => {
+    if (savedAt != null) return
+    if (accessLost) void forgetTrip(trip.id)
+    else if (userId && entries) {
+      void saveTrip(userId, { trip, spots, total, entries })
+    }
+  }, [accessLost, entries, savedAt, spots, total, trip, userId])
+
   if (accessLost) {
     return (
       <div className="mx-auto max-w-xl p-8">
@@ -131,7 +183,18 @@ function TripWorkspace() {
     )
   }
 
-  return (
+  if (savedAt != null && (settings || photobook)) {
+    return (
+      <>
+        <OfflineBanner savedAt={savedAt} />
+        <div className="mx-auto max-w-xl p-8">
+          <EmptyState title={t('offline.page')} />
+        </div>
+      </>
+    )
+  }
+
+  const workspace = (
     <div
       className={cn(
         'relative flex min-h-0 flex-1 flex-col overflow-hidden',
@@ -152,45 +215,55 @@ function TripWorkspace() {
         style={{ backgroundColor: land }}
         aria-hidden={settings || mapHidden ? true : undefined}
       >
-        <MapView
-          key={trip.id}
-          bbox={trip.region.bbox}
-          spots={scene?.spots ?? []}
-          selectedId={scene?.selectedId ?? null}
-          hoverId={scene?.hoverId ?? null}
-          placing={scene?.placing ?? false}
-          draft={scene?.draft ?? null}
-          highlightIds={scene?.highlightIds ?? []}
-          focus={frame}
-          onSelect={(id) => handlersRef.current.onSelect(id)}
-          onHover={(id) => handlersRef.current.onHover(id)}
-          onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
-          onContextPlace={(lng, lat) =>
-            handlersRef.current.onContextPlace?.(lng, lat) ?? false
-          }
-          onDraftMove={(lng, lat) =>
-            handlersRef.current.onDraftMove?.(lng, lat)
-          }
-          onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
-          viewportScope={scope}
-          viewportStorageKey={viewportStorageKey('board', trip.id)}
-          flyTo={scene?.flyTo ?? null}
-          plan={scene?.plan ?? null}
-          onPlanStop={(linkId, date) =>
-            handlersRef.current.onPlanStop?.(linkId, date)
-          }
-          onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
-          onAddToPlan={(spotId) =>
-            handlersRef.current.onAddToPlan?.(spotId) ?? Promise.resolve(false)
-          }
-          photos={scene?.photos ?? null}
-          onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
-          onPhotoMove={(id, lng, lat) =>
-            handlersRef.current.onPhotoMove?.(id, lng, lat)
-          }
-          hidden={settings != null || mapHidden}
-          onCancelLoad={() => setView('list', { replace: true })}
-        />
+        {savedAt != null ? (
+          <p
+            data-testid="map-offline"
+            className="grid h-full min-h-40 place-items-center bg-card p-6 text-center"
+          >
+            {t('offline.map')}
+          </p>
+        ) : (
+          <MapView
+            key={trip.id}
+            bbox={trip.region.bbox}
+            spots={scene?.spots ?? []}
+            selectedId={scene?.selectedId ?? null}
+            hoverId={scene?.hoverId ?? null}
+            placing={scene?.placing ?? false}
+            draft={scene?.draft ?? null}
+            highlightIds={scene?.highlightIds ?? []}
+            focus={frame}
+            onSelect={(id) => handlersRef.current.onSelect(id)}
+            onHover={(id) => handlersRef.current.onHover(id)}
+            onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
+            onContextPlace={(lng, lat) =>
+              handlersRef.current.onContextPlace?.(lng, lat) ?? false
+            }
+            onDraftMove={(lng, lat) =>
+              handlersRef.current.onDraftMove?.(lng, lat)
+            }
+            onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
+            viewportScope={scope}
+            viewportStorageKey={viewportStorageKey('board', trip.id)}
+            flyTo={scene?.flyTo ?? null}
+            plan={scene?.plan ?? null}
+            onPlanStop={(linkId, date) =>
+              handlersRef.current.onPlanStop?.(linkId, date)
+            }
+            onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
+            onAddToPlan={(spotId) =>
+              handlersRef.current.onAddToPlan?.(spotId) ??
+              Promise.resolve(false)
+            }
+            photos={scene?.photos ?? null}
+            onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
+            onPhotoMove={(id, lng, lat) =>
+              handlersRef.current.onPhotoMove?.(id, lng, lat)
+            }
+            hidden={settings != null || mapHidden}
+            onCancelLoad={() => setView('list', { replace: true })}
+          />
+        )}
         <div
           id="trip-map-overlay"
           className="pointer-events-none absolute inset-0 z-10"
@@ -240,5 +313,13 @@ function TripWorkspace() {
         </button>
       ) : null}
     </div>
+  )
+
+  if (savedAt == null) return workspace
+  return (
+    <>
+      <OfflineBanner savedAt={savedAt} />
+      {workspace}
+    </>
   )
 }
