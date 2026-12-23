@@ -3,8 +3,8 @@
 **Goal:** The storage transfer happens without any database lock, and an interrupted upload leaves no forgotten file.
 **Depends on:** 08, 34, 47, 59, 67
 **Result:** With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once.
-**Core:** —
-**Status:** planned
+**Core:** C-IMG-03, C-IMG-04
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: The shared store function of all upload paths, its quota check, clean-up of interrupted uploads.
