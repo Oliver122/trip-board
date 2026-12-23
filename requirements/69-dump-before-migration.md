@@ -3,8 +3,8 @@
 **Goal:** Each deploy leaves a copy of the database from just before its migrations, and going back to it is a written, tried procedure.
 **Depends on:** 50
 **Result:** After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-27, C-OPS-69
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: A `dump` step in `trip-board-deploy`, keeping the last 5 dumps, a restore procedure for a bad release.
