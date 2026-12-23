@@ -3,8 +3,8 @@
 **Goal:** With a search, filter or sort active the board shows the same current data as without one.
 **Depends on:** 09, 19, 38
 **Result:** Sort the board by A–Z, let another member add a spot: it appears in the right place in list and map within about a second.
-**Core:** —
-**Status:** planned
+**Core:** C-LIVE-14, C-LIST-07, C-LIST-15
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Refetching, loading, failure, count and retry of the filtered or sorted board list and its pins.
