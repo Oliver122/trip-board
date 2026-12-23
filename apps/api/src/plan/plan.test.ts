@@ -417,6 +417,83 @@ describe('plan', () => {
     ])
   })
 
+  it('T-64-06 stores, patches and validates the entry colour', async () => {
+    const owner = await login('100000000000064001')
+    const visitor = await login('100000000000064002')
+    const tripId = await createTrip(owner.cookie)
+    await addMember(tripId, visitor.user.id, 'visitor')
+    const base = {
+      type: 'single',
+      title: 'Nara',
+      date: '2026-04-20',
+    }
+
+    const coloured = await postEntry(owner.cookie, tripId, {
+      ...base,
+      color: 3,
+    })
+    expect(coloured.statusCode).toBe(201)
+    expect(coloured.json().color).toBe(3)
+    const plain = await postEntry(owner.cookie, tripId, {
+      ...base,
+      title: 'Kyoto',
+    })
+    expect(plain.statusCode).toBe(201)
+    expect(plain.json().color).toBeNull()
+
+    const colorsOf = async () => {
+      const listed = await getPlan(owner.cookie, tripId)
+      return Object.fromEntries(
+        (
+          listed.json().entries as { title: string; color: number | null }[]
+        ).map((entry) => [entry.title, entry.color]),
+      )
+    }
+    expect(await colorsOf()).toEqual({ Nara: 3, Kyoto: null })
+
+    const id = plain.json().id as string
+    const recolored = await patchEntry(owner.cookie, id, { color: 5 })
+    expect(recolored.statusCode).toBe(200)
+    expect(recolored.json()).toMatchObject({
+      color: 5,
+      title: 'Kyoto',
+      startDate: '2026-04-20',
+    })
+    const events = await db.pool.query<{ plan: string }>(
+      `SELECT metadata->>'plan' AS plan FROM activity_events
+       WHERE action = 'plan.update' AND entity_id = $1`,
+      [id],
+    )
+    expect(events.rows).toEqual([{ plan: 'Kyoto' }])
+
+    const renamed = await patchEntry(owner.cookie, id, { title: 'Kyoto 2' })
+    expect(renamed.statusCode).toBe(200)
+    expect(renamed.json().color).toBe(5)
+
+    const cleared = await patchEntry(owner.cookie, id, { color: null })
+    expect(cleared.statusCode).toBe(200)
+    expect(cleared.json().color).toBeNull()
+    expect(await colorsOf()).toEqual({ Nara: 3, 'Kyoto 2': null })
+
+    for (const color of [0, 9, 1.5, 'red']) {
+      const created = await postEntry(owner.cookie, tripId, { ...base, color })
+      expect(created.statusCode).toBe(400)
+      expect(created.json().fields.color).toBe('invalid')
+      const patched = await patchEntry(owner.cookie, id, { color })
+      expect(patched.statusCode).toBe(400)
+      expect(patched.json().fields.color).toBe('invalid')
+    }
+    expect(await colorsOf()).toEqual({ Nara: 3, 'Kyoto 2': null })
+
+    expect(
+      (await postEntry(visitor.cookie, tripId, { ...base, color: 2 }))
+        .statusCode,
+    ).toBe(403)
+    expect(
+      (await patchEntry(visitor.cookie, id, { color: 2 })).statusCode,
+    ).toBe(403)
+  })
+
   it('T-10-07 leaves spots in place when an entry is deleted', async () => {
     const owner = await login('100000000000001061')
     const tripId = await createTrip(owner.cookie)

@@ -9,6 +9,7 @@ function stop(n: number, lng: number, lat: number, id = `l${n}`): PlanMapStop {
     spotId: `s${n}`,
     title: `Spot ${n}`,
     stopNumber: n,
+    colorIndex: 0,
     lng,
     lat,
   }

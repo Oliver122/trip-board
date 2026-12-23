@@ -180,6 +180,9 @@ function TripWorkspace() {
             handlersRef.current.onPlanStop?.(linkId, date)
           }
           onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
+          onAddToPlan={(spotId) =>
+            handlersRef.current.onAddToPlan?.(spotId) ?? Promise.resolve(false)
+          }
           photos={scene?.photos ?? null}
           onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
           onPhotoMove={(id, lng, lat) =>

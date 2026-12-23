@@ -1,6 +1,5 @@
 import {
   defaultSpotListQuery,
-  normalizePlanDraft,
   normalizeSpotLink,
   planEntrySchema,
   type CreatePlanEntryInput,
@@ -19,8 +18,14 @@ import { useConfirm } from '../components/ui/confirm'
 import { activeLocale } from '../i18n'
 import { boundsForPoints } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
-import { ConflictDialog, type ConflictRow } from '../live/ConflictDialog'
+import { ConflictDialog } from '../live/ConflictDialog'
 import { EntryDialog } from '../plan/EntryDialog'
+import {
+  draftFromEntry,
+  emptyDraft,
+  planConflictRows,
+  writeBody,
+} from '../plan/entry-draft'
 import {
   addPlanSpot,
   createPlanEntry,
@@ -31,8 +36,9 @@ import {
   reorderPlanSpots,
   updatePlanEntry,
 } from '../plan/client'
+import { addTarget } from '../plan/add-target'
 import { moveLink } from '../plan/day-groups'
-import { buildPlanScene } from '../plan/plan-scene'
+import { buildPlanScene, formatDayLabel } from '../plan/plan-scene'
 import { ScheduleList } from '../plan/ScheduleList'
 import {
   draftsEqual,
@@ -91,6 +97,7 @@ export function SchedulePage() {
   const [planError, setPlanError] = useState(false)
   const [focusedDate, setFocusedDate] = useState<string | null>(null)
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
   const [spotPanel, setSpotPanel] = useState<SpotPanelState | null>(null)
   const [spotSaving, setSpotSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
@@ -193,16 +200,37 @@ export function SchedulePage() {
   const plan = useMemo(
     () =>
       entries
-        ? buildPlanScene({
-            entries,
-            spots,
-            tripStart: trip.startDate,
-            locale: lang,
-            focusedDate,
-            selectedLinkId,
-          })
+        ? {
+            ...buildPlanScene({
+              entries,
+              spots,
+              tripStart: trip.startDate,
+              locale: lang,
+              focusedDate,
+              selectedLinkId,
+            }),
+            // R-64-01: planners get the add popup, visitors none.
+            add: canEdit
+              ? (spotId: string) =>
+                  addTarget({
+                    spotId,
+                    entries,
+                    openEntryId: selectedEntryId,
+                    focusedDate,
+                  })
+              : null,
+          }
         : null,
-    [entries, focusedDate, lang, selectedLinkId, spots, trip.startDate],
+    [
+      canEdit,
+      entries,
+      focusedDate,
+      lang,
+      selectedEntryId,
+      selectedLinkId,
+      spots,
+      trip.startDate,
+    ],
   )
   const scene = useMemo<MapScene>(
     () => ({
@@ -249,6 +277,7 @@ export function SchedulePage() {
       setFocusedDate(date)
     },
     onFocusDay: setFocusedDate,
+    onAddToPlan: (spotId) => addFromMap(spotId),
     onPlace: placing
       ? (lng, lat) => {
           void place(lng, lat)
@@ -322,6 +351,56 @@ export function SchedulePage() {
       return
     }
     setToast(t('schedule.saveError'))
+  }
+
+  /** R-64-05: the popup's button; true when the spot was added or moved. */
+  async function addFromMap(spotId: string): Promise<boolean> {
+    if (!entries || !canEdit) return false
+    const target = addTarget({
+      spotId,
+      entries,
+      openEntryId: selectedEntryId,
+      focusedDate,
+    })
+    if (target.kind !== 'add' && target.kind !== 'move') return false
+    const spotTitle = spots.find((spot) => spot.id === spotId)?.title ?? ''
+    let linkId: string
+    try {
+      if (target.kind === 'add') {
+        const link = await addPlanSpot(target.entryId, {
+          spotId,
+          ...(target.visitDate ? { visitDate: target.visitDate } : {}),
+        })
+        linkId = link.id
+      } else {
+        await movePlanSpot(target.entryId, target.linkId, {
+          visitDate: target.visitDate,
+        })
+        linkId = target.linkId
+      }
+      await refresh()
+    } catch (error) {
+      fail(error)
+      return false
+    }
+    const day = target.visitDate ? formatDayLabel(target.visitDate, lang) : null
+    setAnnouncement(
+      target.kind === 'move'
+        ? t('planMap.movedSpot', { spot: spotTitle, day })
+        : day
+          ? t('planMap.addedDay', {
+              spot: spotTitle,
+              entry: target.entryTitle,
+              day,
+            })
+          : t('planMap.added', { spot: spotTitle, entry: target.entryTitle }),
+    )
+    focusPin(
+      target.visitDate
+        ? `[data-testid="plan-pin-${linkId}"]`
+        : `[data-testid="pin-${spotId}"]`,
+    )
+    return true
   }
 
   async function save(draft: PlanDraft) {
@@ -572,9 +651,31 @@ export function SchedulePage() {
           onTheirs={useTheirs}
         />
       ) : null}
+      <p
+        role="status"
+        aria-live="polite"
+        data-testid="plan-live"
+        className="sr-only"
+      >
+        {announcement}
+      </p>
       {toast ? <Toast toast={toast} onClose={() => setToast('')} /> : null}
     </main>
   )
+}
+
+/** Focuses a pin once the map has drawn it (R-64-05). */
+function focusPin(selector: string) {
+  const started = performance.now()
+  const attempt = () => {
+    const pin = document.querySelector<HTMLElement>(selector)
+    if (pin) {
+      pin.focus()
+      return
+    }
+    if (performance.now() - started < 3000) requestAnimationFrame(attempt)
+  }
+  requestAnimationFrame(attempt)
 }
 
 function toMapSpots(spots: Spot[]): MapSpot[] {
@@ -593,62 +694,6 @@ function toMapSpots(spots: Spot[]): MapSpot[] {
 function blank(value: string): string | null {
   const trimmed = value.trim()
   return trimmed.length === 0 ? null : trimmed
-}
-
-function emptyDraft(type: PlanEntryType): PlanDraft {
-  return {
-    type,
-    title: '',
-    startDate: '',
-    endDate: null,
-    startTime: null,
-    endTime: null,
-    info: null,
-  }
-}
-
-function draftFromEntry(entry: PlanEntry): PlanDraft {
-  return {
-    type: entry.type,
-    title: entry.title,
-    startDate: entry.startDate,
-    endDate: entry.endDate,
-    startTime: entry.startTime,
-    endTime: entry.endTime,
-    info: entry.info,
-  }
-}
-
-function planConflictRows(
-  t: (key: string) => string,
-  mine: CreatePlanEntryInput,
-  theirs: PlanEntry,
-): ConflictRow[] {
-  const pairs: Array<[string, string, string]> = [
-    [t('schedule.fieldTitle'), mine.title, theirs.title],
-    [t('schedule.startDate'), mine.startDate ?? '', theirs.startDate],
-    [t('schedule.endDate'), mine.endDate ?? '', theirs.endDate ?? ''],
-    [t('schedule.startTime'), mine.startTime ?? '', theirs.startTime ?? ''],
-    [t('schedule.endTime'), mine.endTime ?? '', theirs.endTime ?? ''],
-    [t('schedule.info'), mine.info ?? '', theirs.info ?? ''],
-  ]
-  return pairs
-    .filter(([, left, right]) => left !== right)
-    .map(([label, left, right]) => ({ label, mine: left, theirs: right }))
-}
-
-function writeBody(draft: PlanDraft): CreatePlanEntryInput {
-  const normalized = normalizePlanDraft(draft)
-  return {
-    type: normalized.type,
-    title: normalized.title,
-    startDate: normalized.startDate,
-    endDate: normalized.endDate,
-    startTime: normalized.startTime,
-    endTime: normalized.endTime,
-    info: normalized.info,
-    ...(normalized.type === 'single' ? { date: normalized.startDate } : {}),
-  }
 }
 
 function reorderLocally(entry: PlanEntry, linkIds: string[]): PlanEntry {

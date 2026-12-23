@@ -157,6 +157,19 @@ SELECT pg_temp.expect_error($$
   VALUES ('10000000-0000-0000-0000-000000000001', 'single', 'x', '2026-04-01', '2026-04-03')$$,
   'single entry cannot span days');
 
+-- Entry colour: automatic (null) or 1..8 (R-64-07).
+SELECT pg_temp.expect(
+  (SELECT bool_and(color IS NULL) FROM plan_entries),
+  'plan entries start without a colour');
+UPDATE plan_entries SET color = 8 WHERE id = '30000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect_error($$
+  UPDATE plan_entries SET color = 0 WHERE id = '30000000-0000-0000-0000-000000000002'$$,
+  'entry colour 0 rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE plan_entries SET color = 9 WHERE id = '30000000-0000-0000-0000-000000000002'$$,
+  'entry colour 9 rejected');
+UPDATE plan_entries SET color = NULL WHERE id = '30000000-0000-0000-0000-000000000002';
+
 SELECT pg_temp.expect(
   (SELECT display_category = 'kind' AND kinds -> 0 ->> 'preset' = 'must_go' AND primary_kind_order = 0
      FROM spots_view WHERE id = '20000000-0000-0000-0000-000000000001'),

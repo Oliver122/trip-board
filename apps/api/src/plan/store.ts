@@ -36,6 +36,7 @@ type EntryRow = {
   start_time: string | null
   end_time: string | null
   info: string | null
+  color: number | null
   sort_order: number
   updated_at: Date
   trip_start: string | null
@@ -52,6 +53,7 @@ type CurrentEntry = {
   start_time: string | null
   end_time: string | null
   info: string | null
+  color: number | null
   sort_order: number
 }
 
@@ -81,6 +83,7 @@ SELECT
   to_char(pe.start_time, 'HH24:MI') AS start_time,
   to_char(pe.end_time, 'HH24:MI') AS end_time,
   pe.info,
+  pe.color,
   pe.sort_order,
   pe.updated_at,
   t.start_date::text AS trip_start,
@@ -151,9 +154,9 @@ export async function createPlanEntry(
       const inserted = await tx.query<{ id: string }>(
         `
         INSERT INTO plan_entries (
-          trip_id, type, title, start_date, end_date, start_time, end_time, info, created_by
+          trip_id, type, title, start_date, end_date, start_time, end_time, info, color, created_by
         )
-        VALUES ($1, $2::plan_entry_type, $3, $4, $5, $6, $7, $8, $9)
+        VALUES ($1, $2::plan_entry_type, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING id
         `,
         [
@@ -165,6 +168,7 @@ export async function createPlanEntry(
           input.startTime,
           input.endTime,
           input.info,
+          input.color,
           userId,
         ],
       )
@@ -234,6 +238,7 @@ export async function updatePlanEntry(
             start_time = $6,
             end_time = $7,
             info = $8,
+            color = $10,
             sort_order = $9
         WHERE id = $1
         `,
@@ -247,6 +252,7 @@ export async function updatePlanEntry(
           merged.draft.endTime,
           merged.draft.info,
           merged.sortOrder,
+          merged.draft.color,
         ],
       )
       await activity.record(tx, {
@@ -706,6 +712,7 @@ async function loadCurrent(
       to_char(start_time, 'HH24:MI') AS start_time,
       to_char(end_time, 'HH24:MI') AS end_time,
       info,
+      color,
       sort_order
     FROM plan_entries
     WHERE id = $1
@@ -769,6 +776,7 @@ function mergeEntry(
       patch.startTime !== undefined ? patch.startTime : current.start_time,
     endTime: patch.endTime !== undefined ? patch.endTime : current.end_time,
     info: patch.info !== undefined ? patch.info : current.info,
+    color: patch.color !== undefined ? patch.color : current.color,
   })
   const fields = planEntryErrors(draft)
   if (
@@ -815,6 +823,7 @@ function rowToEntry(row: EntryRow): PlanEntry {
     startTime: row.start_time,
     endTime: row.end_time,
     info: row.info,
+    color: row.color,
     sortOrder: row.sort_order,
     updatedAt: row.updated_at.toISOString(),
     outsideTripDates: isOutsideTripDates(

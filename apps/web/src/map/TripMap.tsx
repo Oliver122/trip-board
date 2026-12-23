@@ -42,6 +42,7 @@ import {
 import { useTilePrefetch } from './tile-prefetch-controller'
 import { Pin } from './Pin'
 import { PhotoLayer } from './PhotoLayer'
+import { PlanAddPopup } from './PlanAddPopup'
 import { PlanLayer, PlanOverlay, useDayCardsSetting } from './PlanLayer'
 import { mapLandColor, mapStyle } from './style'
 import {
@@ -83,6 +84,7 @@ export function TripMap({
   plan = null,
   onPlanStop,
   onFocusDay,
+  onAddToPlan,
   photos = null,
   onPhoto,
   onPhotoMove,
@@ -116,6 +118,8 @@ export function TripMap({
   plan?: PlanMapScene | null
   onPlanStop?: (linkId: string, date: string) => void
   onFocusDay?: (date: string | null) => void
+  /** The popup's button: true when the spot was added or moved (R-64-05). */
+  onAddToPlan?: (spotId: string) => Promise<boolean>
   /** The photobook's photo markers; null everywhere else (R-47-07). */
   photos?: PhotoMapScene | null
   onPhoto?: (id: string) => void
@@ -165,6 +169,45 @@ export function TripMap({
       ),
     [spots, camera, undatedIds],
   )
+  // R-64-01: the spot whose add popup is open, one at a time.
+  const [popupSpotId, setPopupSpotId] = useState<string | null>(null)
+  const [popupBusy, setPopupBusy] = useState(false)
+  const popupBusyRef = useRef(false)
+  const onAddToPlanRef = useRef(onAddToPlan)
+  onAddToPlanRef.current = onAddToPlan
+  const popupSpot = popupSpotId
+    ? (spots.find((spot) => spot.id === popupSpotId) ?? null)
+    : null
+  const canAdd = plan?.add != null && !placing
+  // The popup goes with the plan scene (tab change), a new-spot placement and
+  // the spot itself (deleted, or dated by someone else) (R-64-06).
+  const popupGone =
+    popupSpotId != null &&
+    (!canAdd || !popupSpot || !plan?.undatedSpotIds.includes(popupSpotId))
+  useEffect(() => {
+    if (popupGone) setPopupSpotId(null)
+  }, [popupGone])
+  const closePopup = useCallback((spotId: string, restoreFocus: boolean) => {
+    setPopupSpotId((current) => (current === spotId ? null : current))
+    if (!restoreFocus) return
+    const pin = containerRef.current?.querySelector<HTMLElement>(
+      `[data-testid="pin-${spotId}"]`,
+    )
+    pin?.focus()
+  }, [])
+  async function addFromPopup(spotId: string) {
+    if (popupBusyRef.current) return
+    popupBusyRef.current = true
+    setPopupBusy(true)
+    try {
+      const done = (await onAddToPlanRef.current?.(spotId)) ?? false
+      if (done)
+        setPopupSpotId((current) => (current === spotId ? null : current))
+    } finally {
+      popupBusyRef.current = false
+      setPopupBusy(false)
+    }
+  }
   const wide = useMediaQuery('(min-width: 1024px)')
   const [dayCards, setDayCards] = useDayCardsSetting()
   const onPlanStopRef = useRef(onPlanStop)
@@ -467,8 +510,12 @@ export function TripMap({
           commitViewport(event.target, eventScope)
         }}
         onClick={(event) => {
-          if (!placing || !onPlace) return
           const target = event.originalEvent.target
+          const onControl =
+            target instanceof Element &&
+            target.closest('button, [role="dialog"]') != null
+          if (popupSpotId && !onControl) setPopupSpotId(null)
+          if (!placing || !onPlace) return
           if (target instanceof Element && target.closest('button')) return
           onPlace(event.lngLat.lng, event.lngLat.lat)
         }}
@@ -558,13 +605,37 @@ export function TripMap({
                 }
                 hover={item.spot.id === hoverId}
                 testId={`pin-${item.spot.id}`}
-                onClick={() => onSelect(item.spot.id)}
+                onClick={() => {
+                  if (plan) {
+                    if (canAdd) setPopupSpotId(item.spot.id)
+                    return
+                  }
+                  onSelect(item.spot.id)
+                }}
                 onMouseEnter={() => onHover(item.spot.id)}
                 onMouseLeave={() => onHover(null)}
               />
             </Marker>
           ),
         )}
+        {plan?.add && popupSpot && !popupGone ? (
+          <Marker
+            key={`add-popup-${popupSpot.id}`}
+            longitude={popupSpot.lng}
+            latitude={popupSpot.lat}
+            anchor="bottom"
+            offset={[0, -22]}
+            style={{ zIndex: 6 }}
+          >
+            <PlanAddPopup
+              spotTitle={popupSpot.title}
+              target={plan.add(popupSpot.id)}
+              busy={popupBusy}
+              onAdd={() => void addFromPopup(popupSpot.id)}
+              onClose={(restoreFocus) => closePopup(popupSpot.id, restoreFocus)}
+            />
+          </Marker>
+        ) : null}
         {plan ? (
           <PlanLayer
             plan={plan}

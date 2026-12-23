@@ -42,6 +42,7 @@ function entry(
     info: null,
     sortOrder: 0,
     outsideTripDates: false,
+    color: null,
     home: null,
     spots,
   }
@@ -140,6 +141,66 @@ describe('planDays', () => {
     expect(result.days[0]?.stops.map((stop) => stop.linkId)).toEqual([
       early.id,
       late.id,
+    ])
+  })
+
+  it('T-64-09 stops carry their entry colour; a day takes a chosen colour only when all its stops share it', () => {
+    const tokyo = (color: number | null, spots: PlanLink[]) => ({
+      ...entry('bucket', '2026-04-12', '2026-04-16', spots),
+      color,
+    })
+    // Day 2 (Apr 13): only stops of colour-3 entries -> takes colour 3.
+    // Day 3 (Apr 14): colour 3 + an uncoloured entry -> automatic.
+    // Day 4 (Apr 15): colour 3 + colour 5 -> automatic.
+    // Day 5 (Apr 16): only the uncoloured entry -> automatic.
+    const coloured = tokyo(3, [
+      link(a, '2026-04-13', null, 0),
+      link(b, '2026-04-13', null, 1),
+      link(a, '2026-04-14', null, 2),
+      link(c, '2026-04-15', null, 3),
+    ])
+    const otherColoured = tokyo(5, [link(b, '2026-04-15', null, 0)])
+    const plain = tokyo(null, [
+      link(c, '2026-04-14', null, 0),
+      link(a, '2026-04-16', null, 1),
+    ])
+    const tripStart = '2026-04-12'
+
+    const result = planDays([coloured, otherColoured, plain], { tripStart })
+    const day = (date: string) => result.days.find((item) => item.date === date)
+
+    expect(day('2026-04-13')?.colorIndex).toBe(2)
+    expect(day('2026-04-14')?.colorIndex).toBe(
+      day('2026-04-14')?.autoColorIndex,
+    )
+    expect(day('2026-04-15')?.colorIndex).toBe(
+      day('2026-04-15')?.autoColorIndex,
+    )
+    expect(day('2026-04-16')?.colorIndex).toBe(
+      day('2026-04-16')?.autoColorIndex,
+    )
+
+    const stopColor = (date: string, entryId: string) =>
+      day(date)?.stops.find((stop) => stop.entryId === entryId)?.colorIndex
+    expect(stopColor('2026-04-14', coloured.id)).toBe(2)
+    expect(stopColor('2026-04-14', plain.id)).toBe(
+      day('2026-04-14')?.autoColorIndex,
+    )
+    expect(stopColor('2026-04-15', otherColoured.id)).toBe(4)
+
+    // Choosing colours never changes any day's automatic colour.
+    const uncoloured = planDays(
+      [coloured, otherColoured, plain].map((item) => ({
+        ...item,
+        color: null,
+      })),
+      { tripStart },
+    )
+    expect(result.days.map((item) => [item.date, item.autoColorIndex])).toEqual(
+      uncoloured.days.map((item) => [item.date, item.colorIndex]),
+    )
+    expect(uncoloured.days.map((item) => item.autoColorIndex)).toEqual([
+      1, 2, 3, 4,
     ])
   })
 })

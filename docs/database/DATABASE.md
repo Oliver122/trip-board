@@ -317,6 +317,8 @@ When a user last got a *Messages* DM for a thread (step 60): primary key `(user_
 
 `end_time` requires `start_time`.
 
+`color` (step 64) is a nullable `smallint`: null is the automatic colour (the day colours, and the value of every entry that existed before step 64), 1–8 is the number of a `--day-N` design token. `plan_entries_color_check` rejects anything else.
+
 ### plan_entry_spots
 - Many-to-many between plan entries and spots. The same spot may appear in several entries **and** more than once in one bucket (e.g. a restaurant on two days).
 - `trip_id` is denormalised; composite FKs to `plan_entries (trip_id, id)` and `spots (trip_id, id)` make cross-trip links impossible.
