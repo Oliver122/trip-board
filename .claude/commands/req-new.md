@@ -7,7 +7,7 @@ Create a new requirements step for: $ARGUMENTS
 
 ## Procedure
 1. Read `requirements/README.md` (conventions, test types, global DoD G-1..G-10) and `requirements/INDEX.md` (step graph). Read the **core files** the change touches (`requirements/core/<area>.md`, `requirements/core/_FORMAT.md`) to learn current behavior; do not reconstruct it from old steps. Read one or two existing steps for tone and depth, e.g. the highest-numbered file. Read the relevant parts of `docs/PROJECT_SCOPE.md`, `docs/DESIGN.md` and `docs/database/DATABASE.md`.
-2. Pick the next free step number `NN` (`ls requirements`) and a kebab-case slug.
+2. Pick the next free step number `NN` and a kebab-case slug: `git fetch origin`, then the highest number among `git ls-tree --name-only origin/dev requirements/`, all branches (`git branch -a`, `step-NN-…`) and all worktrees (`git worktree list`), plus one. Never push, merge or touch `main`, `dev` or `rc-…`.
 3. If the request is vague or touches product decisions, ask the user up to 3 short questions before writing. Otherwise proceed.
 4. Write `requirements/NN-slug.md` in exactly this shape:
 

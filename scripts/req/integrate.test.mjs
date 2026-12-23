@@ -18,7 +18,8 @@ const env = {
   GIT_COMMITTER_EMAIL: 't@example.test',
 }
 
-// A real git remote with stand-ins for gh, herdr and pnpm.
+// A real git remote with stand-ins for gh, herdr and pnpm. Branches: main,
+// dev (both at the start commit) and one per pull request.
 function world(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'req-integrate-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -35,19 +36,28 @@ function world(t) {
   }
   const w = {
     ...{ root, repo, sh, git, calls: [], prs: [], agents: [], failing: null },
+    all: {}, // every PR ever, also the merged and closed ones
+    nextPr: 100,
+    clock: new Date(2026, 11, 23, 12).getTime(),
     checks: {}, // `${sha} ${name}` -> conclusion; default per name below
+    checkTime: undefined, // for all other checks
+    checkTimes: {}, // `${sha} ${name}` -> completed_at; default: after `clock`
     defaults: { 'ci-passed': 'success', deploy: 'success' },
+    // The push run of a dev commit: conclusion, 'in_progress' or undefined
+    // (no run yet). `runs[sha]` wins over `devRun`.
+    devRun: undefined,
+    runs: {},
   }
   sh('git', ['init', '--bare', '-b', 'main', remote], root)
   sh('git', ['clone', remote, repo], root)
   git('checkout', '-b', 'main')
-  w.commit = (files) => {
+  w.commit = (files, message = 'x') => {
     for (const [file, text] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
       fs.writeFileSync(path.join(repo, file), text)
       git('add', '--', file)
     }
-    git('commit', '-m', 'x')
+    git('commit', '-m', message)
   }
   w.commit({
     '.gitignore': 'node_modules\n',
@@ -56,52 +66,129 @@ function world(t) {
     'code.txt': 'base\n',
   })
   git('push', 'origin', 'main')
+  git('push', 'origin', 'main:dev')
+  git('branch', 'dev')
+  // A commit pushed straight to a branch, as a merged PR or the user would.
+  w.advance = (branch, files, message) => {
+    git('checkout', branch)
+    w.commit(files, message)
+    git('push', 'origin', branch)
+    git('checkout', 'main')
+  }
   w.pr = (number, branch, files, base = 'main') => {
     git('checkout', '-b', branch, base)
     w.commit(files)
     git('push', 'origin', branch)
     git('checkout', 'main')
-    w.prs.push({
+    const pr = {
       ...{ number, headRefName: branch, baseRefName: base, title: branch },
       ...{ url: `https://example.test/${number}`, author: { login: 'me' } },
-      ...{ isDraft: false, isCrossRepository: false },
-    })
+      ...{ isDraft: false, isCrossRepository: false, state: 'OPEN' },
+    }
+    w.prs.push(pr)
+    w.all[number] = pr
+    return pr
   }
+  // Merges `branch` into `target` the way GitHub does, as the user or gh.
+  const mergeInto = (target, pr) => {
+    git('fetch', 'origin')
+    git('checkout', '-B', target, `origin/${target}`)
+    git(
+      'merge',
+      '--no-ff',
+      '-m',
+      `Merge pull request #${pr.number} from me/${pr.headRefName}`,
+      `origin/${pr.headRefName}`,
+    )
+    git('push', 'origin', target)
+    git('checkout', 'main')
+    pr.state = 'MERGED'
+    w.prs = w.prs.filter((p) => p !== pr)
+  }
+  w.close = (number) => {
+    w.all[number].state = 'CLOSED'
+    w.prs = w.prs.filter((p) => p !== w.all[number])
+  }
+  w.mergeByUser = (number) => mergeInto('main', w.all[number])
   const ok = (value = '') => ({
     ok: true,
     out: typeof value === 'string' ? value : JSON.stringify(value),
     err: '',
   })
+  const time = '2026-01-01T10:00:00Z'
+  const after = () =>
+    new Date(w.clock + 1000).toISOString().replace(/\.\d+Z$/, 'Z')
   const gh = (args) => {
     if (args[0] === 'repo') return ok({ owner: { login: 'me' } })
     if (args[1] === 'list') return ok(w.prs)
     if (args[0] === 'api') {
-      const [, sha, name] = args[1].match(/commits\/(\w+).*check_name=([\w-]+)/)
+      const url = args[1]
+      const runs = url.match(/actions\/runs\?.*head_sha=(\w+)/)
+      if (runs) {
+        const sha = runs[1]
+        const conclusion = sha in w.runs ? w.runs[sha] : w.devRun
+        if (!conclusion) return ok({ workflow_runs: [] })
+        const done = conclusion !== 'in_progress'
+        const run = {
+          ...{ id: sha, name: 'CI', created_at: time },
+          ...{ html_url: `https://example.test/runs/${sha}` },
+          ...{ status: done ? 'completed' : conclusion },
+        }
+        return ok({ workflow_runs: [run, { ...run, name: 'Uptime' }] })
+      }
+      const jobs = url.match(/actions\/runs\/(\w+)\/jobs/)
+      if (jobs) {
+        const sha = jobs[1]
+        const conclusion = sha in w.runs ? w.runs[sha] : w.devRun
+        return ok({
+          jobs: [
+            { name: 'static', status: 'completed', conclusion: 'failure' },
+            ...[{ name: 'ci-passed', status: 'completed', conclusion }],
+          ].map((j) => ({ ...j, started_at: time, completed_at: time })),
+        })
+      }
+      const [, sha, name] = url.match(/commits\/(\w+).*check_name=([\w-]+)/)
       const conclusion = w.checks[`${sha} ${name}`] ?? w.defaults[name]
-      const time = '2026-01-01T10:00:00Z'
       return ok({
         check_runs: conclusion
           ? [
               {
                 ...{ status: 'completed', conclusion, html_url: 'run-url' },
-                ...{ started_at: time, completed_at: time },
+                ...{
+                  started_at: time,
+                  completed_at:
+                    w.checkTimes[`${sha} ${name}`] ?? w.checkTime ?? after(),
+                },
               },
             ]
           : [],
       })
     }
-    const pr = w.prs.find((p) => String(p.number) === args[2])
-    if (args[1] === 'edit') pr.baseRefName = args[4]
+    if (args[1] === 'create') {
+      const flag = (name) => args[args.indexOf(name) + 1]
+      const pr = {
+        ...{ number: w.nextPr++, headRefName: flag('--head') },
+        ...{ baseRefName: flag('--base'), title: flag('--title') },
+        ...{ url: '', author: { login: 'me' }, isDraft: false, state: 'OPEN' },
+        body: fs.readFileSync(flag('--body-file'), 'utf8'),
+      }
+      w.prs.push(pr)
+      w.all[pr.number] = pr
+      return ok(`https://example.test/pull/${pr.number}\n`)
+    }
+    const pr = w.all[args[2]]
+    if (args[1] === 'view') return ok({ title: pr.title, state: pr.state })
+    if (args[1] === 'edit' && args[3] === '--base') pr.baseRefName = args[4]
+    if (args[1] === 'edit' && args[3] === '--body-file')
+      pr.body = fs.readFileSync(args[4], 'utf8')
     if (args[1] === 'merge') {
-      // What the ruleset of main and --match-head-commit enforce.
+      // What the ruleset of dev and --match-head-commit enforce.
+      assert.equal(pr.baseRefName, 'dev', `#${pr.number} is not based on dev`)
       const sha = args[args.indexOf('--match-head-commit') + 1]
       git('fetch', 'origin')
       assert.equal(git('rev-parse', `origin/${pr.headRefName}`), sha)
-      git('merge-base', '--is-ancestor', 'origin/main', sha)
-      git('merge', '--ff-only', 'origin/main')
-      git('merge', '--no-ff', '--no-edit', sha)
-      git('push', 'origin', 'main')
-      w.prs = w.prs.filter((p) => p !== pr)
+      git('merge-base', '--is-ancestor', 'origin/dev', sha)
+      mergeInto('dev', pr)
     }
     return ok()
   }
@@ -117,20 +204,29 @@ function world(t) {
     if (command === 'tab close') w.agents = []
     return ok({ result: {} })
   }
-  w.runner = new Integrator({
-    ...{ repo, workspace: 'w1', stateFile: path.join(root, 'state.json') },
-    log: () => {},
-    exec(cmd, args, cwd) {
-      w.calls.push([cmd, ...args].join(' '))
-      if (cmd === 'gh') return gh(args)
-      if (cmd === 'herdr') return herdr(args)
-      if (cmd === 'pnpm' && args[0] === w.failing)
-        return { ok: false, out: 'boom', err: '' }
-      if (cmd === 'pnpm' && args[0] === 'req:build')
-        fs.writeFileSync(path.join(cwd, 'requirements/INDEX.md'), 'built\n')
-      return cmd === 'git' ? sh(cmd, args, cwd) : ok()
-    },
-  })
+  // A new integrator on the same state file, as after a restart.
+  w.start = (options = {}) => {
+    w.runner = new Integrator({
+      ...{ repo, workspace: 'w1', stateFile: path.join(root, 'state.json') },
+      ...{ log: () => {}, now: () => w.clock },
+      ...options,
+      exec(cmd, args, cwd) {
+        w.calls.push([cmd, ...args].join(' '))
+        if (cmd === 'gh') return gh(args)
+        if (cmd === 'herdr') return herdr(args)
+        if (cmd === 'pnpm' && args[0] === w.failing)
+          return { ok: false, out: 'boom', err: '' }
+        if (cmd === 'pnpm' && args[0] === 'req:build')
+          fs.writeFileSync(path.join(cwd, 'requirements/INDEX.md'), 'built\n')
+        return cmd === 'git' ? sh(cmd, args, cwd) : ok()
+      },
+    })
+    return w.runner
+  }
+  w.start()
+  w.ticks = (n) => {
+    for (let i = 0; i < n; i++) w.runner.tick()
+  }
   w.dir = (pr) => path.join(root, `repo-pr-${pr}`)
   w.state = () =>
     JSON.parse(fs.readFileSync(path.join(root, 'state.json'), 'utf8'))
@@ -141,7 +237,9 @@ function world(t) {
       path.join(w.dir(pr), 'node_modules/.integrate/result'),
       `${text}\n`,
     )
-  w.onMain = (file) => git('show', `main:${file}`)
+  w.rev = (ref) => git('rev-parse', ref)
+  w.show = (ref, file) => git('show', `${ref}:${file}`)
+  w.onDev = (file) => w.show('origin/dev', file)
   return w
 }
 
@@ -155,36 +253,32 @@ test('T-54-05 merges conflicting and stacked PRs in order without an agent', (t)
   w.pr(1, 'step-91-a', { ...index('a'), ...locale({ a: 'A', one: '1' }) })
   w.pr(2, 'step-92-b', { ...index('b'), ...locale({ a: 'A', two: '2' }) })
   w.pr(3, 'step-93-c', { 'c.txt': 'c\n' }, 'step-92-b')
-  for (let i = 0; i < 4; i++) w.runner.tick()
+  w.ticks(4)
   assert.deepEqual(
     w.state().merged.map((m) => m.pr),
     [3, 2, 1],
   )
-  assert.deepEqual(
-    JSON.parse(w.onMain('apps/web/src/locales/en/common.json')),
-    { a: 'A', one: '1', two: '2' },
-  )
-  assert.equal(w.onMain('requirements/INDEX.md'), 'built')
-  assert.equal(w.onMain('c.txt'), 'c')
-  assert.equal(w.called('pr edit 3 --base main'), 1)
+  assert.deepEqual(JSON.parse(w.onDev('apps/web/src/locales/en/common.json')), {
+    a: 'A',
+    one: '1',
+    two: '2',
+  })
+  assert.equal(w.onDev('requirements/INDEX.md'), 'built')
+  assert.equal(w.onDev('c.txt'), 'c')
+  assert.equal(w.called('pr edit 3 --base dev'), 1)
   assert.equal(w.called('agent start'), 0)
   assert.equal(w.called('--force'), 0)
   assert.ok(!fs.existsSync(w.dir(1)), 'worktrees are removed')
 })
 
-test('T-54-05 merges only a green commit after a green deploy', (t) => {
+test('T-54-05 merges only a green commit, whatever the deploy says', (t) => {
   const w = world(t)
   w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
-  w.defaults['ci-passed'] = undefined
-  w.runner.tick()
+  w.defaults = { 'ci-passed': undefined, deploy: 'failure' }
+  w.ticks(2)
   assert.equal(w.phase(1), 'ci')
-  w.defaults = { 'ci-passed': 'success', deploy: 'failure' }
-  w.runner.tick()
-  w.runner.tick()
   assert.equal(w.called('pr merge'), 0)
-  assert.match(w.state().note, /deploy failed/)
-  assert.equal(w.called('notification show Deploy failed'), 1)
-  w.defaults.deploy = 'success'
+  w.defaults['ci-passed'] = 'success'
   w.runner.tick()
   assert.equal(w.called('pr merge 1'), 1)
 })
@@ -193,8 +287,7 @@ test('T-54-06 a conflict gets a fresh worker while the next PR is merged', (t) =
   const w = world(t)
   w.pr(1, 'step-91-a', { 'code.txt': 'a\n' })
   w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
-  w.commit({ 'code.txt': 'main\n' })
-  w.git('push', 'origin', 'main')
+  w.advance('dev', { 'code.txt': 'dev\n' })
 
   w.runner.tick()
   assert.equal(w.phase(1), 'solving')
@@ -216,15 +309,14 @@ test('T-54-06 a conflict gets a fresh worker while the next PR is merged', (t) =
   w.runner.tick()
   assert.equal(w.called('tab close tab'), 1)
   assert.equal(w.called('pr merge 1'), 1)
-  assert.equal(w.onMain('code.txt'), 'main and a')
-  assert.equal(w.onMain('b.txt'), 'b')
+  assert.equal(w.onDev('code.txt'), 'main and a')
+  assert.equal(w.onDev('b.txt'), 'b')
 })
 
 test('T-54-06 a worker question is shown and the answer continues', (t) => {
   const w = world(t)
   w.pr(1, 'step-91-a', { 'code.txt': 'a\n' })
-  w.commit({ 'code.txt': 'main\n' })
-  w.git('push', 'origin', 'main')
+  w.advance('dev', { 'code.txt': 'dev\n' })
   w.runner.tick()
   w.result(1, 'ask: A or B?')
   w.runner.tick()
@@ -254,18 +346,13 @@ test('T-54-06 red checks and red CI go to a worker, at most three times', (t) =>
   assert.equal(w.called('agent start'), 3)
   // A push by the user is the answer.
   w.defaults['ci-passed'] = 'success'
-  w.git('checkout', 'step-91-a')
-  w.commit({ 'a.txt': 'fixed\n' })
-  w.git('push', 'origin', 'step-91-a')
-  w.git('checkout', 'main')
+  w.advance('step-91-a', { 'a.txt': 'fixed\n' })
   w.runner.tick()
   assert.equal(w.called('pr merge 1'), 1)
 
   w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
   w.failing = 'typecheck'
-  w.git('checkout', 'main')
-  w.commit({ 'd.txt': 'd\n' })
-  w.git('push', 'origin', 'main')
+  w.advance('dev', { 'd.txt': 'd\n' })
   w.runner.tick()
   assert.equal(w.phase(2), 'solving')
   assert.match(w.state().jobs[0].note, /typecheck/)
@@ -275,6 +362,7 @@ test('T-54-06 a rerun ignores the old red result', (t) => {
   const w = world(t)
   w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
   w.defaults['ci-passed'] = 'failure'
+  w.checkTime = '2026-01-01T10:00:00Z'
   w.runner.tick()
   w.result(1, 'rerun')
   w.runner.tick()
@@ -300,4 +388,333 @@ test('T-54-07 the worker command keeps its safety rules', () => {
   for (const line of text.split('\n'))
     if (/--admin|git add -A/.test(line)) assert.match(line, /never/i, line)
   assert.match(read('.claude/commands/req-implement.md'), /Never merge a PR/)
+})
+
+const RC = 'rc-2026-12-23'
+const ready = (w) => {
+  w.devRun = 'success'
+  return w
+}
+// A merged PR and a green dev run: the watchdog offers the candidate.
+const candidate = (t, files = { 'a.txt': 'a\n' }) => {
+  const w = ready(world(t))
+  w.pr(1, 'step-91-a', files)
+  w.ticks(3)
+  return w
+}
+
+test('T-65-06 steps go to dev in order while a red deploy and a red dev run do not stop them', (t) => {
+  const w = world(t)
+  w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  w.pr(3, 'step-93-c', { 'c.txt': 'c\n' }, 'step-92-b')
+  w.pr(4, 'rc-2026-12-01', { 'rc.txt': 'rc\n' })
+  w.defaults.deploy = 'failure'
+  w.devRun = 'failure'
+  const main = w.rev('origin/main')
+  w.ticks(5)
+
+  assert.deepEqual(
+    w.state().merged.map((m) => m.pr),
+    [3, 2, 1],
+  )
+  for (const file of ['a.txt', 'b.txt', 'c.txt']) w.onDev(file)
+  // Each was merged on top of the one before.
+  assert.deepEqual(
+    w
+      .git('log', '--first-parent', '--format=%s', 'origin/dev', '-3')
+      .split('\n'),
+    [3, 2, 1].map(
+      (n) => `Merge pull request #${n} from me/${w.all[n].headRefName}`,
+    ),
+  )
+  // Based on main, the PRs were moved to dev before they counted.
+  assert.equal(w.called('pr edit 1 --base dev'), 1)
+  assert.equal(w.called('pr edit 2 --base dev'), 1)
+  assert.equal(w.called('pr edit 3 --base dev'), 1)
+  assert.equal(w.rev('origin/main'), main, 'main never moves')
+  assert.equal(w.called('pr merge 4'), 0)
+  assert.ok(!w.state().jobs.some((j) => j.pr === 4), 'not queued')
+  assert.equal(w.called('pr edit 4'), 0)
+  assert.equal(w.called('--force'), 0)
+})
+
+test('T-65-06 a release candidate pull request is held when asked for by number', (t) => {
+  const w = world(t)
+  w.pr(4, 'rc-2026-12-01', { 'rc.txt': 'rc\n' })
+  w.start({ only: ['#4'] })
+  w.ticks(2)
+  assert.deepEqual(w.state().held, [
+    { pr: 4, branch: 'rc-2026-12-01', reason: 'is a release candidate' },
+  ])
+  assert.deepEqual(w.state().jobs, [])
+  assert.equal(w.called('pr merge'), 0)
+  assert.equal(w.called('pr edit 4'), 0)
+})
+
+test('T-65-07 no candidate while a PR is in CI or the dev run is pending or red', (t) => {
+  const w = world(t)
+  w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  w.pr(3, 'step-93-c', { 'c.txt': 'c\n' }).isDraft = true
+  w.defaults['ci-passed'] = undefined
+  w.devRun = 'success'
+  // #1 is in CI, #2 waits for the lane.
+  w.ticks(3)
+  assert.equal(w.phase(1), 'ci')
+  assert.equal(w.called('pr create'), 0)
+
+  w.defaults['ci-passed'] = 'success'
+  w.ticks(3)
+  assert.deepEqual(
+    w.state().merged.map((m) => m.pr),
+    [2, 1],
+  )
+  assert.equal(w.called('pr create'), 1, 'the held draft #3 does not matter')
+})
+
+test('T-65-07 a pending or red dev run makes no candidate, a green one does', (t) => {
+  const w = world(t)
+  w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
+  w.ticks(2)
+  for (const run of [undefined, 'in_progress', 'failure']) {
+    w.devRun = run
+    w.ticks(2)
+    assert.equal(w.called('pr create'), 0, String(run))
+  }
+  assert.equal(w.called('notification show Full run on dev is red'), 1)
+  assert.match(w.state().note, /full run of dev is red: .*runs\//)
+  w.devRun = 'success'
+  w.ticks(2)
+  assert.equal(w.called('pr create'), 1)
+  assert.equal(w.state().note, '')
+})
+
+test('T-65-07 a candidate has the tree of dev and lists what main lacks', (t) => {
+  const w = ready(world(t))
+  w.pr(1, 'step-91-a', { 'apps/api/drizzle/0001_x.sql': 'a\n' }).title = 'Add a'
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' }).title = 'Add b'
+  w.ticks(5)
+  w.advance('dev', { 'direct.txt': 'd\n' }, 'Fix straight on dev')
+  w.ticks(2)
+
+  const dev = w.rev('origin/dev')
+  const [pr] = w.prs.filter((p) => p.headRefName.startsWith('rc-'))
+  assert.equal(pr.headRefName, RC)
+  assert.equal(pr.baseRefName, 'main')
+  assert.equal(pr.title, 'Release candidate 2026-12-23')
+  assert.equal(w.rev(`origin/${RC}^{tree}`), w.rev(`${dev}^{tree}`))
+  // Main is contained in dev, still the tip is a commit of its own.
+  assert.notEqual(w.rev(`origin/${RC}`), dev)
+  assert.ok(
+    w.sh('git', ['merge-base', '--is-ancestor', dev, `origin/${RC}`]).ok,
+  )
+  const { body } = pr
+  const at = (text) => {
+    assert.ok(body.includes(text), `${text}\n${body}`)
+    return body.indexOf(text)
+  }
+  assert.ok(at('- #1 Add a') < at('- #2 Add b'), 'in merge order')
+  at('- Fix straight on dev')
+  at('- `apps/api/drizzle/0001_x.sql`')
+  at(`https://example.test/runs/${dev}`)
+  at('deploys to production')
+  assert.equal(w.called('pr create'), 1)
+})
+
+test('T-65-07 a second candidate on the same day gets -2, none when the trees are equal', (t) => {
+  const w = candidate(t)
+  const [first] = w.prs.filter((p) => p.headRefName === RC)
+  w.mergeByUser(first.number)
+  // The merge commit on main is not on dev, the trees are equal.
+  w.ticks(3)
+  assert.equal(w.called('pr create'), 1)
+
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  w.ticks(3)
+  assert.equal(w.called('pr create'), 2)
+  const second = w.prs.find((p) => p.headRefName.startsWith('rc-'))
+  assert.equal(second.headRefName, `${RC}-2`)
+  assert.equal(second.title, 'Release candidate 2026-12-23')
+  assert.equal(
+    w.rev(`origin/${RC}-2^{tree}`),
+    w.rev('origin/dev^{tree}'),
+    'main was merged into it without changing the tree',
+  )
+  assert.notEqual(w.rev(`origin/${RC}-2`), w.rev('origin/dev'))
+  assert.ok(
+    w.sh('git', [
+      'merge-base',
+      '--is-ancestor',
+      'origin/main',
+      `origin/${RC}-2`,
+    ]).ok,
+  )
+})
+
+test('T-65-07 a change that exists only on main causes one notification and no push', (t) => {
+  for (const file of ['main.txt', 'code.txt']) {
+    // `code.txt` also changes on dev: a conflict, not just a different tree.
+    const w = ready(world(t))
+    w.advance('main', { [file]: 'main\n' })
+    w.advance('dev', { 'code.txt': 'dev\n' })
+    w.ticks(4)
+    assert.equal(w.called('notification show No release candidate'), 1, file)
+    assert.equal(w.called('pr create'), 0)
+    assert.equal(w.git('ls-remote', '--heads', 'origin', 'rc-*'), '')
+    assert.equal(w.called('push origin'), 0)
+  }
+})
+
+test('T-65-08 a newer green dev updates the open candidate without a force-push', (t) => {
+  const w = candidate(t)
+  const before = w.rev(`origin/${RC}`)
+  const [pr] = w.prs.filter((p) => p.headRefName === RC)
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' }).title = 'Add b'
+  w.ticks(3)
+
+  assert.equal(w.called('pr create'), 1, 'no second pull request')
+  assert.equal(w.rev(`origin/${RC}^{tree}`), w.rev('origin/dev^{tree}'))
+  assert.notEqual(w.rev(`origin/${RC}`), w.rev('origin/dev'))
+  assert.ok(
+    w.sh('git', ['merge-base', '--is-ancestor', before, `origin/${RC}`]).ok,
+  )
+  assert.equal(w.called(`pr edit ${pr.number} --body-file`), 1)
+  assert.match(pr.body, /- #2 Add b/)
+  assert.equal(w.state().candidate.dev, w.rev('origin/dev'))
+  assert.ok(!w.calls.some((c) => /push.*( -f|--force|\+)/.test(c)))
+})
+
+test('T-65-08 a draft candidate is left alone', (t) => {
+  const w = candidate(t)
+  const before = w.rev(`origin/${RC}`)
+  w.prs.find((p) => p.headRefName === RC).isDraft = true
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  w.ticks(4)
+  assert.equal(w.rev(`origin/${RC}`), before)
+  assert.equal(w.called('--body-file'), 1, 'only the first body')
+  assert.equal(w.called('pr create'), 1)
+})
+
+test('T-65-08 a closed candidate stays closed for that commit, also after a restart', (t) => {
+  const w = candidate(t)
+  const [pr] = w.prs.filter((p) => p.headRefName === RC)
+  w.close(pr.number)
+  w.ticks(3)
+  assert.equal(w.called('pr create'), 1)
+  assert.equal(w.state().candidate, null)
+  w.start()
+  w.ticks(3)
+  assert.equal(w.called('pr create'), 1, 'not opened again after a restart')
+
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  w.ticks(3)
+  assert.equal(w.called('pr create'), 2, 'a newer commit makes a new one')
+  assert.equal(w.state().candidate.branch, `${RC}-2`)
+})
+
+test('T-65-08 the candidate state goes testing, ready, red; the watchdog never merges it', (t) => {
+  const w = ready(world(t))
+  w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
+  w.ticks(2)
+  w.defaults['ci-passed'] = undefined
+  // Main is contained in dev, still the tip is a commit of its own.
+  const parents = w
+    .git('rev-list', '--parents', '-1', `origin/${RC}`)
+    .split(' ')
+    .slice(1)
+  assert.deepEqual(
+    parents.sort(),
+    [w.rev('origin/dev'), w.rev('origin/main')].sort(),
+  )
+  const sees = (state) => {
+    w.ticks(2)
+    const { candidate: c } = w.state()
+    assert.equal(c.state, state)
+    assert.deepEqual([c.branch, c.dev], [RC, w.rev('origin/dev')])
+    assert.equal(typeof c.pr, 'number')
+    return c
+  }
+  sees('testing')
+  // The green push run of dev reports on the dev sha, not on the candidate's.
+  w.checks[`${w.rev('origin/dev')} ci-passed`] = 'success'
+  sees('testing')
+  // A run that ended before the candidate was pushed does not count either.
+  const tip = `${w.rev(`origin/${RC}`)} ci-passed`
+  w.checks[tip] = 'success'
+  w.checkTimes[tip] = '2026-12-20T00:00:00Z'
+  sees('testing')
+  assert.equal(w.called('Release candidate ready to merge'), 0)
+  delete w.checkTimes[tip]
+  delete w.checks[tip]
+  w.defaults['ci-passed'] = 'success'
+  const { pr } = sees('ready')
+  w.checks[`${w.rev(`origin/${RC}`)} ci-passed`] = 'failure'
+  sees('red')
+  assert.equal(w.called(`pr merge ${pr}`), 0)
+  assert.equal(w.called('pr merge'), 1, 'only #1')
+})
+
+test('T-65-08 each notification comes once, also after a restart', (t) => {
+  const w = candidate(t)
+  const shown = (title) => w.called(`notification show ${title}`)
+  const again = () => {
+    w.ticks(3)
+    w.start()
+    w.ticks(3)
+  }
+  again()
+  assert.equal(shown('Release candidate ready to merge'), 1)
+
+  const rc = w.rev(`origin/${RC}`)
+  w.checks[`${rc} ci-passed`] = 'failure'
+  again()
+  assert.equal(shown('Release candidate is red'), 1)
+
+  w.devRun = 'failure'
+  w.checks[`${rc} ci-passed`] = 'success'
+  w.pr(2, 'step-92-b', { 'b.txt': 'b\n' })
+  again()
+  assert.equal(shown('Full run on dev is red'), 1)
+  assert.match(
+    w.calls.find((c) => c.includes('Full run on dev is red')),
+    /runs\//,
+    'with the link',
+  )
+
+  w.defaults.deploy = 'failure'
+  again()
+  assert.equal(shown('Deploy failed'), 1)
+  assert.match(w.state().note, /deploy of main failed/)
+})
+
+test('T-65-06 without origin/dev nothing is touched, the watchdog says so once and keeps polling', (t) => {
+  const w = world(t)
+  const logs = []
+  w.start({ log: (line) => logs.push(line) })
+  w.pr(1, 'step-91-a', { 'a.txt': 'a\n' })
+  w.git('push', 'origin', '--delete', 'dev')
+  const hint =
+    'origin/dev not found: create dev (README, Switch-over) and git fetch'
+
+  w.ticks(3)
+  assert.deepEqual(logs, [hint])
+  assert.equal(
+    w.called(`notification show Integration waits --body ${hint}`),
+    1,
+  )
+  for (const text of ['pr edit', 'pr merge', 'pr create', 'push origin'])
+    assert.equal(w.called(text), 0, text)
+  assert.equal(w.called('pr list'), 0)
+
+  // `pnpm req:queue` prints the same and exits 1.
+  const queue = fileURLToPath(new URL('./queue.mjs', import.meta.url))
+  const r = spawnSync('node', [queue], { cwd: w.repo, env, encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.equal(r.stderr.trim(), hint)
+  assert.equal(r.stdout, '')
+
+  w.git('push', 'origin', 'main:dev')
+  w.ticks(2)
+  assert.equal(w.called('pr merge 1'), 1)
 })

@@ -314,6 +314,34 @@ The break-in that led to this setup is written up in [`docs/INCIDENT-2026-12-03.
 
 `pnpm push` from a laptop still works with a local `deploy.env` (copy `deploy.env.example`; it uses `DEPLOY_SSH_KEY`, the path of a private key, instead of the CI key and known hosts). It deploys the checked-out commit, so the CI `image` job must have pushed that commit's images first; it warns when the commit is not on `origin/main`. It sends only `deploy/compose.yaml` of that commit and the `.env` it builds from `deploy.env`. Do not set `DEV_LOGIN` for a deploy: nothing passes it to a container.
 
+## From a step branch to production
+
+[Step 65](requirements/65-dev-branch-and-release-candidates.md) puts a long-lived branch `dev` between step branches and `main`. Nothing reaches production except by merging a release candidate. `main` stays the default branch, because GitHub runs the _Uptime_ schedule from it.
+
+| Event                                      | What runs                                                                                                                                                                                                                                           | Deploys |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Pull request to `dev` (a step or a task)   | Affected mode: `static` and `build` always; Chromium with the affected specs plus the smoke specs, and the phone viewport; Firefox and WebKit only with spec files the pull request adds or changes; `image` only when image-relevant files changed | no      |
+| Push to `dev` (after the watchdog's merge) | Everything: all ten e2e jobs, `image`, no reuse of an earlier run. A red run does not hold back the next merge into `dev`, only the next candidate                                                                                                  | no      |
+| Pull request to `main` (the candidate)     | Everything, and it uploads `tested-tree` when green                                                                                                                                                                                                 | no      |
+| Push to `main` (the candidate was merged)  | `pr-verified` reuses the candidate's green full run on the same tree, then images are pushed and `deploy` runs                                                                                                                                      | yes     |
+
+**Affected mode** picks the specs from `e2e/affected.json`, built by `scripts/ci-affected.mjs`: a map from path patterns to spec files. When in doubt it selects more: `packages/shared/`, migrations, `package.json` files, the lockfile, `playwright.config.ts`, the workflows, and any path that no entry covers select every spec. The job summary of the `plan` job shows the mode, the reason and the selected specs. `pnpm test:changed [--e2e]` does the same on the laptop against the merge base with `origin/dev`.
+
+**Release.** After the push run on `dev` is green and `dev` differs from `main`, the watchdog (`pnpm req:integrate`) opens one pull request `Release candidate YYYY-MM-DD` from the branch `rc-YYYY-MM-DD` to `main`. It lists the merged steps and tasks, new migrations and the link to the full run, and newer green `dev` commits update it. When its own run is green the watchdog notifies you; **merging that pull request deploys to production**. The watchdog never merges it. A candidate you close is not opened again for the same `dev` commit.
+
+**Urgent fix.** There is no shortcut around `dev`: make the fix as a normal step or task pull request to `dev` (`/req-implement`, or a branch from `origin/dev`). The watchdog merges it after its quick run, the full run on `dev` follows, and the next candidate carries it. Merge that candidate to ship. No change is ever made on an `rc-…` branch.
+
+**Adding a spec.** Add the new `e2e/*.spec.ts` to the `specs` of an entry in `e2e/affected.json` (or to a new entry with the path pattern it tests). A guard test (`T-65-02`) fails when a spec is in no entry, an entry names a missing spec or matches no file, or a folder directly under `apps/web/src` or `apps/api/src` has no entry. Smoke specs (`smoke`, `auth`, `trips`, `map-board`, `spots`) run for every pull request.
+
+**Ruleset of `dev`** (Settings → Rules → Rulesets): the same as `main`: require a pull request, require the branch to be up to date, require the status check `ci-passed`, block force pushes and deletion, empty bypass list. Dependabot targets `dev`.
+
+**Switch-over**, in this order, with the changes to GitHub settings made by you or after you agreed:
+
+1. Step 65 is merged into `main` the old way and deployed.
+2. `dev` is created from that commit.
+3. `dev` gets the ruleset above.
+4. The watchdog is restarted. Open step pull requests need no work: it moves them to `dev`.
+
 ## Verify the database design
 
 `pnpm db:check` migrates a temporary database and runs the same checks. To check the reference DDL directly:

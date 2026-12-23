@@ -9,17 +9,17 @@ Arguments: `$ARGUMENTS` — step numbers (`33 34`) and extra tasks after `+` (`3
 
 ## Roles
 - **Several parts** (more than one step or task): you are the **base agent**. You implement nothing and spawn no workers. You run `pnpm req:stack`, then one orchestrator per part, strictly one after another (section B).
-- **A stack of one**, or an orchestrator started by a base agent: you are the **head agent** for one part (section H). A stack of one is one branch and one PR to `main`.
+- **A stack of one**, or an orchestrator started by a base agent: you are the **head agent** for one part (section H). A stack of one is one branch and one PR to `dev`.
 
 ## Hard rules (R-35-03, R-35-10)
-- Never merge a PR, never push to `main`, never delete a branch, never force-push without asking the user.
+- Never merge a PR, never push to `main`, `dev` or an `rc-…` branch, never delete a branch, never force-push without asking the user. Step PRs go to `dev`; the watchdog merges them there and offers `dev` as a release candidate for `main`.
 - Never amend or rebase a commit that is pushed. Workers never commit.
 - Never stage with `git add -A`, `git add .` or `git commit -a`: stage by path. Never stash, reset or stage uncommitted files that do not belong to the run (they stay modified and in no commit). If they block a checkout, stop and tell the user.
 - Never push a part that is not fully green, and never push a later part when an earlier one failed.
 
 ## B. Base agent
 1. Must run inside herdr (`herdr pane current`). Run `pnpm req:stack $ARGUMENTS` (add `--resume` to continue an earlier stack). It prints `{parts: [{n, kind, id, title, branch, base}]}` in the right order or exits 1 with one message per problem (unknown step, cycle, already integrated, branch exists): show the messages and stop. Show the plan, then proceed.
-2. `git fetch origin`. Part 1 starts from `origin/main`; part *k* starts from the tip of part *k−1*'s branch, and only after part *k−1* is committed and green (R-35-03).
+2. `git fetch origin`. Part 1 starts from `origin/dev`; part *k* starts from the tip of part *k−1*'s branch, and only after part *k−1* is committed and green (R-35-03).
 3. For each part, in order: spawn an orchestrator in a new pane (same split and retry loop as section H.2, name `orch-<n>`, model Opus 5.5):
    `herdr agent start orch-<n> --kind claude --pane "$PANE" -- --model claude-opus-5-5 --effort high --permission-mode acceptEdits`
    Prompt it: `/req-implement <that part only>. You are the orchestrator for part <n> of <total>, started by a base agent. Branch: <branch>, base: <base> (already checked out / create it from the base tip). Commit atomically on that branch, replay in a worktree, push and open the PR only when green. Unrelated uncommitted files: <list>. End your final message with exactly one line: REQ-IMPLEMENT-RESULT <n> green|failed <PR url or reason>`.
@@ -37,7 +37,7 @@ You plan, delegate to at most **4 worker agents** in herdr panes, verify with th
 - Inside herdr (`herdr pane current`), else stop and tell the user.
 - Read `requirements/README.md` (conventions, global DoD G-1..G-10), the part's step file and the core files its `## Core changes` table names. Verify every step in **Depends on** is implemented (or is an earlier part of this stack). If not, stop and report.
 - `git status`: note the uncommitted files that do not belong to this part. They stay out of every commit.
-- Make sure you are on the part's branch (`git switch -c <branch> <base>`; for part 1 the base is `origin/main` after `git fetch`).
+- Make sure you are on the part's branch (`git switch -c <branch> <base>`; for part 1 the base is `origin/dev` after `git fetch`, and the PR base is `dev`).
 
 ### H.1 Plan
 1. Build a task list from the step's R- and T- rows plus the global DoD.
@@ -65,10 +65,11 @@ The worker brief is self-contained: step file path, owned R-/T-IDs, the files it
 - Do not trust worker claims: read the diff of each worker's files.
 
 ### H.4 Verify (you run the tests yourself)
-1. `pnpm lint && pnpm typecheck && pnpm test`
-2. The step's T- tests by type: `api`/`unit` via `pnpm test`, `e2e`/`a11y` via `pnpm test:e2e` limited to the step's specs, `db` via `docs/database/checks.sql` when the schema changed.
+The laptop runs only quick checks (R-65-14); CI runs the rest after the push (affected tests on the PR, everything on `dev`).
+1. `pnpm lint`, `pnpm typecheck`, `pnpm deadcode`, `pnpm req:check` and `pnpm test:changed` (unit, API and script tests of the changed areas against the merge base with `origin/dev`).
+2. The part's own DoD specs in Chromium: `pnpm test:e2e --project=chromium <spec files>`; `db` tests via `docs/database/checks.sql` when the schema changed. Never the whole suite, other browsers or `test:e2e:docker`, unless a red CI run has to be reproduced.
 3. Walk the global DoD G-1..G-10 against the diff.
-Map every `T-NN-xx` to pass / fail / manual.
+Map every `T-NN-xx` to pass / fail / manual / CI (proven only by the CI run of the PR or of `dev`, e.g. other browsers, the full suite).
 
 ### H.5 Close or re-prompt
 - Failure in a package: `herdr agent prompt <name> "<failing test id, exact output, expected behavior, files it may edit>" --wait`, then re-verify. At most **3** rounds per worker, then take over or report the blocker.
@@ -104,14 +105,14 @@ When all non-manual DoD tests pass, integrate is done and the report is committe
 1. Replay the part's commits in a clean worktree so unrelated files never matter:
    ```
    git worktree add ../req-replay-<branch> <branch>
-   git -C ../req-replay-<branch> rebase -x "pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test" <base>
+   git -C ../req-replay-<branch> rebase -x "pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck" <base>
    git worktree remove --force ../req-replay-<branch>
    ```
    That is `git rebase -x "…" <base>` run inside the worktree (via `git -C`, no `cd`).
-   A failing commit is fixed or split (unpushed history only) and replayed again. Always remove the worktree.
+   The replay proves that every commit lints and type-checks; the tests of the whole branch are proven by CI. A failing commit is fixed or split (unpushed history only) and replayed again. Always remove the worktree.
 2. `git push -u origin <branch>`, then
    `gh pr create --base <base> --head <branch> --title "Step NN — <step title>" --body-file <file>` (task part: title `Task — <task text>`).
-3. The PR body has: the step's **Goal** and **Result** (or the task text), the *Stack* section from `pnpm req:stack <all parts> --stack-section <n> --prs <known urls>`, the part's commits (short hash and subject), the T-test table (pass / fail / manual), the core changes, the report path, and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+3. The PR body has: the step's **Goal** and **Result** (or the task text), the *Stack* section from `pnpm req:stack <all parts> --stack-section <n> --prs <known urls>`, the part's commits (short hash and subject), the T-test table (pass / fail / manual / CI, marking what only CI proves), the core changes, the report path, and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 4. If the part is red, push nothing: the commits stay local and the report names them.
 
 ### H.10 Final summary
