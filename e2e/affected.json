@@ -208,6 +208,7 @@
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
         "e2e/photo-full-picture.spec.ts",
+        "e2e/live.spec.ts",
         "e2e/spot-viewer.spec.ts",
         "e2e/a11y-photo-viewer.spec.ts"
       ],

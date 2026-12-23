@@ -51,6 +51,7 @@ export function TripSettingsPage() {
         </Link>
       )}
       <SettingsForm
+        key={trip.id}
         phone={phone}
         trip={trip}
         onUpdated={setTrip}
@@ -102,6 +103,28 @@ function useKindsAnchor(rendered: boolean) {
   }, [hash, key, rendered])
 }
 
+type TripFields = { name: string; startDate: string; endDate: string }
+
+function fieldsOf(trip: Trip): TripFields {
+  return {
+    name: trip.name,
+    startDate: trip.startDate ?? '',
+    endDate: trip.endDate ?? '',
+  }
+}
+
+function sameFields(left: TripFields, right: TripFields): boolean {
+  return (
+    left.name === right.name &&
+    left.startDate === right.startDate &&
+    left.endDate === right.endDate
+  )
+}
+
+function isNewer(next: Trip, than: Trip): boolean {
+  return Date.parse(next.updatedAt ?? '') > Date.parse(than.updatedAt ?? '')
+}
+
 function tripConflictRows(
   t: (key: string) => string,
   mine: { name: string; startDate: string | null; endDate: string | null },
@@ -135,9 +158,10 @@ function SettingsForm({
   const { t, i18n } = useTranslation()
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const dates = dateRange(trip.startDate, trip.endDate, locale)
-  const [name, setName] = useState(trip.name)
-  const [start, setStart] = useState(trip.startDate ?? '')
-  const [end, setEnd] = useState(trip.endDate ?? '')
+  // The trip the form was filled from. A save sends its updatedAt, never the
+  // live one: the live stamp would hide what someone else changed meanwhile.
+  const [base, setBase] = useState(trip)
+  const [values, setValues] = useState(() => fieldsOf(trip))
   const [fields, setFields] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -148,12 +172,17 @@ function SettingsForm({
   } | null>(null)
   const canEdit = trip.role !== 'visitor'
 
-  useEffect(() => {
-    setName(trip.name)
-    setStart(trip.startDate ?? '')
-    setEnd(trip.endDate ?? '')
-    // A live trip refresh must not wipe a settings form that is already open.
-  }, [trip.id])
+  function fill(next: Trip) {
+    setBase(next)
+    setValues(fieldsOf(next))
+  }
+
+  // An unchanged form follows live updates; typed values stay.
+  if (isNewer(trip, base) && sameFields(values, fieldsOf(base))) fill(trip)
+
+  function change(patch: Partial<TripFields>) {
+    setValues((current) => ({ ...current, ...patch }))
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -161,12 +190,17 @@ function SettingsForm({
     setFields({})
     setFormError('')
     const body = {
-      name,
-      startDate: start || null,
-      endDate: end || null,
+      name: values.name,
+      startDate: values.startDate || null,
+      endDate: values.endDate || null,
     }
     try {
-      const updated = await updateTrip(trip.id, body, trip.updatedAt)
+      const updated = await updateTrip(trip.id, body, base.updatedAt)
+      setBase(updated)
+      // What was typed while the save was running stays.
+      setValues((current) =>
+        sameFields(current, values) ? fieldsOf(updated) : current,
+      )
       onUpdated(updated)
       setConflict(null)
     } catch (error) {
@@ -198,6 +232,7 @@ function SettingsForm({
     setSaving(true)
     try {
       const updated = await updateTrip(trip.id, conflict.body)
+      fill(updated)
       onUpdated(updated)
       setConflict(null)
     } catch (error) {
@@ -213,10 +248,9 @@ function SettingsForm({
 
   function useTheirs() {
     if (!conflict) return
-    setName(conflict.current.name)
-    setStart(conflict.current.startDate ?? '')
-    setEnd(conflict.current.endDate ?? '')
-    onUpdated(conflict.current)
+    fill(conflict.current)
+    // A live update behind the dialog can be newer still; the form follows it.
+    if (!isNewer(trip, conflict.current)) onUpdated(conflict.current)
     setConflict(null)
   }
 
@@ -254,8 +288,8 @@ function SettingsForm({
           <FieldError message={nameError}>
             <input
               id="trip-settings-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+              value={values.name}
+              onChange={(event) => change({ name: event.target.value })}
               className="min-h-11 w-full rounded-[8px] border border-border bg-card px-3"
             />
           </FieldError>
@@ -266,8 +300,8 @@ function SettingsForm({
             id="trip-settings-start"
             type="date"
             lang={locale}
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
+            value={values.startDate}
+            onChange={(event) => change({ startDate: event.target.value })}
             className="min-h-11 w-full rounded-[8px] border border-border bg-card px-3"
           />
           <label htmlFor="trip-settings-end" className="mb-1 mt-3 block">
@@ -278,8 +312,8 @@ function SettingsForm({
               id="trip-settings-end"
               type="date"
               lang={locale}
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
+              value={values.endDate}
+              onChange={(event) => change({ endDate: event.target.value })}
               className="min-h-11 w-full rounded-[8px] border border-border bg-card px-3"
             />
           </FieldError>
