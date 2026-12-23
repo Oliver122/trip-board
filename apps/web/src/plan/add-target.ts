@@ -23,7 +23,7 @@ export type AddTarget =
  * The day a new visit lands on: the focused day inside the entry's range,
  * else a single's date, else none (*Any day*) (R-64-02).
  */
-export function targetDate(
+function targetDate(
   entry: PlanEntry,
   focusedDate: string | null,
 ): string | null {
