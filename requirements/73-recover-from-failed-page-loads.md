@@ -3,8 +3,8 @@
 **Goal:** A failed page file or rendering error shows a message with a way forward, and the rest of the app keeps working.
 **Depends on:** 26, 50, 51
 **Result:** Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook.
-**Core:** —
-**Status:** planned
+**Core:** C-APP-44, C-MAP-05
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Error boundaries around the app, the page area, the map and the import dialog; recovery from missing build files.
