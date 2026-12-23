@@ -251,6 +251,42 @@ describe.skipIf(!hasDb)('jobs catch up', () => {
     ])
   })
 
+  it('T-78-03 posts one message per day for a deletion older than 24 hours', async () => {
+    const failing = fakeStorage(async () => {
+      throw new Error('storage down')
+    })
+    const blobs = (at: Date) =>
+      housekeepingJobs({
+        pool: db.pool,
+        storage: failing,
+        now: () => at,
+        webhook,
+      }).blobs.task()
+    await queue('old', now)
+    await queue('younger', later(hour))
+    await blobs(later(24 * hour))
+    expect(posts).toEqual([])
+    await blobs(later(24 * hour + minute))
+    await blobs(later(24 * hour + 2 * minute))
+    expect(posts).toEqual([
+      'Photo files waiting for deletion: 2. The oldest has waited 24 hours.',
+    ])
+    await blobs(later(48 * hour))
+    expect(posts).toHaveLength(2)
+
+    // Without a webhook the job only deletes.
+    await db.pool.query('DELETE FROM webhook_notices')
+    await housekeepingJobs({
+      pool: db.pool,
+      storage: working,
+      now: () => later(80 * hour),
+      webhook: { ...webhook, url: '' },
+    }).blobs.task()
+    expect(posts).toHaveLength(2)
+    const left = await db.pool.query('SELECT 1 FROM blob_deletions')
+    expect(left.rowCount).toBe(0)
+  })
+
   async function queue(key: string, at: Date, attempts = 0) {
     await db.pool.query(
       `INSERT INTO blob_deletions (storage_key, attempts, enqueued_at, next_try_at)

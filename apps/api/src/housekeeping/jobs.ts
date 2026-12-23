@@ -10,7 +10,10 @@ import {
   snapshotYesterday,
   yesterdayMissing,
 } from '../admin/metrics-job.js'
-import { reportCapacityWarnings } from '../admin/webhook.js'
+import {
+  reportCapacityWarnings,
+  reportStuckDeletions,
+} from '../admin/webhook.js'
 import { drainBlobDeletions } from '../images/worker.js'
 import type { ObjectStorage } from '../images/storage.js'
 import { readJobRuns, recordJobEnd, recordJobStart } from './runs.js'
@@ -116,7 +119,16 @@ export function housekeepingJobs(deps: HousekeepingDeps): HousekeepingJobs {
     activity: { intervalMs: dayMs, task: () => deleteOldActivity(pool, now()) },
     blobs: {
       intervalMs: 60_000,
-      task: () => drainBlobDeletions(pool, storage, now()),
+      task: async () => {
+        await drainBlobDeletions(pool, storage, now())
+        if (webhook?.url) {
+          await reportStuckDeletions(pool, {
+            url: webhook.url,
+            now: now(),
+            fetchImpl: webhook.fetchImpl,
+          })
+        }
+      },
     },
     metrics: {
       intervalMs: dayMs,

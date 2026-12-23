@@ -62,3 +62,17 @@ export async function drainBlobDeletions(
     if (due.rows.length < batchSize) return removed
   }
 }
+
+/** The files that still wait for deletion and when the oldest was queued (R-78-05). */
+export async function readWaitingDeletions(
+  pool: Pool,
+): Promise<{ count: number; oldestAt: Date | null }> {
+  const result = await pool.query<{ count: number; oldest_at: Date | null }>(
+    `
+    SELECT count(*)::int AS count, min(enqueued_at) AS oldest_at
+    FROM blob_deletions
+    `,
+  )
+  const row = result.rows[0]
+  return { count: row?.count ?? 0, oldestAt: row?.oldest_at ?? null }
+}
