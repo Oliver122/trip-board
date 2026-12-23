@@ -126,8 +126,14 @@ function compareStops(a: Candidate, b: Candidate): number {
   return a.link.sortOrder - b.link.sortOrder
 }
 
-function daysBetween(from: string, to: string): number {
+/** Whole days from one `YYYY-MM-DD` date to another. */
+export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / 86_400_000)
+}
+
+/** The `YYYY-MM-DD` date `days` later, or earlier when negative. */
+export function shiftDate(date: string, days: number): string {
+  return new Date(utc(date) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
 function utc(date: string): number {
