@@ -3,8 +3,8 @@
 **Goal:** the four `req-*` skills exist once, in the repository, run only in the Herdr desktop app, and hand their repeated shell work to tested `pnpm req:*` commands that set up, show, check and clean up steps.
 **Depends on:** 35, 54, 65
 **Result:** `/req-new` in a tab of the desktop app gives the step its own space, database and ports without the old `herdr` program running. `pnpm req:status` lists every open step and what needs you, and `pnpm req:clean` lists the worktrees of merged steps
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-03, C-OPS-40, C-OPS-43, C-OPS-73, C-OPS-81, C-OPS-82, C-OPS-83, C-OPS-84
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: the skills `req-new`, `req-implement`, `req-test-report` and `req-integrate`; one helper that starts agents in the app; the watchdog's calls to `herdr`; `pnpm req:start`, `req:status`, `req:clean`, `req:doctor` and `req:agent`; separate test buckets and Playwright ports per worktree; removing the user's home copies and the app mod's stand-in for `herdr`; the docs of the flow.
