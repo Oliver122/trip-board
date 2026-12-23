@@ -497,6 +497,7 @@
     "scripts/host-setup.sh",
     "scripts/write-deploy-env.sh",
     "scripts/image-smoke.sh",
+    "scripts/image-memory.sh",
     "scripts/uptime.mjs",
     "scripts/check-bundle.mjs",
     "scripts/ci-passed.mjs",
