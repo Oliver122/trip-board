@@ -18,7 +18,7 @@ const env = {
   GIT_COMMITTER_EMAIL: 't@example.test',
 }
 
-// A real git remote with stand-ins for gh, herdr and pnpm. Branches: main,
+// A real git remote with stand-ins for gh, hc, herdr-app and pnpm. Branches: main,
 // dev (both at the start commit) and one per pull request.
 function world(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'req-integrate-'))
@@ -35,7 +35,17 @@ function world(t) {
     return r.out.trim()
   }
   const w = {
-    ...{ root, repo, sh, git, calls: [], prs: [], agents: [], failing: null },
+    ...{
+      root,
+      repo,
+      sh,
+      git,
+      calls: [],
+      prs: [],
+      terms: [],
+      seq: 0,
+      failing: null,
+    },
     all: {}, // every PR ever, also the merged and closed ones
     nextPr: 100,
     clock: new Date(2026, 11, 23, 12).getTime(),
@@ -47,6 +57,8 @@ function world(t) {
     // (no run yet). `runs[sha]` wins over `devRun`.
     devRun: undefined,
     runs: {},
+    status: 'working', // of a newly started agent
+    startError: null, // makes `hc run` fail with this message
   }
   sh('git', ['init', '--bare', '-b', 'main', remote], root)
   sh('git', ['clone', remote, repo], root)
@@ -192,28 +204,51 @@ function world(t) {
     }
     return ok()
   }
-  const herdr = (args) => {
-    const command = args.slice(0, 2).join(' ')
-    if (command === 'agent list') return ok({ result: { agents: w.agents } })
-    if (command === 'agent start')
-      w.agents.push({ name: args[2], agent_status: 'working' })
-    if (command === 'tab create')
-      return ok({
-        result: { tab: { tab_id: 'tab' }, root_pane: { pane_id: 'pane' } },
-      })
-    if (command === 'tab close') w.agents = []
-    return ok({ result: {} })
+  const fail = (kind, message) => ({
+    ok: false,
+    out: '',
+    err: JSON.stringify({ error: { kind, message } }),
+  })
+  // Only what the watchdog uses of hc: run, ls, get and kill.
+  const hc = (args) => {
+    const flag = (name) => args[args.indexOf(name) + 1]
+    const find = (id) => w.terms.find((t) => t.address === id || t.name === id)
+    if (args[0] === 'run') {
+      if (w.startError) return fail('other', w.startError)
+      if (find(flag('--name'))) return fail('name_taken', 'taken')
+      const t = {
+        ...{ address: `t${++w.seq}`, name: flag('--name'), cwd: flag('--cwd') },
+        ...{ agent: 'claude-code', state: 'live', status: w.status },
+      }
+      w.terms.push(t)
+      return ok({ address: t.address })
+    }
+    if (args[0] === 'ls') {
+      const shell = { address: 't0', agent: 'fish', state: 'live' }
+      return ok({ terminals: [shell, ...w.terms] })
+    }
+    if (args[0] === 'get') {
+      if (args[1] === 'caller') return ok({ labels: { 'herdr.space': 'w1' } })
+      const t = find(args[1])
+      if (!t) return fail('not_found', 'no such terminal')
+      const status = t.status ? { state: t.status } : null
+      return ok({ ...t, status, labels: { 'herdr.space': 'w1' } })
+    }
+    if (args[0] === 'kill') w.terms = w.terms.filter((t) => t !== find(args[1]))
+    return ok({})
   }
   // A new integrator on the same state file, as after a restart.
   w.start = (options = {}) => {
     w.runner = new Integrator({
-      ...{ repo, workspace: 'w1', stateFile: path.join(root, 'state.json') },
+      ...{ repo, space: 'w1', stateFile: path.join(root, 'state.json') },
       ...{ log: () => {}, now: () => w.clock },
       ...options,
       exec(cmd, args, cwd) {
         w.calls.push([cmd, ...args].join(' '))
         if (cmd === 'gh') return gh(args)
-        if (cmd === 'herdr') return herdr(args)
+        assert.notEqual(cmd, 'herdr', 'the terminal program is never called')
+        if (cmd === 'hc') return hc(args)
+        if (cmd === 'herdr-app') return ok({})
         if (cmd === 'pnpm' && args[0] === w.failing)
           return { ok: false, out: 'boom', err: '' }
         if (cmd === 'pnpm' && args[0] === 'req:build')
@@ -237,6 +272,7 @@ function world(t) {
       path.join(w.dir(pr), 'node_modules/.integrate/result'),
       `${text}\n`,
     )
+  w.notices = (title) => w.state().notices.filter((n) => n.title === title)
   w.rev = (ref) => git('rev-parse', ref)
   w.show = (ref, file) => git('show', `${ref}:${file}`)
   w.onDev = (file) => w.show('origin/dev', file)
@@ -266,7 +302,7 @@ test('T-54-05 merges conflicting and stacked PRs in order without an agent', (t)
   assert.equal(w.onDev('requirements/INDEX.md'), 'built')
   assert.equal(w.onDev('c.txt'), 'c')
   assert.equal(w.called('pr edit 3 --base dev'), 1)
-  assert.equal(w.called('agent start'), 0)
+  assert.equal(w.called('hc run'), 0)
   assert.equal(w.called('--force'), 0)
   assert.ok(!fs.existsSync(w.dir(1)), 'worktrees are removed')
 })
@@ -291,8 +327,13 @@ test('T-54-06 a conflict gets a fresh worker while the next PR is merged', (t) =
 
   w.runner.tick()
   assert.equal(w.phase(1), 'solving')
-  assert.equal(w.called('--label #1 step-91-a'), 1)
-  assert.equal(w.called('agent prompt solve-1 /req-integrate 1'), 1)
+  // One start in the space of the label, with the label as the tab's name.
+  assert.equal(w.called('hc run --bg --json --name solve-1'), 1)
+  assert.equal(w.called('--label herdr.space=w1'), 1)
+  assert.equal(w.called('tab.rename {"id":'), 1)
+  assert.equal(w.called('"name":"#1 step-91-a"'), 1)
+  assert.equal(w.called('-- /req-integrate 1'), 1)
+  assert.equal(w.terms[0].cwd, w.dir(1))
   const job = w.state().jobs.find((j) => j.pr === 1)
   assert.deepEqual([job.branch, job.worker], ['step-91-a', 'solve-1'])
   const brief = path.join(w.dir(1), 'node_modules/.integrate/brief.md')
@@ -307,7 +348,8 @@ test('T-54-06 a conflict gets a fresh worker while the next PR is merged', (t) =
   w.sh('git', ['commit', '--no-edit'], w.dir(1))
   w.result(1, 'solved')
   w.runner.tick()
-  assert.equal(w.called('tab close tab'), 1)
+  assert.equal(w.called('hc kill solve-1'), 1)
+  assert.deepEqual(w.terms, [])
   assert.equal(w.called('pr merge 1'), 1)
   assert.equal(w.onDev('code.txt'), 'main and a')
   assert.equal(w.onDev('b.txt'), 'b')
@@ -323,7 +365,7 @@ test('T-54-06 a worker question is shown and the answer continues', (t) => {
   w.runner.tick()
   const [job] = w.state().jobs
   assert.deepEqual([job.phase, job.note], ['asking', 'A or B?'])
-  assert.equal(w.called('notification show Integration needs you'), 1)
+  assert.equal(w.notices('Integration needs you').length, 1)
   // "solved" with an open merge is not believed.
   w.result(1, 'solved')
   w.runner.tick()
@@ -338,12 +380,12 @@ test('T-54-06 red checks and red CI go to a worker, at most three times', (t) =>
   for (let round = 1; round <= 3; round++) {
     w.runner.tick()
     assert.equal(w.phase(1), 'solving')
-    assert.equal(w.called('agent start'), round)
+    assert.equal(w.called('hc run'), round)
     w.result(1, 'solved')
   }
   w.runner.tick()
   assert.equal(w.phase(1), 'asking')
-  assert.equal(w.called('agent start'), 3)
+  assert.equal(w.called('hc run'), 3)
   // A push by the user is the answer.
   w.defaults['ci-passed'] = 'success'
   w.advance('step-91-a', { 'a.txt': 'fixed\n' })
@@ -367,7 +409,7 @@ test('T-54-06 a rerun ignores the old red result', (t) => {
   w.result(1, 'rerun')
   w.runner.tick()
   assert.equal(w.phase(1), 'ci')
-  assert.equal(w.called('agent start'), 1)
+  assert.equal(w.called('hc run'), 1)
 })
 
 test('T-54-07 the worker command keeps its safety rules', () => {
@@ -482,7 +524,7 @@ test('T-65-07 a pending or red dev run makes no candidate, a green one does', (t
     w.ticks(2)
     assert.equal(w.called('pr create'), 0, String(run))
   }
-  assert.equal(w.called('notification show Full run on dev is red'), 1)
+  assert.equal(w.notices('Full run on dev is red').length, 1)
   assert.match(w.state().note, /full run of dev is red: .*runs\//)
   w.devRun = 'success'
   w.ticks(2)
@@ -559,7 +601,7 @@ test('T-65-07 a change that exists only on main causes one notification and no p
     w.advance('main', { [file]: 'main\n' })
     w.advance('dev', { 'code.txt': 'dev\n' })
     w.ticks(4)
-    assert.equal(w.called('notification show No release candidate'), 1, file)
+    assert.equal(w.notices('No release candidate').length, 1, file)
     assert.equal(w.called('pr create'), 0)
     assert.equal(w.git('ls-remote', '--heads', 'origin', 'rc-*'), '')
     assert.equal(w.called('push origin'), 0)
@@ -657,7 +699,7 @@ test('T-65-08 the candidate state goes testing, ready, red; the watchdog never m
 
 test('T-65-08 each notification comes once, also after a restart', (t) => {
   const w = candidate(t)
-  const shown = (title) => w.called(`notification show ${title}`)
+  const shown = (title) => w.notices(title).length
   const again = () => {
     w.ticks(3)
     w.start()
@@ -677,7 +719,7 @@ test('T-65-08 each notification comes once, also after a restart', (t) => {
   again()
   assert.equal(shown('Full run on dev is red'), 1)
   assert.match(
-    w.calls.find((c) => c.includes('Full run on dev is red')),
+    w.notices('Full run on dev is red')[0].body,
     /runs\//,
     'with the link',
   )
@@ -698,10 +740,11 @@ test('T-65-06 without origin/dev nothing is touched, the watchdog says so once a
     'origin/dev not found: create dev (README, Switch-over) and git fetch'
 
   w.ticks(3)
-  assert.deepEqual(logs, [hint])
-  assert.equal(
-    w.called(`notification show Integration waits --body ${hint}`),
-    1,
+  // The message, then its notice.
+  assert.deepEqual(logs, [hint, `Integration waits: ${hint}`])
+  assert.deepEqual(
+    w.notices('Integration waits').map((n) => n.body),
+    [hint],
   )
   for (const text of ['pr edit', 'pr merge', 'pr create', 'push origin'])
     assert.equal(w.called(text), 0, text)
@@ -717,4 +760,211 @@ test('T-65-06 without origin/dev nothing is touched, the watchdog says so once a
   w.git('push', 'origin', 'main:dev')
   w.ticks(2)
   assert.equal(w.called('pr merge 1'), 1)
+})
+
+// A started worker, with its question and the terminals it leaves behind.
+const stuck = (t) => {
+  const w = world(t)
+  w.pr(1, 'step-91-a', { 'code.txt': 'a\n' })
+  w.advance('dev', { 'code.txt': 'dev\n' })
+  return w
+}
+
+test('T-66-04 a worker starts in the space of the caller and solved ends its terminal', (t) => {
+  const w = stuck(t)
+  w.runner.tick()
+  assert.equal(w.phase(1), 'solving')
+  assert.equal(w.called('--label herdr.space=w1'), 1)
+  assert.equal(w.called('--name solve-1'), 1)
+  assert.equal(w.terms.length, 1)
+  fs.writeFileSync(path.join(w.dir(1), 'code.txt'), 'both\n')
+  w.sh('git', ['add', 'code.txt'], w.dir(1))
+  w.sh('git', ['commit', '--no-edit'], w.dir(1))
+  w.result(1, 'solved')
+  w.runner.tick()
+  assert.deepEqual(w.terms, [])
+  assert.ok(
+    w.calls.every((c) => !/^herdr /.test(c)),
+    'herdr is never called',
+  )
+})
+
+test('T-66-04 a blocked worker becomes a question and keeps its terminal', (t) => {
+  const w = stuck(t)
+  w.runner.tick()
+  w.terms[0].status = 'blocked'
+  w.runner.tick()
+  const [job] = w.state().jobs
+  assert.deepEqual([job.phase, job.worker], ['asking', 'solve-1'])
+  assert.equal(w.terms.length, 1)
+  assert.equal(w.notices('Integration needs you').length, 1)
+  // Still blocked: still a question, no second notice.
+  w.runner.tick()
+  assert.equal(w.phase(1), 'asking')
+  assert.equal(w.notices('Integration needs you').length, 1)
+  // Working again after an answer: the job continues.
+  w.terms[0].status = 'working'
+  w.runner.tick()
+  assert.equal(w.phase(1), 'solving')
+})
+
+test('T-66-04 a worker that starts blocked is a question with its worker', (t) => {
+  const w = stuck(t)
+  w.status = 'blocked'
+  w.runner.tick()
+  const [job] = w.state().jobs
+  assert.deepEqual([job.phase, job.worker], ['asking', 'solve-1'])
+  assert.match(job.note, /solve-1 \(t\d+\) is blocked/)
+  assert.equal(w.terms.length, 1, 'the terminal stays')
+  assert.equal(w.state().notices[0].worker, 'solve-1')
+  w.runner.tick()
+  assert.equal(w.phase(1), 'asking', 'a blocked worker does not continue')
+})
+
+test('T-66-04 a worker that did not start at all is a question without a worker', (t) => {
+  const w = stuck(t)
+  w.startError = 'no pty'
+  w.runner.tick()
+  const [job] = w.state().jobs
+  assert.deepEqual([job.phase, job.worker], ['asking', null])
+  assert.match(job.note, /the worker did not start: hc run failed: no pty/)
+  assert.deepEqual(w.terms, [])
+  assert.equal(w.state().notices[0].worker, undefined)
+})
+
+test('T-66-04 a worker whose Claude quit is gone, and a name that is taken is no worker', (t) => {
+  const w = stuck(t)
+  w.runner.tick()
+  // hc drops the status when Claude quits and the shell is left.
+  Object.assign(w.terms[0], { agent: 'fish', status: undefined })
+  w.runner.tick()
+  const [job] = w.state().jobs
+  assert.deepEqual([job.phase, job.worker], ['asking', null])
+  assert.match(job.note, /ended without a result/)
+  assert.deepEqual(w.terms, [], 'the left shell is closed')
+
+  // Somebody else's terminal has the name: it is never taken over or killed.
+  const other = stuck(t)
+  other.terms.push({ address: 't9', name: 'solve-1', state: 'live' })
+  other.runner.tick()
+  const [asked] = other.state().jobs
+  assert.deepEqual([asked.phase, asked.worker], ['asking', null])
+  assert.equal(other.called('hc kill'), 0)
+})
+
+test('T-66-04 without HC_TERMINAL_ID it exits 1 with one sentence', (t) => {
+  const script = fileURLToPath(new URL('./integrate.mjs', import.meta.url))
+  const clean = { ...env }
+  delete clean.HC_TERMINAL_ID
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'req-integrate-main-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const r = spawnSync('node', [script], {
+    ...{ cwd: dir, encoding: 'utf8' },
+    env: { ...clean, XDG_STATE_HOME: dir },
+  })
+  assert.equal(r.status, 1)
+  assert.match(
+    r.stderr.trim(),
+    /^run this in a terminal of the Herdr desktop app/,
+  )
+  assert.equal(r.stderr.trim().split('\n').length, 1)
+  assert.equal(r.stdout, '')
+})
+
+test('T-66-05 a question, a red deploy and a ready candidate each add one notice', (t) => {
+  const w = ready(world(t))
+  w.pr(1, 'step-91-a', { 'code.txt': 'a\n' })
+  w.advance('dev', { 'code.txt': 'dev\n' })
+  w.runner.tick()
+  w.result(1, 'ask: A or B?')
+  w.defaults.deploy = 'failure'
+  w.ticks(2)
+  w.defaults.deploy = 'success'
+  const keys = () => w.state().notices.map((n) => n.key)
+  const titles = () => w.state().notices.map((n) => n.title)
+  // The waiting question leaves the lane idle, so a candidate is offered.
+  assert.deepEqual(titles(), [
+    ...['Release candidate ready to merge', 'Deploy failed'],
+    'Integration needs you',
+  ])
+  const [offer, deploy, question] = w.state().notices
+  assert.deepEqual(Object.keys(question).sort(), [
+    ...['at', 'body', 'key', 'pr', 'title', 'worker'],
+  ])
+  assert.deepEqual(
+    [question.pr, question.worker, question.body],
+    [1, 'solve-1', '#1 A or B?'],
+  )
+  assert.match(question.at, /^2026-12-23T\d\d:00:00\.000Z$/)
+  assert.deepEqual(Object.keys(deploy).sort(), ['at', 'body', 'key', 'title'])
+
+  // The same events again, in the next rounds and after a restart.
+  w.ticks(2)
+  w.start()
+  w.ticks(2)
+  assert.equal(keys().length, 3)
+  assert.equal(offer.pr, w.state().candidate.pr)
+  assert.deepEqual(Object.keys(offer).sort(), [
+    'at',
+    'body',
+    'key',
+    'pr',
+    'title',
+  ])
+})
+
+test('T-66-05 the same question after an answer is a new event, the 21st drops the oldest for good', (t) => {
+  const w = stuck(t)
+  w.runner.tick()
+  w.result(1, 'ask: A or B?')
+  w.runner.tick()
+  assert.equal(w.notices('Integration needs you').length, 1)
+  // The worker answers and continues, then asks again: a new event.
+  w.terms[0].status = 'working'
+  w.result(1, '')
+  w.runner.tick()
+  assert.equal(w.phase(1), 'solving')
+  w.result(1, 'ask: C or D?')
+  w.runner.tick()
+  assert.equal(w.notices('Integration needs you').length, 2)
+  assert.deepEqual(
+    w.state().notices.map((n) => n.body),
+    ['#1 C or D?', '#1 A or B?'],
+  )
+
+  // Twenty more events: the first two fall off and stay gone.
+  const first = w.state().notices.at(-1).key
+  for (let i = 0; i < 20; i++) w.runner.notify(`event ${i}`, 'Event', `${i}`)
+  w.runner.save()
+  const { notices } = w.state()
+  assert.equal(notices.length, 20)
+  assert.equal(notices[0].key, 'event 19', 'newest first')
+  assert.ok(!notices.some((n) => n.key === first))
+  w.start()
+  w.runner.notify(first, 'Back', 'again')
+  w.runner.notify('event 0', 'Back', 'again')
+  w.runner.save()
+  assert.equal(w.state().notices.length, 20)
+  assert.ok(w.state().notices.every((n) => n.title !== 'Back'))
+  const keys = w.state().notices.map((n) => n.key)
+  assert.equal(new Set(keys).size, keys.length, 'each key once')
+})
+
+test('T-66-05 after a restart another question on the same commit is a new notice', (t) => {
+  const w = stuck(t)
+  w.runner.tick()
+  w.result(1, 'ask: A or B?')
+  w.runner.tick()
+  for (const question of ['A or B?', 'C or D?']) {
+    w.terms = []
+    w.start()
+    // The unfinished merge is still there, so a fresh worker starts.
+    w.runner.tick()
+    w.result(1, `ask: ${question}`)
+    w.runner.tick()
+  }
+  assert.deepEqual(
+    w.notices('Integration needs you').map((n) => n.body),
+    ['#1 C or D?', '#1 A or B?'],
+  )
 })
