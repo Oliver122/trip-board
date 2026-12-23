@@ -72,6 +72,7 @@ flowchart LR
     S64["64 Add spots from the schedule map, and entry colours"]
     S65["65 A dev branch with quick checks, and release candidates"]
     S66["66 Skills for the Herdr desktop app, and the commands around them"]
+    S67["67 Original photos and zoom"]
     S00 --> S01
     S01 --> S02
     S00 --> S03
@@ -218,6 +219,15 @@ flowchart LR
     S35 --> S66
     S54 --> S66
     S65 --> S66
+    S34 --> S67
+    S38 --> S67
+    S43 --> S67
+    S47 --> S67
+    S56 --> S67
+    S59 --> S67
+    S60 --> S67
+    S62 --> S67
+    S63 --> S67
 ```
 
 ## Steps
@@ -290,6 +300,7 @@ flowchart LR
 | 64  | [Add spots from the schedule map, and entry colours](./64-add-from-the-map-and-entry-colours.md)            | integrated 2026-12-23 | C-MAP-19, C-MAP-20, C-PLAN-01, C-PLAN-02, C-PLAN-03, C-PLAN-10, C-PLAN-11, C-PLAN-21, C-PLAN-23, C-PLAN-24                                                                                                                                                                                                                                                                                                                                                                                                                             | on the Schedule tab, open _Tokyo_, click a faded pin and press _Add to Tokyo_: the spot is in the list; edit _Tokyo_, pick a colour, and its marker, stop numbers and map pins change to it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 65  | [A dev branch with quick checks, and release candidates](./65-dev-branch-and-release-candidates.md)         | integrated 2026-12-23 | C-OPS-03, C-OPS-07, C-OPS-18, C-OPS-21, C-OPS-23, C-OPS-43, C-OPS-44, C-OPS-45, C-OPS-46, C-OPS-66, C-OPS-73, C-OPS-79, C-OPS-80                                                                                                                                                                                                                                                                                                                                                                                                       | a step pull request that only changes `apps/web/src/photobook/` runs the photobook specs and the smoke specs in Chromium, not all 74 specs in three browsers, and is merged into `dev` without a deploy. After the full run on `dev` is green, a pull request `Release candidate <date>` to `main` lists that step, and merging it deploys                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | 66  | [Skills for the Herdr desktop app, and the commands around them](./66-skills-for-the-herdr-app.md)          | integrated 2026-12-23 | C-OPS-03, C-OPS-40, C-OPS-43, C-OPS-73, C-OPS-81, C-OPS-82, C-OPS-83, C-OPS-84                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `/req-new` in a tab of the desktop app gives the step its own space, database and ports without the old `herdr` program running. `pnpm req:status` lists every open step and what needs you, and `pnpm req:clean` lists the worktrees of merged steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 67  | [Original photos and zoom](./67-original-photos-and-zoom.md)                                                | planned               | C-ADMIN-30, C-APP-43, C-AUTH-19, C-IMG-02, C-IMG-03, C-IMG-04, C-IMG-08, C-IMG-09, C-IMG-10, C-IMG-13, C-IMG-16, C-IMG-18, C-IMG-20, C-IMG-21, C-IMG-24, C-IMG-25, C-IMG-27, C-IMG-28, C-IMG-29, C-IMG-31, C-IMG-32, C-IMG-33, C-IMG-34                                                                                                                                                                                                                                                                                                | _Account & settings_ has _Compress photos_, on by default. Switch it off for one upload, add a 24-megapixel photo to _Japan 2026_ and open it in the photobook or in its spot: _Full picture_ shows only the photo, and zooming with the wheel, a pinch or a double click gets sharper until single camera pixels are visible. _Download original_ gives back exactly the uploaded file. A photo added from Wikimedia Commons shows in its spot but not in the photobook.                                                                                                                                                                                                                                                                                                              |
 
 ## Core rules
 
