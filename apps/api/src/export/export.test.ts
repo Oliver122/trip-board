@@ -281,15 +281,17 @@ describe('export', () => {
     expect(allowed.headers['content-disposition']).toContain('japan-2026-')
   })
 
-  it('T-14-08 exports 500 spots in under 3 seconds', async () => {
+  it('T-14-08 T-77-02 exports 500 spots with Japanese names in under 3 seconds', async () => {
     const owner = await login('100000000000000148')
     const tripId = await createTrip(owner.cookie)
     const maybe = await presetKind(tripId, 'maybe')
     await db.pool.query(
       `
       WITH s AS (
-        INSERT INTO spots (trip_id, title, lat, lng, base_category, created_by)
-        SELECT $1, 'Spot ' || i, 35.5, 139.5, 'kind', $2
+        INSERT INTO spots (trip_id, title, address, lat, lng, base_category, created_by)
+        SELECT $1,
+          '伏見稲荷大社 ' || i || chr(19968 + i * 31) || chr(20000 + i * 37),
+          '京都府京都市伏見区深草薮之内町' || i, 35.5, 139.5, 'kind', $2
         FROM generate_series(1, 500) AS i
         RETURNING id, trip_id
       )
@@ -298,12 +300,63 @@ describe('export', () => {
       `,
       [tripId, owner.user.id, maybe],
     )
-    const started = performance.now()
-    const response = await exportFile(owner.cookie, tripId, 'csv')
-    const elapsed = performance.now() - started
+    for (const format of ['csv', 'pdf']) {
+      const started = performance.now()
+      const response = await exportFile(owner.cookie, tripId, format)
+      const elapsed = performance.now() - started
+      expect(response.statusCode).toBe(200)
+      if (format === 'csv') expect(parseCsv(response)).toHaveLength(500)
+      else {
+        const { text } = await pdfText(response)
+        expect(text).toContain('伏見稲荷大社 500')
+        expect(text).not.toContain('□')
+      }
+      expect(elapsed, format).toBeLessThan(3000)
+    }
+  })
+
+  it('T-77-01 PDF shows every script as typed and stays small', async () => {
+    await seedDatabase(db.pool)
+    const seedOwner = await login('100000000000000001')
+    const seeded = await exportFile(seedOwner.cookie, seedTrip, 'pdf')
+    expect(seeded.statusCode).toBe(200)
+    expect(seeded.rawPayload.length).toBeLessThan(1_000_000)
+
+    const owner = await login('100000000000000177')
+    await db.pool.query('UPDATE users SET username = $2 WHERE id = $1', [
+      owner.user.id,
+      'Žofie 山田',
+    ])
+    const tripId = await createTrip(owner.cookie, { name: '日本 – Łódź €20' })
+    await postSpot(owner.cookie, tripId, {
+      ...spot('伏見稲荷大社 Łódź €20', 'must_go'),
+      address: 'Αθήνα, Київ, Ærøskøbing',
+      info: '北京烤鸭\n서울 “ő ğ ș” …\n\nRamen ♥ ❤️ 🚉',
+    })
+    // Hangul and kana split into parts, as macOS writes file names.
+    await postSpot(
+      owner.cookie,
+      tripId,
+      spot('부산 ガラス'.normalize('NFD'), 'maybe'),
+    )
+    const response = await exportFile(owner.cookie, tripId, 'pdf')
     expect(response.statusCode).toBe(200)
-    expect(parseCsv(response)).toHaveLength(500)
-    expect(elapsed).toBeLessThan(3000)
+    const { text, title } = await pdfText(response)
+    for (const typed of [
+      '日本 – Łódź €20',
+      'Žofie 山田 (Owner)',
+      '伏見稲荷大社 Łódź €20',
+      'Αθήνα, Київ, Ærøskøbing',
+      '北京烤鸭',
+      '서울 “ő ğ ș” …',
+      '부산 ガラス',
+    ]) {
+      expect(text).toContain(typed)
+    }
+    // One box per emoji: its variation selector is not a second one.
+    expect(text).toMatch(/Ramen ♥ □ □$/m)
+    expect(text).not.toContain('?')
+    expect(title).toBe('日本 – Łódź €20')
   })
 
   it.each([
@@ -585,7 +638,7 @@ describe('export', () => {
 
   async function createTrip(
     cookie: string,
-    changes: { timezone?: string } = {},
+    changes: { name?: string; timezone?: string } = {},
   ): Promise<string> {
     const response = await app.inject({
       method: 'POST',
@@ -630,6 +683,13 @@ function parseCsv(response: LightMyRequestResponse): Record<string, string>[] {
     columns: true,
     bom: true,
   }) as Record<string, string>[]
+}
+
+async function pdfText(response: LightMyRequestResponse) {
+  const pdf = await getDocumentProxy(new Uint8Array(response.rawPayload))
+  const { text } = await extractText(pdf, { mergePages: true })
+  const { info } = await pdf.getMetadata()
+  return { text, title: (info as { Title?: string }).Title }
 }
 
 function calendarEvents(ics: string) {
