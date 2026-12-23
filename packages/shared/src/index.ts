@@ -407,6 +407,7 @@ export {
   adminKindLimitSchema,
   adminMetricsSchema,
   adminOpsSchema,
+  deletionProblemMs,
   adminStatsSchema,
   adminStorageBackendSchema,
   adminStorageSchema,

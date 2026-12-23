@@ -694,6 +694,11 @@
           "blobs": "Verwaiste Bilder",
           "metrics": "Tagesmetriken"
         },
+        "deletions": {
+          "waiting": "Fotodateien, die auf das Löschen warten: {{number}}",
+          "oldest": "Älteste eingereiht: {{when}}",
+          "problem": "Problem: älter als 24 Stunden"
+        },
         "dm": {
           "chart": "Discord-DMs pro Tag",
           "empty": "Keine Discord-DMs in diesem Zeitraum.",
