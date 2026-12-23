@@ -8,7 +8,6 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { TripLayout } from './pages/TripLayout'
-import { TripSettingsPage } from './pages/TripSettingsPage'
 import { TripsPage } from './pages/TripsPage'
 import { DevLoginProvider } from './dev-login'
 import { RequireAuth } from './RequireAuth'
@@ -57,6 +56,11 @@ const PhotobookPage = lazy(() =>
 const AccountPage = lazy(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })),
 )
+const TripSettingsPage = lazy(() =>
+  import('./pages/TripSettingsPage').then((m) => ({
+    default: m.TripSettingsPage,
+  })),
+)
 const SharePage = lazy(() =>
   import('./share/SharePage').then((m) => ({ default: m.SharePage })),
 )
@@ -103,7 +107,14 @@ export function App() {
                           </Suspense>
                         }
                       />
-                      <Route path="settings" element={<TripSettingsPage />} />
+                      <Route
+                        path="settings"
+                        element={
+                          <Suspense fallback={null}>
+                            <TripSettingsPage />
+                          </Suspense>
+                        }
+                      />
                     </Route>
                     <Route
                       path="/share"

@@ -1269,5 +1269,27 @@
   },
   "mentions": {
     "listLabel": "Trip members to mention"
+  },
+  "compress": {
+    "label": "Compress photos",
+    "hint": "Saves storage. Switch off to keep originals with full zoom.",
+    "originalsSize": "Originals: {{size}}",
+    "saveFailed": "The setting could not be saved."
+  },
+  "zoom": {
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Loading full detail",
+    "detailFailed": "Full detail could not be loaded",
+    "retry": "Retry",
+    "loadFullDetail": "Load full detail ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Photo",
+    "fullPicture": "Full picture",
+    "exitFullPicture": "Exit full picture",
+    "downloadOriginal": "Download original ({{size}})"
   }
 }

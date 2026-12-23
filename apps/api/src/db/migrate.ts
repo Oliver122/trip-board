@@ -19,6 +19,7 @@ const MIGRATION_FILES = [
   '0011_discord_notifications.sql',
   '0012_longer_invite_codes.sql',
   '0013_plan_entry_color.sql',
+  '0014_original_photos.sql',
 ] as const
 
 export async function applyMigrations(pool: Pool): Promise<void> {

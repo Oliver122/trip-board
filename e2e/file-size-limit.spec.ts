@@ -63,11 +63,11 @@ test('T-43-11 a gallery drop skips the file over the limit and adds the other', 
     await expect(page.getByTestId('quota-counter')).toBeVisible()
 
     await dropFiles(page, 'image-drop', [
-      { name: 'big.png', size: 11 * MiB },
+      { name: 'big.png', size: 26 * MiB },
       { name: 'small.png', size: png.length },
     ])
     await expect(
-      page.getByText('The image is larger than 10 MB.'),
+      page.getByText('The image is larger than 25 MB.'),
     ).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Photo', exact: true }),
@@ -95,13 +95,13 @@ test('T-43-11 add mode keeps the file over the limit out of the queue', async ({
     await expect(page.getByTestId('draft-photos')).toBeVisible()
 
     await dropFiles(page, 'draft-image-drop', [
-      { name: 'big.png', size: 11 * MiB },
+      { name: 'big.png', size: 26 * MiB },
       { name: 'small.png', size: png.length },
     ])
     await expect(
       page
         .getByTestId('draft-photos')
-        .getByText('Das Bild ist größer als 10 MB.'),
+        .getByText('Das Bild ist größer als 25 MB.'),
     ).toBeVisible()
     await expect(
       page.getByTestId('queued-photos').getByRole('img'),
@@ -131,7 +131,7 @@ test.describe('Per-user file size limit admin fields', () => {
         data: { reset: true },
       })
       await apiResponse(page, 'PATCH', '/api/admin/settings', {
-        data: { defaultMaxFileBytes: 10 * MiB },
+        data: { defaultMaxFileBytes: 25 * MiB },
       })
     } finally {
       await page.close()
@@ -150,13 +150,13 @@ test.describe('Per-user file size limit admin fields', () => {
       .fill('Aiko')
     await page.getByRole('link', { name: 'Aiko', exact: true }).click()
     await expect(page.getByTestId('file-limit')).toHaveText(
-      'Max file size 10 MB · default',
+      'Max file size 25 MB · default',
     )
 
     await page.getByRole('button', { name: 'Extend storage' }).click()
     const dialog = page.getByRole('dialog', { name: 'Extend storage' })
     const field = dialog.getByRole('spinbutton', { name: 'Max file size (MB)' })
-    await expect(field).toHaveValue('10')
+    await expect(field).toHaveValue('25')
     await field.fill('60')
     await expect(dialog.getByText('Between 1 and 50 MB')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -211,7 +211,7 @@ test.describe('Per-user file size limit admin fields', () => {
       'Max file size 20 MB · override',
     )
 
-    // aiko (20 MB override) drops an image above the 10 MiB default.
+    // aiko (20 MB override) uploads an image of about 11 MB.
     await loginEnglish(page, aiko)
     tripId = await createTripWithSpot(page)
     await page.goto(`/trips/${tripId}`)
