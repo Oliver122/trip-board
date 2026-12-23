@@ -27,6 +27,7 @@ const me = {
   notifyMessages: false,
   notifyMentions: false,
   discordNotificationsAvailable: false,
+  compressPhotos: true,
 }
 
 const devUsers = {

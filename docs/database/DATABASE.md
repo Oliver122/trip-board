@@ -49,6 +49,7 @@ erDiagram
         app_locale locale "en | de"
         app_role app_role "user | admin"
         int max_images "override, null = default"
+        bool compress_photos
         bigint max_bytes "override, null = default"
         bigint max_file_bytes "override, null = default"
         timestamptz suspended_at
@@ -153,6 +154,15 @@ erDiagram
         int bytes
         int width
         int height
+        text original_key "kept original"
+        int original_bytes
+        text original_mime
+        text zoom_key "full-size JPEG"
+        int zoom_bytes
+        int full_width
+        int full_height
+        bool from_web
+        bigint total_bytes "generated"
         float lat "photobook point"
         float lng
         timestamp taken_at "no zone"
@@ -247,9 +257,10 @@ All tables also have `created_at` (and `updated_at` where rows are edited), main
 ### users
 One row per Discord account. `discord_id` is the stable identity; `username`, `display_name` and `avatar_url` are refreshed on every login.
 - `app_role`: `admin` grants access to the admin area. Admins listed in the `ADMIN_DISCORD_IDS` env var are promoted on login, so the first admin never needs a manual SQL step.
-- `max_images` / `max_bytes` / `max_file_bytes` are **overrides**. `NULL` means the platform default from `app_settings` (100 images / 200 MiB / 10 MiB per file). Admins extend a user's storage by setting an override. `max_file_bytes` is the largest image file the user may upload or add from the web (`CHECK BETWEEN 1048576 AND 52428800`, 1–50 MiB, step 43).
+- `max_images` / `max_bytes` / `max_file_bytes` are **overrides**. `NULL` means the platform default from `app_settings` (100 images / 2 GiB / 25 MiB per file, step 67). Admins extend a user's storage by setting an override. `max_file_bytes` is the largest image file the user may upload or add from the web (`CHECK BETWEEN 1048576 AND 52428800`, 1–50 MiB, step 43).
 - `suspended_at` / `suspended_reason`: a suspended user cannot log in; a trigger deletes their sessions immediately. Their content stays visible to trip members.
 - `last_seen_at`: updated by the API at most every 5 minutes per user, for “active users” without a write on every request.
+- `compress_photos` (step 67): `boolean NOT NULL DEFAULT true`. Uploads store only the 2048 px WebP unless the user switches it off.
 - **Discord notifications** (step 60): `notify_messages` and `notify_mentions`, both `boolean NOT NULL DEFAULT false`, so every user opts in.
 
 ### sessions
@@ -326,14 +337,16 @@ When a user last got a *Messages* DM for a thread (step 60): primary key `(user_
 - `visit_time` requires `visit_date`.
 
 ### images
-- Only processed WebP is stored (`mime = 'image/webp'`, max 2048 px each side). Originals are never kept.
-- `bytes` is the size **after** compression; it is what counts against the quota.
+- Every photo has a processed WebP (`mime = 'image/webp'`, max 2048 px each side) under `storage_key`; `bytes`, `width` and `height` describe that file.
+- **Original and zoom file (step 67).** A photo uploaded with compressing off also keeps the uploaded file byte for byte (`original_key`, `original_bytes`, `original_mime`: JPEG, PNG, WebP or HEIC). Its metadata, GPS included, is untouched, so only the uploader may download it. If its longest side is over 2048 px there is also a full-resolution upright JPEG without metadata (`zoom_key`, `zoom_bytes`, `full_width`, `full_height`). Each group is all null or all set (`images_original_check`, `images_zoom_check`).
+- `from_web` (step 67): added by URL, from Commons or as a `data:` image. Such a photo has no original and no zoom file (`images_from_web_files_check`), always belongs to a spot (`images_from_web_spot_check`) and is left out of the photobook. Older rows with `source_url`, `credit` or `license` were marked by the migration; one that had already lost its spot stayed `false`.
+- `total_bytes` (generated) is `bytes + original_bytes + zoom_bytes`; the quota, the admin storage numbers and `metrics_daily.image_bytes_total` use it. A photo counts as one image.
 - `uploaded_by` is the quota owner. If a user is deleted it becomes null (image stays on the trip).
-- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key` into `blob_deletions`.
+- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key`, `original_key` and `zoom_key` into `blob_deletions`. A failed upload deletes the files it had stored.
 - `source_url` (≤ 2000), `credit` (≤ 300) and `license` (≤ 100) are null for uploaded files. A photo added from a URL stores the final URL after redirects in `source_url`; a Wikimedia Commons photo stores the file's description page there, the artist in `credit` and the license short name in `license` (step 34). The same description page is added at most once per spot by the API.
 - **Photobook (step 47).** `spot_id` is nullable: a photo can belong to the trip only (`images_trip_id_fkey` → `trips` `ON DELETE CASCADE`, so deleting a trip removes its photos and queues their blobs). `lat` / `lng` are the photo's own point (both null or both set, −90..90 / −180..180, `images_point_check`), `taken_at` is a `timestamp` **without** time zone: the camera's wall-clock time at the place, read as text (`to_char`) so it is never shifted. `place_source` is `exif` (point read in the browser) or `manual` (placed by hand), `caption` ≤ 500 characters. All are null for gallery uploads. The API links a photo with a point to the nearest spot of the trip within 150 m (`spot_id`), unless the client names a spot.
-- Deleting a spot: the trigger `spots_delete_pointless_images` deletes the spot's images with `lat IS NULL` (their blobs are queued as above); photos with their own point stay in the photobook and only lose the link (`ON DELETE SET NULL (spot_id)`).
-- Blob keys: `trips/<trip>/spots/<spot>/<uuid>.webp` for gallery uploads, `trips/<trip>/photos/<uuid>.webp` for photobook uploads.
+- Deleting a spot: the trigger `spots_delete_pointless_images` deletes the spot's images with `lat IS NULL` and its web photos (their blobs are queued as above); own photos with their own point stay in the photobook and only lose the link (`ON DELETE SET NULL (spot_id)`).
+- Blob keys: `trips/<trip>/spots/<spot>/<uuid>.webp` for gallery uploads, `trips/<trip>/photos/<uuid>.webp` for photobook uploads. Beside it: `<uuid>-original.<jpg|png|webp|heic>` and `<uuid>-zoom.jpg`.
 
 ### blob_deletions
 Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts` and store `last_error`. Retries with backoff, alert after 10 attempts.
@@ -346,8 +359,8 @@ Cached Wikimedia Commons photo suggestions keyed by the point rounded to 4 decim
 
 ### app_settings
 Single row (`id = true`). Platform defaults and limits, editable in the admin area:
-- `default_max_images`, `default_max_bytes`: quota for users without an override.
-- `default_max_file_bytes` (default 10 MiB, `CHECK BETWEEN 1048576 AND 52428800`): the largest image file for users without a `max_file_bytes` override (step 43).
+- `default_max_images`, `default_max_bytes` (default 2 GiB): quota for users without an override.
+- `default_max_file_bytes` (default 25 MiB, `CHECK BETWEEN 1048576 AND 52428800`): the largest image file for users without a `max_file_bytes` override (step 43).
 - `db_capacity_bytes`, `blob_capacity_bytes`: the size of your database plan / storage bucket, entered by the admin. The app cannot resize the database itself; these values drive the usage bars and warnings.
 - `capacity_warn_pct`: warning threshold (default 80 %).
 - `default_max_kinds` (default 12, `CHECK BETWEEN 1 AND 64`): kinds per trip unless the trip has a `trips.max_kinds` override.
@@ -358,7 +371,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 
 | Entity | Actions |
 | --- | --- |
-| `user` | `login`, `locale_update`, `notifications_update` |
+| `user` | `login`, `locale_update`, `notifications_update`, `compress_photos_update` |
 | `trip` | `create`, `update`, `delete`, `transfer` |
 | `member` | `join`, `role_update`, `remove`, `leave` |
 | `invite` | `create`, `revoke` |
@@ -371,7 +384,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | `update` | `create` |
 | `kind` | `create`, `update`, `reorder`, `delete`, `limit_request` |
 
-`user.notifications_update` records `{kind: "messages" or "mentions", enabled}`, one event per changed switch; `update.create` records `{trip}`, never the text. For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
+`user.notifications_update` records `{kind: "messages" or "mentions", enabled}`, one event per changed switch; `user.compress_photos_update` records `{enabled}`, only when the value changes; `update.create` records `{trip}`, never the text. For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
 
 ### admin_audit_log
 Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app.
@@ -390,7 +403,7 @@ A trip's owner or board admin asks the platform admin for a higher kind limit (s
 One row per day for the admin graphs: totals (users, trips, spots, plan entries, images, image bytes, database size) plus per-day numbers (new users, active users, events). Filled by `snapshot_daily_metrics(day)`, which is idempotent (upsert). Kept permanently; it's tiny. A job at 00:05 UTC snapshots yesterday. `pnpm db:metrics` fills any missing days from the earliest user or activity event through yesterday.
 
 ### ops_counters
-One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file` and their bytes). Step 60 adds `discord_dm_sent`, `discord_dm_refused` (Discord code `50007` or `403`: the user cannot be messaged) and `discord_dm_failed` (any other error or timeout). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
+One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file`, `/zoom` and `/original` (step 67) and their bytes). Step 60 adds `discord_dm_sent`, `discord_dm_refused` (Discord code `50007` or `403`: the user cannot be messaged) and `discord_dm_failed` (any other error or timeout). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
 
 ### job_runs
 One row per housekeeping job (`sessions`, `invites`, `geocode`, `commons`, `activity`, `blobs`, `metrics`), holding only its last run: `last_started_at`, `last_finished_at`, `last_result` (`ok` or `error`, `CHECK`) and `last_error` (at most 1000 characters, `CHECK`). It is not a history. The timers and the admin "Run now" button upsert it when a run starts and when it ends; a failed write is logged and never fails the job.
@@ -471,7 +484,7 @@ ORDER BY
 
 ```sql
 SELECT 1 FROM users WHERE id = $1 FOR UPDATE;
-SELECT used_images + 1 <= max_images AND used_bytes + $2 <= max_bytes AS allowed
+SELECT used_images + 1 <= max_images AND used_bytes + $2 <= max_bytes AS allowed  -- $2: all files of the photo
 FROM user_quota_usage WHERE user_id = $1;
 ```
 
@@ -552,3 +565,4 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 | `0009_photobook.sql` | Photobook: `images.spot_id` nullable, own point, `taken_at`, `place_source`, `caption`, the trip foreign key |
 | `0010_image_traffic.sql` | `ops_counters.image_reads` and `image_bytes_served` for the photo traffic chart |
 | `0011_discord_notifications.sql` | Discord notifications: `users.notify_messages` and `notify_mentions`, `trip_updates`, `notification_sends`, the three `ops_counters.discord_dm_*` counters |
+| `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
