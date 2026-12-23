@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { AREAS } from './parse.mjs'
+import { AREAS, ISSUES_FILE } from './parse.mjs'
 import { buildIndex, isUnlocated } from './index.mjs'
 
 const CORE_ID = /^C-([A-Z]+)-(\d{2,3})$/
@@ -37,6 +37,25 @@ export function runCheck(model) {
         `**Status:** must be "planned" or "integrated YYYY-MM-DD", found "${s.statusRaw}"`,
       )
     const integrated = s.status === 'integrated'
+    // R-88-03: a solved issue exists and is marked once the step is integrated.
+    for (const id of s.fixes) {
+      const issue = model.issues.get(id)
+      if (issue === undefined)
+        add(
+          s.file,
+          s.fixesLine,
+          `**Fixes:** ${id} is not an issue in ${ISSUES_FILE}`,
+        )
+      else if (
+        integrated &&
+        !new RegExp(`^fixed in step ${s.num}\\b`).test(issue)
+      )
+        add(
+          s.file,
+          s.fixesLine,
+          `**Fixes:** step ${s.num} is integrated but ${id} does not start with "fixed in step ${s.num}" in ${ISSUES_FILE}`,
+        )
+    }
     for (const ch of s.changes) {
       const m = ch.coreId.match(CORE_ID)
       if (!m || !prefixes.has(m[1])) {

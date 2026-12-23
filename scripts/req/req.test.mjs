@@ -28,6 +28,7 @@ function step(
     status = 'planned',
     changes = '',
     tests = '',
+    fixes = null,
   } = {},
 ) {
   return `# Step ${num} — ${title}
@@ -36,7 +37,7 @@ function step(
 **Depends on:** ${depends}
 **Result:** ${title} works
 **Core:** ${core}
-**Status:** ${status}
+**Status:** ${status}${fixes === null ? '' : `\n**Fixes:** ${fixes}`}
 
 ## Requirements
 | ID | Requirement |
@@ -440,6 +441,44 @@ test('T-30-09 README links INDEX.md without graph or "23 small steps"; index lis
     index,
     /\[[^\]]*\]\(\.\/25-spot-switching-and-right-click-add\.md\)/,
   )
+})
+
+test('T-88-03 **Fixes:** names existing issues, which an integrated step has marked as fixed', async () => {
+  const OVERVIEW = 'docs/SYSTEM_OVERVIEW.md'
+  const issues = (first) =>
+    `# Overview\n\n## Issues\n\n| ID   | Severity | Category | Issue |\n| ---- | --- | --- | --- |\n| I-04 | medium | security | ${first} |\n| I-05 | medium | security | fixed in step 93: no headers |\n`
+  const run = async (fixes, status, first, overview = true) =>
+    check(
+      await fixture((f) => {
+        if (overview) f[OVERVIEW] = issues(first)
+        f['requirements/93-gamma.md'] = step('93', 'Gamma', {
+          depends: '92',
+          status,
+          fixes,
+        })
+      }),
+    )
+  const done = 'integrated 2026-10-12'
+  const at = 'requirements/93-gamma.md:8: **Fixes:** '
+
+  assert.deepEqual(await run('I-04, I-05', 'planned', 'short codes'), [])
+  assert.deepEqual(
+    await run('I-04, I-05', done, 'fixed in step 93: short codes'),
+    [],
+  )
+  assert.deepEqual(await run('—', done, 'short codes'), [])
+
+  for (const status of ['planned', done])
+    assert.deepEqual(await run('I-05, I-77', status, 'short codes'), [
+      `${at}I-77 is not an issue in ${OVERVIEW}`,
+    ])
+  assert.deepEqual(await run('I-05', 'planned', '', false), [
+    `${at}I-05 is not an issue in ${OVERVIEW}`,
+  ])
+  for (const open of ['short codes', 'fixed in step 92: short codes'])
+    assert.deepEqual(await run('I-04, I-05', done, open), [
+      `${at}step 93 is integrated but I-04 does not start with "fixed in step 93" in ${OVERVIEW}`,
+    ])
 })
 
 // T-48-05: untagged test files, the untagged-tests.json list and unknown / removed-only T-IDs.
