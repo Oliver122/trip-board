@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /** A comment being rewritten; `original` is its text before the edit. */
-export type CommentEdit = { id: string; text: string; original: string }
+type CommentEdit = { id: string; text: string; original: string }
 
 type Next<T> = T | ((current: T) => T)
 
