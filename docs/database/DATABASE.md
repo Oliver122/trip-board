@@ -349,7 +349,7 @@ When a user last got a *Messages* DM for a thread (step 60): primary key `(user_
 - Blob keys: `trips/<trip>/spots/<spot>/<uuid>.webp` for gallery uploads, `trips/<trip>/photos/<uuid>.webp` for photobook uploads. Beside it: `<uuid>-original.<jpg|png|webp|heic>` and `<uuid>-zoom.jpg`.
 
 ### blob_deletions
-Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts` and store `last_error`. Retries with backoff, alert after 10 attempts.
+Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts`, store `last_error` and move `next_try_at` (step 78) to 1, 2, 4, 8 … minutes later, at most 6 hours, without an end. Rows are taken once `next_try_at` has passed, in that order. The *Service health* panel shows how many files wait and the oldest; one older than 24 hours is marked as a problem and posted to the admin webhook once per UTC day.
 
 ### geocode_cache
 Cached Nominatim responses keyed by normalised query (`search:<locale>:<lowercased q>` or `reverse:<lat 4dp>,<lng 4dp>`). Entries expire after 30 days.
@@ -409,7 +409,7 @@ One row per UTC day for the service-health graph (step 45): `api_starts` (increm
 One row per housekeeping job (`sessions`, `invites`, `geocode`, `commons`, `activity`, `blobs`, `metrics`), holding only its last run: `last_started_at`, `last_finished_at`, `last_result` (`ok` or `error`, `CHECK`) and `last_error` (at most 1000 characters, `CHECK`). It is not a history. The timers and the admin "Run now" button upsert it when a run starts and when it ends; a failed write is logged and never fails the job.
 
 ### webhook_notices
-One row per capacity warning (`capacity:db`, `capacity:blob`) and the UTC day it was last posted. When `ADMIN_DISCORD_WEBHOOK_URL` is set, each warning is sent at most once that day.
+One row per warning (`capacity:db`, `capacity:blob`, and `blob_deletions` for photo files that wait more than 24 hours for deletion) and the UTC day it was last posted. When `ADMIN_DISCORD_WEBHOOK_URL` is set, each warning is sent at most once that day.
 
 ---
 
@@ -533,6 +533,8 @@ Expected size is small (hundreds of spots per trip), so B-tree lat/lng is enough
 
 Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on timers, and an admin can run any of them from the dashboard (`POST /admin/ops/jobs/:job/run`, same function). Every run is recorded in `job_runs` (last start, finish, result, message), and the dashboard flags a job that is overdue.
 
+The timers start again with every process, so one minute after a start each job that is due runs once, one after another (step 78): a job that never finished, whose last run failed, or whose last finish is older than its interval, and `metrics` when yesterday has no row in `metrics_daily`. If the database does not answer, this is tried again a minute later. A timer never starts a job that is still running. The API under test (`NODE_ENV=test`) skips the catch-up, because the browser tests read the seeded job rows.
+
 | Job | Schedule | Action |
 | --- | --- | --- |
 | `sessions` | hourly | `DELETE FROM sessions WHERE expires_at < now()` |
@@ -540,7 +542,7 @@ Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on 
 | `geocode` | daily | delete `geocode_cache` entries older than 30 days |
 | `commons` | daily | delete `commons_cache` entries older than 7 days |
 | `activity` | daily | delete `activity_events` older than 180 days |
-| `blobs` | every minute | drain `blob_deletions` (see above) |
+| `blobs` | every minute | drain `blob_deletions` (see above), then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, at most one message per UTC day about a file that waits more than 24 hours |
 | `metrics` | daily at 00:05 UTC | `snapshot_daily_metrics` for yesterday, then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, the capacity warnings to the webhook (at most one per resource and UTC day, kept in `webhook_notices`) |
 
 The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies and photos sent.
@@ -566,3 +568,4 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 | `0010_image_traffic.sql` | `ops_counters.image_reads` and `image_bytes_served` for the photo traffic chart |
 | `0011_discord_notifications.sql` | Discord notifications: `users.notify_messages` and `notify_mentions`, `trip_updates`, `notification_sends`, the three `ops_counters.discord_dm_*` counters |
 | `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
+| `0015_blob_deletion_retries.sql` | `blob_deletions.next_try_at`: retries without an end; every queued row is due at once |
