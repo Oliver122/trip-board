@@ -3,8 +3,8 @@
 **Goal:** Every night the database and new photos are copied, encrypted, to storage that the server cannot erase, and a restore from it has been proven.
 **Depends on:** 50, 59
 **Result:** Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-70, C-OPS-85, C-OPS-86
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Nightly database dump and photo copy to a second bucket, encryption, retention, a restore command with a check, a drill, a message when a backup is missing.
