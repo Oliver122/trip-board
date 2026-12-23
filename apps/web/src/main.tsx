@@ -1,3 +1,5 @@
+// First, before any module that builds a schema (R-63-07).
+import '@tripboard/shared/jitless'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
