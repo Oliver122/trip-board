@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig } from '../config.js'
+import { testBucket } from './test-bucket.js'
 import { seedDatabase, seedIds } from '../db/seed.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { type ObjectStorage } from './storage.js'
@@ -27,7 +28,7 @@ describe('photobook photos', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-photos-test',
+      S3_BUCKET: testBucket('tripboard-photos-test'),
     })
     storage = createTestStorage(config, import.meta.url)
     png = await sharp({

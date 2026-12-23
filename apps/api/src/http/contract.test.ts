@@ -67,6 +67,7 @@ import type { z } from 'zod'
 import { liveNoticeSchema } from '../activity/record.js'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { createTestStorage } from '../images/test-storage.js'
 
@@ -287,7 +288,7 @@ describe('contract table', () => {
         DISCORD_CLIENT_SECRET: 'secret',
         AUTH_SECRET: 'a'.repeat(32),
         S3_ENDPOINT: 'http://127.0.0.1:9000',
-        S3_BUCKET: 'tripboard-test',
+        S3_BUCKET: testBucket('tripboard-test'),
         S3_ACCESS_KEY: 'key',
         S3_SECRET_KEY: 'secret',
       },
@@ -380,7 +381,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
       ADMIN_DISCORD_IDS: '100000000000005301',
     })
     app = await buildApp(db.pool, {

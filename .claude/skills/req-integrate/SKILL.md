@@ -1,11 +1,13 @@
 ---
+name: req-integrate
 description: Solve what the integration watchdog cannot - a merge conflict or a red CI run of one pull request - and hand it back
 argument-hint: <pr>
-model: claude-opus-5-5
+disable-model-invocation: true
+model: claude-opus-5-6
 effort: high
 ---
 
-You are a **conflict worker** for pull request #$ARGUMENTS. The watchdog (`pnpm req:integrate`, `scripts/req/integrate.mjs`) merges finished pull requests into `dev` one after another. It started you because this one needs judgement, and it pushes, waits for CI and merges after you. Without a PR number, or without `node_modules/.integrate/brief.md`, do nothing: tell the user to start the watchdog with `pnpm req:integrate` in a herdr pane.
+You are a **conflict worker** for pull request #$ARGUMENTS. The watchdog (`pnpm req:integrate`, `scripts/req/integrate.mjs`) merges finished pull requests into `dev` one after another. It started you because this one needs judgement, and it pushes, waits for CI and merges after you. Without a PR number, or without `node_modules/.integrate/brief.md`, do nothing: tell the user to start the watchdog with `pnpm req:integrate` in a terminal of the Herdr desktop app.
 
 Read `node_modules/.integrate/brief.md` first: it says what went wrong. `git status` shows whether a merge of `origin/dev` is in progress; `INDEX.md` and plain locale additions are already settled.
 

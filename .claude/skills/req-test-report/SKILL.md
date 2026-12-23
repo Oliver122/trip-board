@@ -1,7 +1,9 @@
 ---
-description: Run a step's Definition of Done tests and write a test report (cheap Sonnet 5.5, low effort)
+name: req-test-report
+description: Run a step's Definition of Done tests and write a test report
 argument-hint: <step number, e.g. 07>
-model: claude-sonnet-5-5
+disable-model-invocation: true
+model: claude-sonnet-5-6
 effort: low
 ---
 
@@ -9,7 +11,7 @@ Produce a test report for step `$ARGUMENTS`. Read-only for source code: do not f
 
 1. Read `requirements/$ARGUMENTS-*.md` and the global DoD in `requirements/README.md`.
 2. Run: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and the step's e2e/a11y specs (`pnpm test:e2e <spec files for this step>`). Run `docs/database/checks.sql` only if the step changed the schema. Capture pass/fail counts and the first lines of each failure.
-3. Map each `T-$ARGUMENTS-xx` to a result: `pass`, `fail`, `missing` (no test found), or `manual/ci` (not automated). Find tests by grepping the ID in `apps/`, `packages/`, `e2e/`.
+3. Map each `T-$ARGUMENTS-xx` to a result: `pass`, `fail`, `missing` (no test found), or `manual/ci` (not automated). Find tests by grepping the ID in `apps/`, `packages/`, `e2e/`, `scripts/`.
 4. Write `requirements/reports/$ARGUMENTS-report.md`:
 
 ```

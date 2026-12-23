@@ -20,6 +20,7 @@ const localDate = (ms) => {
 }
 
 // `host` is the Integrator: run/exec, repo, notify, check, now, log, note, save.
+// Every notification has a stable key, which is also the notice's key.
 // The state (open candidate, closed dev commits, notifications sent) is part
 // of the integrator's state.json, so a restart repeats nothing.
 export class Releases {
@@ -51,10 +52,11 @@ export class Releases {
     return this.git('rev-parse', `${ref}^{tree}`)
   }
 
-  once(key, title, body) {
+  // `extra` is {pr}: the notice may point at a pull request.
+  once(key, title, body, extra) {
     if (this.notified.includes(key)) return
     this.notified.push(key)
-    this.host.notify(title, body)
+    this.host.notify(key, title, body, extra)
   }
 
   // One round, after the merge lane moved. `idle`: nothing is queued, in CI or
@@ -160,9 +162,13 @@ export class Releases {
     c.state = { green: 'ready', red: 'red', pending: 'testing' }[ci.state]
     const tag = `#${c.pr} ${c.branch}`
     if (c.state === 'ready')
-      this.once(`ready ${tip}`, 'Release candidate ready to merge', tag)
+      this.once(`ready ${tip}`, 'Release candidate ready to merge', tag, {
+        pr: c.pr,
+      })
     if (c.state === 'red')
-      this.once(`red ${tip}`, 'Release candidate is red', `${tag}: ${ci.url}`)
+      this.once(`red ${tip}`, 'Release candidate is red', `${tag}: ${ci.url}`, {
+        pr: c.pr,
+      })
   }
 
   offer(dev, main, url) {
