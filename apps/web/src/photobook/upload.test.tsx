@@ -26,6 +26,7 @@ vi.mock('../images/client', async (importOriginal) => ({
   getQuota: () => Promise.resolve({ maxFileBytes: 1_000_000 }),
 }))
 vi.mock('./client', () => ({ uploadPhoto: vi.fn() }))
+vi.mock('../session', () => ({ useSession: () => ({ user: null }) }))
 
 const store = new Map<string, string>()
 const onDone = vi.fn()

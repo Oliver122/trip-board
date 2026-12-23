@@ -288,7 +288,7 @@ describe('photobook photos', () => {
       {},
     )
     expect(pdf.statusCode).toBe(415)
-    const huge = Buffer.alloc(11 * 1024 * 1024, 0)
+    const huge = Buffer.alloc(26 * 1024 * 1024, 0)
     huge[0] = 0xff
     huge[1] = 0xd8
     huge[2] = 0xff
@@ -296,7 +296,7 @@ describe('photobook photos', () => {
     expect(tooBig.statusCode).toBe(413)
     expect(tooBig.json()).toEqual({
       error: 'too_large',
-      maxFileBytes: 10 * 1024 * 1024,
+      maxFileBytes: 25 * 1024 * 1024,
     })
 
     await db.pool.query('UPDATE app_settings SET uploads_enabled = false')

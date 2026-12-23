@@ -128,6 +128,9 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 │ Link                                           │
 │ [ https://inari.jp                           ] │
 │ Photos                         12/100 · 18 MB  │
+│ [ Drop, paste or pick photos                 ] │
+│ Compress photos                          [ ●] │
+│ Saves storage. Switch off to keep originals…   │
 │ ┌─────┐ ┌─────┐ ┌ ─ ─ ┐                        │
 │ │ img │ │ img │   +                            │
 │ └─────┘ └─────┘ └ ─ ─ ┘                        │
@@ -144,6 +147,7 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 - In **add** mode the footer shows **Add**; “In plans” and “Delete” are hidden until the spot exists.
 - Visitors see the same panel read-only (no inputs, no footer buttons).
 - The category field is a chip group (step 29): one chip per trip kind in kind order (pick one or two; with two picked the rest are disabled with the hint “At most 2 kinds”), then a separate Home chip, which clears the kinds. *Planned* is only a status badge.
+- *Compress photos* (step 67) starts at the account setting each time the panel is opened and applies only to files uploaded from it. In add mode the line “Originals: 84 MB” under it shows the size of the queued files while it is off.
 - For home spots (option D), the panel adds **Stay from / to** and a **“Primary home base”** checkbox.
 
 ### 3.4 Schedule view
@@ -361,7 +365,7 @@ Phone panel (full screen), sections collapsed except *Details*:
 | Card | Rows |
 | --- | --- |
 | *Appearance* | Language, theme |
-| *Map and data* | Low data (Automatic, On, Off), *List follows map* |
+| *Map and data* | Low data (Automatic, On, Off), *List follows map*, *Compress photos* (saves at once; turns back with an error message when the save fails) |
 | *Discord notifications* | The Discord message settings (step 60) |
 | *Storage* | Meter, quota line, request status, *Request more storage* |
 | *Google Maps* (from 640 px) | The bookmarklet that sends places to a trip board |
@@ -430,23 +434,52 @@ The quota request on the *Storage* card:
                                                  └──────────────────┘
 ```
 
-Viewer (full screen at every width):
+Review dialog of an upload (step 67):
+
+```
+┌──────────────────────────────── ✕ ┐
+│ Add photos                         │
+│ 2 with location · 1 without        │
+│ Use photo locations          [ ●]  │
+│ Compress photos              [● ]  │
+│ Saves storage. Switch off to …     │
+│ Originals: 84 MB    (only if off)  │
+│ IMG_0412.JPG · 28 MB        ready  │
+│                [Cancel]  [Upload]  │
+└────────────────────────────────────┘
+```
+
+Viewer (full screen at every width; the same for the photobook and the spot gallery):
 
 ```
  Desktop ≥ 1024 px                                              Phone
 ┌─────────────────────────────────────────────────────────┐    ┌──────────────────┐
 │ Photo                                  4 / 48         ✕ │    │ Photo   4 / 48 ✕ │
 ├──────────────────────────────────────┬──────────────────┤    ├──────────────────┤
-│                                      │ Caption          │    │                  │
-│  ‹         photo, never           ›  │ Taken            │    │      photo       │
-│            cropped                   │ Place            │    │    swipe ‹ ›     │
-│                                      │ Added by         │    ├──────────────────┤
-│                                      │ [Show on map]    │    │ [‹]          [›] │
-│                                      │ [Edit caption]   │    │ Caption, place,  │
-│                                      │ [Delete photo]   │    │ time, uploader,  │
-└──────────────────────────────────────┴──────────────────┘    │ actions          │
-                                                               └──────────────────┘
+│                                      │ Caption          │    │ ‹    photo     › │
+│  ‹         photo, never           ›  │ Taken            │    │ pinch · swipe    │
+│            cropped                   │ Place            │    ├──────────────────┤
+│                                      │ Added by         │    │ [−] 34 % [+] [⛶] │
+│                                      │ [Download        │    ├──────────────────┤
+│                                      │  original (8 MB)]│    │ Caption, place,  │
+│        [−]  34 %  [+]  [⛶]           │ [Show on map]    │    │ time, uploader,  │
+│                                      │ [Edit caption]   │    │ actions          │
+│                                      │ [Delete photo]   │    │                  │
+└──────────────────────────────────────┴──────────────────┘    └──────────────────┘
+
+ Full picture (⛶ or F): black background, only the photo; the controls lie over it
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                           ✕  │
+│  ‹                                  photo                                 ›  │
+│                             [−]  100 %  [+]  [⛶ exit]                        │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+- **Zoom** goes from *fit* to 100 % (one photo pixel per CSS pixel of the largest file) or twice the fitted size, whichever is larger: wheel and pinch around the pointer or fingers, *Zoom in* / *Zoom out* and `+` / `-` in steps of 1.5 around the centre, `0` back to fit, double click or double tap between fit and 100 %. Buttons at a limit are disabled and the level is shown and announced.
+- A zoomed photo is moved by dragging or with the arrow keys, never past its edges; swipes and arrow keys then keep the photo, *Previous* and *Next* change it and start at fit again.
+- The zoom file is requested at the first zoom only. The 2048 px file stays, with a small progress sign, until it is decoded; on failure “Full detail could not be loaded” with *Retry*. With low data, zooming uses the shown file and *Load full detail (size)* loads the zoom file; a photo that is not loaded cannot be zoomed.
+- **Full picture** (button and `F`): the controls fade after 3 s without input, return on movement, tap or key, and never fade while focused. Escape leaves full picture first and closes the viewer the second time. The mode stays on when moving to another photo.
+- *Download original* is shown to the uploader only. *Delete photo* asks first. Caption editing and *Show on map* exist in the photobook only; the spot gallery shows the source and credit lines instead. Closing focuses the thumbnail of the last viewed photo.
 
 ---
 
@@ -501,17 +534,22 @@ A planned spot keeps its kinds; only the badge and pin show *Planned*. Home spot
 
 ### 4.3 Image upload with quota
 
+The request field `compress` (`true` / `false`) comes from the switch of the upload place; without it the account setting decides. Links, Commons suggestions and dropped `data:` images (`fromWeb`) are always compressed (step 67).
+
 ```mermaid
 flowchart TD
-    A[User drops image in spot panel] --> B{Role is planner, board admin or owner?}
+    A[User adds an image: spot panel or photobook<br/>with the Compress photos switch] --> B{Role is planner, board admin or owner?}
     B -- no --> X1[403 Forbidden]
-    B -- yes --> C{Type is jpg / png / webp / heic<br/>and size ≤ 10 MB?}
+    B -- yes --> C{Type is jpg / png / webp / heic<br/>and size ≤ 25 MB?}
     C -- no --> X2[Error: unsupported or too large]
     C -- yes --> D[Resize to max 2048 px, convert to WebP]
-    D --> E{images + 1 ≤ max_images<br/>and bytes + new ≤ max_bytes?}
+    D --> O{compress off<br/>and not from the web?}
+    O -- yes --> Z[Keep the original; if over 2048 px<br/>also make a full-size JPEG zoom file]
+    O -- no --> E
+    Z --> E{images + 1 ≤ max_images<br/>and bytes of all files ≤ max_bytes left?}
     E -- no --> X3[Error: quota reached, shows usage]
-    E -- yes --> F[Upload to blob storage]
-    F --> G[Insert images row with bytes]
+    E -- yes --> F[Upload all files to blob storage<br/>on any failure delete them again]
+    F --> G[Insert images row with keys and bytes]
     G --> H[Return URL, update quota display]
 ```
 

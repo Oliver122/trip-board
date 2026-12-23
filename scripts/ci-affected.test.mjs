@@ -155,6 +155,7 @@ test('T-65-01 deploy/ sets image, a source folder does not', () => {
     'package.json',
     'pnpm-lock.yaml',
     'scripts/image-smoke.sh',
+    'scripts/image-memory.sh',
   ]) {
     assert.equal(run(`M\t${p}`).image, true, p)
   }

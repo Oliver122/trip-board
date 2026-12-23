@@ -70,32 +70,25 @@ async function upload(page: Page, tripId: string, shot: Shot) {
   return id
 }
 
-/** One finger across the photo, as real touch events where the browser can build them. */
+/** One finger across the photo, as the pointer events the stage reads. */
 function swipe(page: Page, dx: number) {
   return page.getByTestId('viewer-photo').evaluate((target, distance) => {
-    const from = { clientX: 250, clientY: 300 }
-    const to = { clientX: 250 + distance, clientY: 300 }
-    const send = (type: string, point: typeof from, down: boolean) => {
-      let event: Event
-      try {
-        const touch = new Touch({ identifier: 1, target, ...point })
-        event = new TouchEvent(type, {
+    const send = (type: string, x: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
           bubbles: true,
           cancelable: true,
-          touches: down ? [touch] : [],
-          changedTouches: [touch],
-        })
-      } catch {
-        event = new Event(type, { bubbles: true, cancelable: true })
-        Object.defineProperties(event, {
-          touches: { value: down ? [point] : [] },
-          changedTouches: { value: [point] },
-        })
-      }
-      target.dispatchEvent(event)
-    }
-    send('touchstart', from, true)
-    send('touchend', to, false)
+          // the id of the browser's own pointer, so it can be captured
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: x,
+          clientY: 300,
+        }),
+      )
+    send('pointerdown', 250)
+    send('pointermove', 250 + distance)
+    send('pointerup', 250 + distance)
   }, dx)
 }
 

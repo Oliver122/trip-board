@@ -10,7 +10,9 @@ import {
   photoUploadFieldsSchema,
   photoSuggestionListSchema,
   quotaSchema,
+  uploadOptionFieldsSchema,
   webImageLimits,
+  type UploadOptionFields,
 } from '@tripboard/shared'
 import multipart from '@fastify/multipart'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -29,8 +31,8 @@ import {
   type CommonsClient,
 } from './commons.js'
 import { UploadLimiter } from './limit.js'
-import { processImage } from './process.js'
-import { imageSignatureValid } from './sign.js'
+import { processImage, processOriginal } from './process.js'
+import { imageSignatureValid, type SignedFile } from './sign.js'
 import { sniffImage } from './sniff.js'
 import {
   fixtureCommonsFetch,
@@ -45,6 +47,7 @@ import {
   patchImage,
   planSpotAccess,
   readImageBytes,
+  readOriginal,
   readQuota,
   removeImage,
   storeImage,
@@ -131,6 +134,7 @@ export async function registerImageRoutes(
     (await readQuota(pool, userId))?.maxFileBytes ?? fileSizeLimits.default
 
   // The shared tail of every upload path: type, size, rate, resize, quota.
+  // Without `keepOriginal` only the 2048 px WebP is stored (R-67-21).
   const ingest = async (
     reply: FastifyReply,
     userId: string,
@@ -138,28 +142,38 @@ export async function registerImageRoutes(
     file: Buffer,
     maxFileBytes: number,
     source?: ImageSource,
-    // Runs when the file fails to decode, before the 415 (R-44-07).
-    onDecodeFailure?: () => void,
+    upload: {
+      keepOriginal?: boolean
+      fromWeb?: boolean
+      // Runs when the file fails to decode, before the 415 (R-44-07).
+      onDecodeFailure?: () => void
+    } = {},
   ) => {
     if (file.length > maxFileBytes) {
       return sendError(reply, 413, 'too_large', { maxFileBytes })
     }
-    if (!sniffImage(file)) {
-      return sendError(reply, 415, 'unsupported_media')
-    }
+    const kind = sniffImage(file)
+    if (!kind) return sendError(reply, 415, 'unsupported_media')
 
     let processed
     try {
-      processed = await processImage(file)
+      processed = upload.keepOriginal
+        ? await processOriginal(file)
+        : { image: await processImage(file), zoom: null }
     } catch {
-      onDecodeFailure?.()
+      upload.onDecodeFailure?.()
       return sendError(reply, 415, 'unsupported_media')
     }
 
     const result = await storeImage(pool, storage, {
       userId,
       target,
-      image: processed,
+      files: processed,
+      original: upload.keepOriginal
+        ? { data: file, mime: `image/${kind}` }
+        : undefined,
+      // A photo added by link or from Commons is a web photo (R-67-07).
+      fromWeb: source !== undefined || upload.fromWeb,
       secret: config.AUTH_SECRET,
       now: now(),
       beforeInsert: options.beforeImageInsert,
@@ -277,7 +291,12 @@ export async function registerImageRoutes(
     return imageSchema.parse(result.image)
   })
 
-  app.get('/images/:id/file', async (request, reply) => {
+  // The two signed files: the 2048 px WebP and the full-size zoom JPEG.
+  const sendSigned = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    signed: SignedFile,
+  ) => {
     const params = parseParams(idParams, request.params, reply)
     if (!params) return
     const query = fileQuerySchema.safeParse(request.query)
@@ -293,18 +312,46 @@ export async function registerImageRoutes(
         query.data.sig,
         config.AUTH_SECRET,
         now(),
+        signed,
       )
     ) {
       return sendError(reply, 403, 'forbidden')
     }
-    const bytes = await readImageBytes(pool, storage, params.id)
+    const bytes = await readImageBytes(pool, storage, params.id, signed)
     if (!bytes) return deny(reply, 404)
     // R-59-05: only a photo that is actually sent counts.
     options.ops?.recordImageRead(bytes.length, now())
     return reply
       .header('cache-control', 'private, max-age=600')
-      .type('image/webp')
+      .type(signed === 'zoom' ? 'image/jpeg' : 'image/webp')
       .send(bytes)
+  }
+
+  app.get('/images/:id/file', (request, reply) =>
+    sendSigned(request, reply, 'display'),
+  )
+  app.get('/images/:id/zoom', (request, reply) =>
+    sendSigned(request, reply, 'zoom'),
+  )
+
+  // R-67-11: the uploader's own original, as a download.
+  app.get('/images/:id/original', async (request, reply) => {
+    const user = await requireUser(request, reply, pool, now(), secure)
+    if (!user) return
+    const params = parseParams(idParams, request.params, reply)
+    if (!params) return
+    const result = await readOriginal(pool, storage, params.id, user.id)
+    if (!result.ok) return deny(reply, result.status)
+    options.ops?.recordImageRead(result.bytes.length, now())
+    return reply
+      .header('cache-control', 'private, no-store')
+      .header('x-content-type-options', 'nosniff')
+      .header(
+        'content-disposition',
+        `attachment; filename="${result.filename}"`,
+      )
+      .type(result.mime)
+      .send(result.bytes)
   })
 
   app.post(
@@ -338,6 +385,13 @@ export async function registerImageRoutes(
       if (file.length > maxFileBytes) {
         return sendError(reply, 413, 'too_large', { maxFileBytes })
       }
+      const chosen = parseBody(
+        uploadOptionFieldsSchema,
+        upload.options,
+        reply,
+        photoFieldMessages,
+      )
+      if (!chosen) return
       if (!sniffImage(file)) {
         return sendError(reply, 415, 'unsupported_media')
       }
@@ -353,7 +407,10 @@ export async function registerImageRoutes(
         file,
         maxFileBytes,
         undefined,
-        () => limiter.refund(user.id),
+        {
+          ...uploadChoice(chosen, user.compressPhotos),
+          onDecodeFailure: () => limiter.refund(user.id),
+        },
       )
     },
   )
@@ -397,6 +454,13 @@ export async function registerImageRoutes(
         photoFieldMessages,
       )
       if (!fields) return
+      const chosen = parseBody(
+        uploadOptionFieldsSchema,
+        upload.options,
+        reply,
+        photoFieldMessages,
+      )
+      if (!chosen) return
       if (!sniffImage(file)) {
         return sendError(reply, 415, 'unsupported_media')
       }
@@ -411,7 +475,10 @@ export async function registerImageRoutes(
         file,
         maxFileBytes,
         undefined,
-        () => limiter.refund(user.id),
+        {
+          ...uploadChoice(chosen, user.compressPhotos),
+          onDecodeFailure: () => limiter.refund(user.id),
+        },
       )
     },
   )
@@ -638,6 +705,19 @@ const photoFieldMessages: ReadonlySet<string> = new Set(['both_or_none'])
 
 const photoFieldNames = ['lat', 'lng', 'takenAt', 'spotId', 'caption'] as const
 
+/**
+ * R-67-21, R-67-07: the field wins over the user's setting; a web photo is
+ * always compressed.
+ */
+function uploadChoice(
+  fields: UploadOptionFields,
+  compressPhotos: boolean,
+): { keepOriginal: boolean; fromWeb: boolean } {
+  const fromWeb = fields.fromWeb ?? false
+  const compress = fromWeb || (fields.compress ?? compressPhotos)
+  return { keepOriginal: !compress, fromWeb }
+}
+
 function sendDownloadFailure(
   reply: FastifyReply,
   code: 'url_not_allowed' | 'fetch_failed' | 'too_large',
@@ -654,7 +734,12 @@ async function readUpload(
   request: FastifyRequest,
   reply: FastifyReply,
   maxFileBytes: number,
-): Promise<{ file: Buffer; fields: Record<string, string> } | null> {
+): Promise<{
+  file: Buffer
+  fields: Record<string, string>
+  /** `compress` and `fromWeb` as sent; an empty value is a bad value. */
+  options: Record<string, unknown>
+} | null> {
   let part
   try {
     part = await request.file({ limits: { fileSize: maxFileBytes } })
@@ -687,5 +772,11 @@ async function readUpload(
       fields[name] = single.value
     }
   }
-  return { file: Buffer.concat(chunks), fields }
+  const options: Record<string, unknown> = {}
+  for (const name of ['compress', 'fromWeb']) {
+    const field = part.fields[name]
+    const single = Array.isArray(field) ? field[0] : field
+    if (single && 'value' in single) options[name] = single.value
+  }
+  return { file: Buffer.concat(chunks), fields, options }
 }

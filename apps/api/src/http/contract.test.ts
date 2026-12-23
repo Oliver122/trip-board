@@ -161,6 +161,8 @@ const contract: Entry[] = [
   { route: 'GET /spots/:id/images', reply: s(imageListSchema) },
   { route: 'GET /images/:id', reply: s(imageSchema) },
   { route: 'GET /images/:id/file', reply: 'file' },
+  { route: 'GET /images/:id/zoom', reply: 'file' },
+  { route: 'GET /images/:id/original', reply: 'file' },
   { route: 'POST /spots/:id/images', reply: s(imageSchema) },
   { route: 'POST /trips/:id/photos', reply: s(photoSchema) },
   { route: 'GET /trips/:id/photos', reply: s(photoListSchema) },
@@ -721,6 +723,36 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     expect(file.statusCode, file.body).toBe(200)
     expect(file.headers['content-type']).toMatch(/^image\//)
     checked.add('GET /images/:id/file')
+    // Step 67: only a large original has a zoom file.
+    const large = await sharp({
+      create: {
+        width: 2100,
+        height: 100,
+        channels: 3,
+        background: { r: 1, g: 2, b: 3 },
+      },
+    })
+      .jpeg()
+      .toBuffer()
+    const kept = await upload(
+      `/spots/${spotId}/images`,
+      owner,
+      { compress: 'false' },
+      large,
+    )
+    checkJson('POST /spots/:id/images', 201, kept)
+    for (const [route, url] of [
+      [
+        'GET /images/:id/zoom',
+        String(kept.json().zoom.url).replace(/^\/api/, ''),
+      ],
+      ['GET /images/:id/original', `/images/${kept.json().id}/original`],
+    ] as const) {
+      const sent = await call('GET', url, owner)
+      expect(sent.statusCode, sent.body).toBe(200)
+      expect(sent.headers['content-type']).toBe('image/jpeg')
+      checked.add(route)
+    }
     const photo = await upload(`/trips/${tripId}/photos`, owner, {
       lat: '35.0394',
       lng: '135.7292',
@@ -1179,6 +1211,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     url: string,
     who: Session,
     fields: Record<string, string>,
+    file: Buffer = png,
   ): Promise<LightMyRequestResponse> {
     const boundary = '----tripboard'
     const text = Object.entries(fields)
@@ -1199,7 +1232,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
         origin: WEB_ORIGIN,
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
-      payload: Buffer.concat([head, png, tail]),
+      payload: Buffer.concat([head, file, tail]),
     })
   }
 
