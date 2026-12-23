@@ -16,7 +16,7 @@ import { parseStep } from './parse.mjs'
 
 const MAX_SLUG = 40
 const MERGE_NOTE =
-  'Merge in order; after the PR below merges, this one retargets to `main`.'
+  'Merge in order; after the PR below merges, this one retargets to `dev`.'
 
 export function slugify(text, max = MAX_SLUG) {
   return text
@@ -119,7 +119,7 @@ export function buildPlan({
   })
   parts.forEach((p, i) => {
     p.n = i + 1
-    p.base = i === 0 ? 'main' : parts[i - 1].branch
+    p.base = i === 0 ? 'dev' : parts[i - 1].branch
     if (!resume) {
       const { local, remote } = exists(p.branch)
       if (local || remote)

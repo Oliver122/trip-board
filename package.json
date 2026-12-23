@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "deadcode": "knip",
     "test": "pnpm -r --if-present test && pnpm test:req",
+    "test:changed": "node scripts/test-changed.mjs",
     "test:req": "node --test 'scripts/**/*.test.mjs'",
     "req:build": "node scripts/req/req.mjs",
     "req:check": "node scripts/req/req.mjs --check",

@@ -28,12 +28,12 @@ const pr = (number, headRefName, extra = {}) => ({
   ...extra,
 })
 
-function plan(prs, { only = [], depends = {}, main = [], merged = [] } = {}) {
+function plan(prs, { only = [], depends = {}, dev = [], merged = [] } = {}) {
   const { queue, held } = buildQueue(prs, {
     owner: 'me',
     only,
     dependsOf: (p) => depends[p.number] ?? [],
-    onMain: (step) => main.includes(step),
+    onDev: (step) => dev.includes(step),
     baseMerged: (branch) => merged.includes(branch),
   })
   return {
@@ -49,13 +49,14 @@ test('T-54-01 order follows bases and step dependencies, ties by number', () => 
     pr(2, 'task-c', { baseRefName: 'step-91-a' }),
     pr(1, 'step-93-d'),
     pr(5, 'step-94-e', { baseRefName: 'step-80-old' }),
+    pr(6, 'step-95-f', { baseRefName: 'dev' }),
   ]
   const { order, held } = plan(prs, {
     depends: { 1: ['92', '50'] },
-    main: ['50'],
+    dev: ['50'],
     merged: ['step-80-old'],
   })
-  assert.deepEqual(order, [3, 1, 4, 2, 5])
+  assert.deepEqual(order, [3, 1, 4, 2, 5, 6])
   assert.deepEqual(held, {})
 })
 
@@ -81,10 +82,25 @@ test('T-54-01 pull requests that must not be merged are held', () => {
   assert.match(held[3], /fork/)
   assert.match(held[4], /author/)
   assert.match(held[5], /base gone/)
-  assert.match(held[6], /step 70/)
+  assert.match(held[6], /step 70, which is not on dev/)
   assert.match(held[7], /waits for #8/)
   assert.match(held[8], /waits for #7/)
   assert.equal(held[9], undefined)
+})
+
+test('T-65-06 a release candidate is never queued and is held when asked for', () => {
+  const prs = [
+    pr(1, 'step-91-a'),
+    pr(2, 'rc-2026-12-23'),
+    pr(3, 'rc-2026-12-24-2', { baseRefName: 'main' }),
+  ]
+  assert.deepEqual(plan(prs), { order: [1], held: {} })
+  const { order, held } = plan(prs, { only: ['#2', '#3', '#1'] })
+  assert.deepEqual(order, [1])
+  assert.deepEqual(held, {
+    2: 'is a release candidate',
+    3: 'is a release candidate',
+  })
 })
 
 test('T-54-01 arguments limit the queue', () => {

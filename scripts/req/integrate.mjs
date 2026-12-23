@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Integration watchdog (step 54): merges finished step and task pull requests
-// into main one after another. Needs no agent as long as nothing goes wrong;
+// into `dev` one after another. Needs no agent as long as nothing goes wrong;
 // for a conflict or a red CI run it starts a fresh Claude worker in its own
 // herdr tab and worktree and goes on with the next pull request meanwhile.
+// When nothing is left to merge and the full run of `dev` is green, it offers
+// `dev` as a release candidate pull request to `main` (release.mjs). The user
+// merges that one, which deploys to production; this script never does.
 //
 //   pnpm req:integrate                -> all PRs of `pnpm req:queue`, forever
 //   pnpm req:integrate 54 '#61'       -> only these steps and PR numbers
-//
-// Every merge to main deploys to production.
+//                                        (and no release candidates)
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,11 +17,13 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import {
+  MissingDev,
   checkState,
   isQueueArg,
   readQueue,
   resolveMechanical,
 } from './queue.mjs'
+import { Releases } from './release.mjs'
 
 const POLL_MS = 30_000
 const CI_LIMIT_MS = 90 * 60_000
@@ -70,6 +74,13 @@ export class Integrator {
     this.held = []
     this.merged = []
     this.note = ''
+    let saved = {}
+    try {
+      saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+    } catch {
+      // The first start.
+    }
+    this.release = new Releases(this, saved)
   }
 
   run(cmd, args, cwd = this.repo) {
@@ -92,7 +103,8 @@ export class Integrator {
       worker: job.worker ?? null,
     }))
     const { held, merged, note } = this
-    const text = JSON.stringify({ pid: process.pid, note, jobs, held, merged })
+    const state = { pid: process.pid, note, jobs, held, merged }
+    const text = JSON.stringify({ ...state, ...this.release.snapshot() })
     fs.mkdirSync(path.dirname(this.stateFile), { recursive: true })
     fs.writeFileSync(`${this.stateFile}.tmp`, text)
     fs.renameSync(`${this.stateFile}.tmp`, this.stateFile)
@@ -145,9 +157,22 @@ export class Integrator {
 
   // One round: look at the workers, then move the one PR in the merge lane.
   tick() {
-    let { queue, held } = readQueue(this.only, (cmd, args) =>
-      this.run(cmd, args),
-    )
+    let queue, held
+    try {
+      ;({ queue, held } = readQueue(this.only, (cmd, args) =>
+        this.run(cmd, args),
+      ))
+    } catch (error) {
+      if (!(error instanceof MissingDev)) throw error
+      // Touch nothing; say it once and keep polling for the branch.
+      if (!this.noDev) {
+        this.log(error.message)
+        this.notify('Integration waits', error.message)
+      }
+      this.noDev = true
+      return
+    }
+    this.noDev = false
     this.held = held
     // GitHub may list a PR as open for a moment after its merge.
     const done = new Set(this.merged.map((m) => m.pr))
@@ -172,7 +197,7 @@ export class Integrator {
     for (const job of this.jobs.values())
       if (job.phase === 'solving' || job.phase === 'asking') this.watch(job)
 
-    // One PR at a time: main only takes branches that contain all of main, so
+    // One PR at a time: dev only takes branches that contain all of dev, so
     // a second CI run would be void as soon as the first PR is merged.
     const ready = () => {
       const jobs = [...this.jobs.values()]
@@ -185,10 +210,18 @@ export class Integrator {
     }
     const job = ready()
     if (job?.phase === 'queued') this.update(job)
-    if (job?.phase === 'ci') this.land(job)
+    const landed = job?.phase === 'ci' && this.land(job)
 
     for (const job of this.jobs.values())
       if (job.phase === 'conflict') this.startWorker(job)
+    this.save()
+
+    // After a merge origin/dev is old until the next fetch.
+    if (landed) return
+    this.release.step({
+      idle: [...this.jobs.values()].every((j) => j.phase === 'asking'),
+      offer: this.only.length === 0,
+    })
     this.save()
   }
 
@@ -202,7 +235,7 @@ export class Integrator {
     this.log(`#${job.pr} ${job.branch}: no longer in the queue`)
   }
 
-  // Brings the branch up to date with main in its own worktree and pushes it.
+  // Brings the branch up to date with dev in its own worktree and pushes it.
   update(job) {
     const dir = this.worktree(job)
     const git = (...args) => this.run('git', args, dir)
@@ -218,10 +251,10 @@ export class Integrator {
         git('checkout', '--detach', remote)
       else if (!this.merge(job, dir, remote)) return
     }
-    if (job.base !== 'main')
-      this.run('gh', ['pr', 'edit', String(job.pr), '--base', 'main'])
-    if (!this.isAncestor('origin/main', 'HEAD', dir))
-      if (!this.merge(job, dir, 'origin/main')) return
+    if (job.base !== 'dev')
+      this.run('gh', ['pr', 'edit', String(job.pr), '--base', 'dev'])
+    if (!this.isAncestor('origin/dev', 'HEAD', dir))
+      if (!this.merge(job, dir, 'origin/dev')) return
     if (git('rev-parse', 'HEAD') !== git('rev-parse', remote))
       git('push', 'origin', `HEAD:refs/heads/${job.branch}`)
     const sha = git('rev-parse', 'HEAD')
@@ -273,31 +306,25 @@ export class Integrator {
     return true
   }
 
-  // Merges the PR once the exact commit is green and production is healthy.
+  // Merges the PR once the exact commit, which contains all of dev, is green.
+  // The full run of dev and the deploy of main do not matter here.
+  // Returns true when it merged.
   land(job) {
-    const main = this.run('git', ['rev-parse', 'origin/main'])
-    if (this.tip(job) !== job.sha || !this.isAncestor(main, job.sha))
-      return this.set(job, 'queued', 'the branch or main moved')
+    const dev = this.run('git', ['rev-parse', 'origin/dev'])
+    if (this.tip(job) !== job.sha || !this.isAncestor(dev, job.sha)) {
+      this.set(job, 'queued', 'the branch or dev moved')
+      return false
+    }
     const ci = this.check(job.sha, 'ci-passed', job.after)
-    if (ci.state === 'red')
-      return this.solve(job, `CI is red on ${job.sha}: ${ci.url}`)
+    if (ci.state === 'red') {
+      this.solve(job, `CI is red on ${job.sha}: ${ci.url}`)
+      return false
+    }
     if (ci.state === 'pending') {
       if (this.now() - job.since > CI_LIMIT_MS)
         this.ask(job, 'ci-passed did not finish within 90 minutes')
-      return
+      return false
     }
-    const deploy = this.check(main, 'deploy')
-    if (deploy.state !== 'green') {
-      const note =
-        deploy.state === 'red'
-          ? `the last deploy failed, nothing is merged: ${deploy.url}`
-          : 'waiting for the last deploy'
-      if (deploy.state === 'red' && this.note !== note)
-        this.notify('Deploy failed', 'The integrator merges nothing more.')
-      this.note = deploy.state === 'red' ? note : ''
-      return this.set(job, 'ci', note)
-    }
-    this.note = ''
     this.run('gh', [
       ...['pr', 'merge', String(job.pr), '--merge'],
       ...['--match-head-commit', job.sha],
@@ -305,6 +332,7 @@ export class Integrator {
     this.merged.unshift({ pr: job.pr, branch: job.branch })
     this.set(job, 'merged')
     this.drop(job)
+    return true
   }
 
   solve(job, reason) {
@@ -445,7 +473,9 @@ async function main(only) {
     workspace,
     stateFile,
   })
-  console.log('Watching for finished pull requests. Every merge deploys.')
+  console.log(
+    'Watching for finished pull requests. They go to dev; releasing is up to you.',
+  )
   for (;;) {
     try {
       integrator.tick()
