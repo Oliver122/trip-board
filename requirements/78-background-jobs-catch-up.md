@@ -3,8 +3,8 @@
 **Goal:** Clean-up work is done even with daily deploys and after a long storage outage.
 **Depends on:** 08, 15, 45
 **Result:** Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run.
-**Core:** —
-**Status:** planned
+**Core:** C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Running overdue jobs after start, patient retries of file deletions, showing waiting deletions to the admin.
