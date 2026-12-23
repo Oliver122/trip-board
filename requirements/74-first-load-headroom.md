@@ -3,8 +3,8 @@
 **Goal:** The first page load gets clearly smaller, and a step that goes over the limit finds out before the push.
 **Depends on:** 15, 65
 **Result:** `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule.
-**Core:** —
-**Status:** planned
+**Core:** C-OPS-17, C-APP-45, C-OPS-03
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: Loading the board, schedule and trip settings pages on demand, fetching them early so opening a trip stays fast, and the size check in the quick local checks.
