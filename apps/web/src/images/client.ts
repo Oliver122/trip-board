@@ -34,8 +34,40 @@ export async function getQuota(signal?: AbortSignal): Promise<Quota> {
   return quota
 }
 
+/** An API path gets the `/api` prefix; a local `blob:` preview stays as it is. */
 export function imageSrc(url: string): string {
-  return url.startsWith('/api/') ? url : `/api${url}`
+  if (url.startsWith('/api/') || url.startsWith('blob:')) return url
+  return `/api${url}`
+}
+
+/** One image record, with freshly signed `url` and `zoom.url` (R-67-16). */
+export function getImage(
+  imageId: string,
+  signal?: AbortSignal,
+): Promise<SpotImage> {
+  return requestJson(`/api/images/${imageId}`, imageSchema, { signal })
+}
+
+/** Where the uploader downloads the kept original (R-67-11, R-67-18). */
+export function originalHref(imageId: string): string {
+  return `/api/images/${imageId}/original`
+}
+
+/**
+ * R-67-21, R-67-07: `compress` left out means the uploader's setting decides;
+ * `fromWeb` marks a dropped or pasted `data:` image.
+ */
+type UploadOptions = { compress?: boolean; fromWeb?: boolean }
+
+/** Appends the option fields; they must come before the file. */
+export function appendUploadOptions(
+  body: FormData,
+  options: UploadOptions,
+): void {
+  if (options.compress !== undefined) {
+    body.append('compress', String(options.compress))
+  }
+  if (options.fromWeb) body.append('fromWeb', 'true')
 }
 
 /** Failures the gallery tells apart; any other upload failure is the generic one. */
@@ -45,8 +77,10 @@ export async function uploadImage(
   spotId: string,
   file: File,
   onProgress: (ratio: number) => void,
+  options: UploadOptions = {},
 ): Promise<SpotImage> {
   const body = new FormData()
+  appendUploadOptions(body, options)
   body.append('file', file)
   try {
     return await uploadJson(

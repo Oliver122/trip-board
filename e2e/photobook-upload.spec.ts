@@ -88,7 +88,7 @@ test('T-47-08 dropping two photos with GPS and one without shows the review, upl
         mimeType: 'image/png',
         buffer: Buffer.concat([
           Buffer.from(png, 'base64'),
-          Buffer.alloc(11 * MiB),
+          Buffer.alloc(26 * MiB),
         ]),
       },
     ])
@@ -103,7 +103,7 @@ test('T-47-08 dropping two photos with GPS and one without shows the review, upl
       'skipped',
     )
     await expect(rows.filter({ hasText: 'huge.png' })).toContainText(
-      'The image is larger than 10 MB.',
+      'The image is larger than 25 MB.',
     )
     await expect(rows.and(page.locator('[data-status="ready"]'))).toHaveCount(3)
 

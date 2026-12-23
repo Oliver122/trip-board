@@ -52,6 +52,14 @@ describe('drop and paste parser', () => {
     })
   })
 
+  it('T-67-06 marks a data: image as from the web, and a file not', () => {
+    expect(
+      parseTransfer(transfer({ 'text/plain': `data:image/png;base64,${png}` })),
+    ).toMatchObject({ kind: 'files', fromWeb: true })
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    expect(parseTransfer(transfer({}, [file]))).not.toHaveProperty('fromWeb')
+  })
+
   it('T-34-04 passes files through and rejects other text', () => {
     const file = new File(['x'], 'a.png', { type: 'image/png' })
     expect(parseTransfer(transfer({}, [file]))).toEqual({

@@ -51,7 +51,7 @@ test('T-34-05 a planner drops a link and pastes a picture into the gallery', asy
   await expect(page.getByTestId('quota-counter')).not.toHaveText(before)
 
   await photos.first().click()
-  const lightbox = page.getByTestId('lightbox')
+  const lightbox = page.getByTestId('photo-lightbox')
   await expect(
     lightbox.getByRole('link', { name: 'Source: fixtures.tripboard.test' }),
   ).toHaveAttribute('href', fixture)
