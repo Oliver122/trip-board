@@ -9,6 +9,7 @@ import { ErrorNotice } from '../components/notice'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { getQuota } from './client'
+import { CompressSwitch, useCompressChoice } from './compress'
 import type { Dropped } from './drop'
 import { DropZone, onPasteImage } from './DropZone'
 import type { QueuedPhoto } from './queue'
@@ -54,6 +55,20 @@ export function DraftPhotos({
   const [error, setError] = useState<string | null>(null)
   const [maxFileBytes, setMaxFileBytes] = useState<number | null>(null)
   const full = photos.length >= webImageLimits.queued
+  const [choice, setChoice] = useCompressChoice()
+  const queuedFiles = photos.filter((photo) => photo.kind === 'file')
+  // The queue outlives this section: a file already in it knows the choice.
+  const compress = queuedFiles[0]?.compress ?? choice
+
+  /** The queued files carry the choice to the upload after *Add*. */
+  function chooseCompress(value: boolean) {
+    setChoice(value)
+    onChange(
+      photos.map((photo) =>
+        photo.kind === 'file' ? { ...photo, compress: value } : photo,
+      ),
+    )
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -100,6 +115,8 @@ export function DraftPhotos({
           file,
           preview: URL.createObjectURL(file),
           label: file.name,
+          compress,
+          fromWeb: dropped.fromWeb,
         })),
       )
       if (limit !== null && files.length < dropped.files.length)
@@ -160,6 +177,16 @@ export function DraftPhotos({
         onDropped={handleDropped}
       />
       {error ? <ErrorNotice>{error}</ErrorNotice> : null}
+      <CompressSwitch
+        checked={compress}
+        onChange={chooseCompress}
+        disabled={disabled}
+        // A web photo is always compressed, so it is no original.
+        files={queuedFiles
+          .filter((photo) => !photo.fromWeb)
+          .map((photo) => photo.file)}
+        testId="draft-compress-switch"
+      />
       {photos.length > 0 ? (
         <ul data-testid="queued-photos" className="grid grid-cols-4 gap-2">
           {photos.map((photo) => (
