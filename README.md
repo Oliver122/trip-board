@@ -156,7 +156,7 @@ CSV is UTF-8 with a byte-order mark, one row per visit, plus one row for each sp
 
 PDF is an A4 itinerary: trip title, dates, and members, then the schedule day by day (each bucket or single with its spots and home), then spots that are not on a plan, grouped by primary kind in the trip's kind order (a spot with two kinds is listed under its first), then Planned and Home. Dates follow the profile language. The file uses a standard Latin font, so characters outside that set are replaced.
 
-The calendar file has one event per bucket (all-day across the bucket’s dates), one per single entry, and one per visit that has a time. Location is the address, the description is the info text, and `GEO` is the latitude and longitude. Event ids stay the same across downloads. Times use the trip timezone (`TZID`).
+The calendar file has one event per bucket (all-day across the bucket’s dates), one per single entry, and one per visit that has a time. Location is the address, the description is the info text, and `GEO` is the latitude and longitude. Event ids stay the same across downloads. Times use the trip timezone (`TZID`), and the file lists that zone's offsets with their change dates for every year that has an event.
 
 ## Import from Google Maps
 

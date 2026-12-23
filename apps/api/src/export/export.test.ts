@@ -54,6 +54,7 @@ describe('export', () => {
   let db: TestDatabase
   let app: FastifyInstance
   let config: AppConfig
+  let clock = exportedOn
 
   beforeAll(async () => {
     db = await createTestDatabase()
@@ -64,7 +65,7 @@ describe('export', () => {
     })
     app = await buildApp(db.pool, {
       config,
-      now: () => new Date(exportedOn),
+      now: () => new Date(clock),
     })
   })
 
@@ -75,6 +76,7 @@ describe('export', () => {
   })
 
   beforeEach(async () => {
+    clock = exportedOn
     await db.pool.query(`
       DELETE FROM plan_entry_spots;
       DELETE FROM images;
@@ -304,6 +306,84 @@ describe('export', () => {
     expect(elapsed).toBeLessThan(3000)
   })
 
+  it.each([
+    ['Europe/Berlin', '2026-01-10T18:00:00Z', '2026-07-10T17:00:00Z'],
+    ['America/New_York', '2026-01-11T00:00:00Z', '2026-07-10T23:00:00Z'],
+    ['Australia/Sydney', '2026-01-10T08:00:00Z', '2026-07-10T09:00:00Z'],
+    ['Asia/Tokyo', '2026-01-10T10:00:00Z', '2026-07-10T10:00:00Z'],
+  ])(
+    'T-77-04 the time zone block of %s gives the right UTC times',
+    async (timezone, january, july) => {
+      const owner = await login('100000000000000178')
+      const tripId = await createTrip(owner.cookie, { timezone })
+      const ids: string[] = []
+      for (const payload of [
+        { type: 'single', title: 'Jan', date: '2026-01-10' },
+        { type: 'single', title: 'Jul', date: '2026-07-10' },
+      ]) {
+        ids.push(await postPlan(owner.cookie, tripId, payload, '19:00'))
+      }
+      ids.push(
+        await postPlan(owner.cookie, tripId, {
+          type: 'bucket',
+          title: 'Days',
+          startDate: '2026-07-09',
+          endDate: '2026-07-12',
+        }),
+      )
+      const expectedUids = ids.map((id) => `plan-${id}@tripboard`).sort()
+
+      for (const exported of ['2025-12-23T12:00:00Z', '2026-06-01T12:00:00Z']) {
+        clock = exported
+        const response = await exportFile(owner.cookie, tripId, 'ics')
+        const ics = response.rawPayload.toString('utf8')
+        expect(uids(ics)).toEqual(expectedUids)
+        const byTitle = new Map(
+          calendarEvents(ics).map((event) => [event.summary, event]),
+        )
+        // ical.js knows no zones of its own: it reads the block in the file.
+        for (const [title, utc] of [
+          ['Jan', january],
+          ['Jul', july],
+        ] as const) {
+          const start = byTitle.get(title)!.startDate
+          expect(start.hour).toBe(19)
+          expect(start.toUnixTime() * 1000, title).toBe(Date.parse(utc))
+        }
+        expect(ics).toContain('DTSTART;VALUE=DATE:20260709')
+        expect(ics).toContain('DTEND;VALUE=DATE:20260713')
+        const parts = ics.match(/BEGIN:(STANDARD|DAYLIGHT)/g) ?? []
+        if (timezone === 'Asia/Tokyo') expect(parts).toHaveLength(1)
+        else expect(new Set(parts).size).toBe(2)
+      }
+    },
+  )
+
+  it('T-77-04 the time zone block covers every year with an event', async () => {
+    const owner = await login('100000000000000179')
+    // Turkey stopped changing its clocks in 2016 and stayed at +03.
+    const tripId = await createTrip(owner.cookie, {
+      timezone: 'Europe/Istanbul',
+    })
+    for (const date of ['2015-01-10', '2015-07-10', '2020-01-10']) {
+      await postPlan(
+        owner.cookie,
+        tripId,
+        { type: 'single', title: date, date },
+        '12:00',
+      )
+    }
+    const response = await exportFile(owner.cookie, tripId, 'ics')
+    const starts = calendarEvents(response.rawPayload.toString('utf8')).map(
+      (event) => new Date(event.startDate.toUnixTime() * 1000).toISOString(),
+    )
+    expect(starts.sort()).toEqual([
+      '2015-01-10T10:00:00.000Z',
+      '2015-07-10T09:00:00.000Z',
+      '2020-01-10T09:00:00.000Z',
+    ])
+  })
+
   it('T-28-17 CSV shows kind names, joined for two, and the preset label in the language', async () => {
     const owner = await login('100000000000000171')
     const tripId = await createTrip(owner.cookie)
@@ -487,12 +567,31 @@ describe('export', () => {
     }
   }
 
-  async function createTrip(cookie: string): Promise<string> {
+  async function postPlan(
+    cookie: string,
+    tripId: string,
+    payload: object,
+    startTime?: string,
+  ): Promise<string> {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/trips/${tripId}/plan`,
+      headers: jsonHeaders(cookie),
+      payload: startTime ? { ...payload, startTime } : payload,
+    })
+    expect(response.statusCode).toBe(201)
+    return response.json().id as string
+  }
+
+  async function createTrip(
+    cookie: string,
+    changes: { timezone?: string } = {},
+  ): Promise<string> {
     const response = await app.inject({
       method: 'POST',
       url: '/trips',
       headers: jsonHeaders(cookie),
-      payload: honshu,
+      payload: { ...honshu, ...changes },
     })
     expect(response.statusCode).toBe(201)
     return response.json().id as string
