@@ -279,6 +279,59 @@ describe('trips', () => {
     expect(gone.statusCode).toBe(404)
   })
 
+  it('T-75-04 refuses to patch or delete a trip that changed since, and changes nothing', async () => {
+    const owner = await login('100000000000000411')
+    const planner = await login('100000000000000412')
+    const created = await postTrip(owner.cookie, japan)
+    const tripId = created.json().id as string
+    const seen = created.json().updatedAt as string
+    await db.pool.query(
+      `INSERT INTO trip_members (trip_id, user_id, role) VALUES ($1, $2, 'planner')`,
+      [tripId, planner.user.id],
+    )
+    const renamed = await app.inject({
+      method: 'PATCH',
+      url: `/trips/${tripId}`,
+      headers: jsonHeaders(planner.cookie),
+      payload: { name: 'Nippon 2026', expectedUpdatedAt: seen },
+    })
+    expect(renamed.statusCode).toBe(200)
+    expect(renamed.json().updatedAt).not.toBe(seen)
+
+    const stored = async () => ({
+      trip: (await db.pool.query('SELECT * FROM trips WHERE id = $1', [tripId]))
+        .rows,
+      events: (await db.pool.query('SELECT * FROM activity_events ORDER BY id'))
+        .rows,
+    })
+    const before = await stored()
+    expect(before.trip).toHaveLength(1)
+
+    for (const stale of [
+      { method: 'PATCH' as const, payload: { name: 'Japan 2027' } },
+      { method: 'DELETE' as const, payload: {} },
+    ]) {
+      const response = await app.inject({
+        method: stale.method,
+        url: `/trips/${tripId}`,
+        headers: jsonHeaders(owner.cookie),
+        payload: { ...stale.payload, expectedUpdatedAt: seen },
+      })
+      expect(response.statusCode, stale.method).toBe(409)
+      expect(response.json(), stale.method).toMatchObject({
+        error: 'conflict',
+        current: {
+          id: tripId,
+          name: 'Nippon 2026',
+          role: 'owner',
+          updatedAt: renamed.json().updatedAt,
+        },
+        updatedBy: { id: planner.user.id, name: planner.user.username },
+      })
+      expect(await stored(), stale.method).toEqual(before)
+    }
+  })
+
   it('T-28-05 a new trip gets Must go, Maybe, Food and Sights, and none without the trip', async () => {
     const owner = await login('100000000000002805')
     const created = await postTrip(owner.cookie, japan)
