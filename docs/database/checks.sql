@@ -325,9 +325,52 @@ SELECT pg_temp.expect(
   AND to_regclass('commons_cache_created_at_idx') IS NOT NULL,
   'images have source columns and commons_cache has its index');
 
+-- Originals, zoom files and web photos (step 67) ---------------------------
+SAVEPOINT step67;
+SELECT pg_temp.expect(
+  (SELECT compress_photos FROM users WHERE username = 'aiko'),
+  'compress_photos is on by default');
+SELECT pg_temp.expect(
+  (SELECT default_max_file_bytes = 26214400 FROM app_settings),
+  'the default file limit is 25 MiB');
+INSERT INTO images (trip_id, spot_id, uploaded_by, storage_key, bytes, width, height,
+                    original_key, original_bytes, original_mime, zoom_key, zoom_bytes, full_width, full_height) VALUES
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000002', 'trips/1/o.webp', 1000, 2048, 1365,
+   'trips/1/o-original.jpg', 30000, 'image/jpeg', 'trips/1/o-zoom.jpg', 20000, 6000, 4000);
+SELECT pg_temp.expect(
+  (SELECT used_images = 3 AND used_bytes = 851000 FROM user_quota_usage
+    WHERE user_id = '00000000-0000-0000-0000-000000000002'),
+  'quota counts every file of a photo, as one image');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET original_mime = NULL WHERE storage_key = 'trips/1/o.webp'$$,
+  'a half-set original is rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET full_height = NULL WHERE storage_key = 'trips/1/o.webp'$$,
+  'a half-set zoom file is rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET from_web = true WHERE storage_key = 'trips/1/o.webp'$$,
+  'a web photo has no original and no zoom file');
+SELECT pg_temp.expect_error($$
+  INSERT INTO images (trip_id, storage_key, bytes, width, height, from_web) VALUES
+  ('10000000-0000-0000-0000-000000000001', 'trips/1/web-free.webp', 1, 1, 1, true)$$,
+  'a web photo without a spot is rejected');
+DELETE FROM images WHERE storage_key = 'trips/1/o.webp';
+SELECT pg_temp.expect(
+  (SELECT count(*) = 3 FROM blob_deletions WHERE storage_key LIKE 'trips/1/o%'),
+  'deleting a photo queues all its files');
+INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height, lat, lng, from_web) VALUES
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003',
+   'trips/1/web.webp', 1, 1, 1, 35.0, 135.7, true);
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000003';
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM images WHERE storage_key = 'trips/1/web.webp'),
+  'deleting a spot deletes its web photo that has a point');
+ROLLBACK TO SAVEPOINT step67;
+
 -- Admin: quotas & settings ------------------------------------------------
 SELECT pg_temp.expect(
-  (SELECT max_images = 100 AND max_bytes = 209715200 AND NOT has_override FROM user_quota_usage
+  (SELECT max_images = 100 AND max_bytes = 2147483648 AND NOT has_override FROM user_quota_usage
     WHERE user_id = '00000000-0000-0000-0000-000000000002'),
   'quota falls back to platform defaults');
 UPDATE users SET max_images = 500 WHERE id = '00000000-0000-0000-0000-000000000002';

@@ -18,6 +18,7 @@ type MePatch = {
   locale?: 'en' | 'de'
   notifyMessages?: boolean
   notifyMentions?: boolean
+  compressPhotos?: boolean
 }
 
 type UserRow = {
@@ -32,6 +33,7 @@ type UserRow = {
   suspended_reason: string | null
   notify_messages: boolean
   notify_mentions: boolean
+  compress_photos: boolean
 }
 
 type AuthSession = {
@@ -44,7 +46,7 @@ type LoginResult =
   | { kind: 'suspended'; reason: string | null }
   | { kind: 'signups_disabled' }
 
-const userColumns = `id, discord_id, username, display_name, avatar_url, locale, app_role, suspended_at, suspended_reason, notify_messages, notify_mentions`
+const userColumns = `id, discord_id, username, display_name, avatar_url, locale, app_role, suspended_at, suspended_reason, notify_messages, notify_mentions, compress_photos`
 
 export function hashSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
@@ -61,6 +63,7 @@ function toMe(row: UserRow): SessionUser {
     appRole: row.app_role,
     notifyMessages: row.notify_messages,
     notifyMentions: row.notify_mentions,
+    compressPhotos: row.compress_photos,
   }
 }
 
@@ -266,7 +269,7 @@ export async function authenticate(
     `
     SELECT s.expires_at, u.id, u.discord_id, u.username, u.display_name,
            u.avatar_url, u.locale, u.app_role, u.suspended_at, u.suspended_reason,
-           u.notify_messages, u.notify_mentions
+           u.notify_messages, u.notify_mentions, u.compress_photos
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.id = $1
@@ -310,7 +313,8 @@ const notifyFlags = [
 
 /**
  * `PATCH /me`: stores the given fields and records `user.locale_update` for a
- * locale and `user.notifications_update` for each flag that changed (R-60-02).
+ * locale, `user.notifications_update` for each flag that changed (R-60-02) and
+ * `user.compress_photos_update` when the compress setting changed (R-67-20).
  */
 export async function updateMe(
   pool: Pool,
@@ -335,7 +339,8 @@ export async function updateMe(
       UPDATE users
       SET locale = COALESCE($2, locale),
           notify_messages = COALESCE($3, notify_messages),
-          notify_mentions = COALESCE($4, notify_mentions)
+          notify_mentions = COALESCE($4, notify_mentions),
+          compress_photos = COALESCE($5, compress_photos)
       WHERE id = $1
       RETURNING ${userColumns}
       `,
@@ -344,6 +349,7 @@ export async function updateMe(
         patch.locale ?? null,
         patch.notifyMessages ?? null,
         patch.notifyMentions ?? null,
+        patch.compressPhotos ?? null,
       ],
     )
     const row = result.rows[0]
@@ -357,6 +363,12 @@ export async function updateMe(
       if (enabled !== current[flag.column]) {
         events.push(['user.notifications_update', { kind: flag.kind, enabled }])
       }
+    }
+    if (row.compress_photos !== current.compress_photos) {
+      events.push([
+        'user.compress_photos_update',
+        { enabled: row.compress_photos },
+      ])
     }
     for (const [action, metadata] of events) {
       await client.query(
