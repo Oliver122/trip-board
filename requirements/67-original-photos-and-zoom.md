@@ -3,8 +3,8 @@
 **Goal:** the user can choose to keep their own photos as original files, every photo can be viewed over the whole window and zoomed, up to full camera detail for originals, and photos from the web belong to their spot only.
 **Depends on:** 34, 38, 43, 47, 56, 59, 60, 62, 63
 **Result:** *Account & settings* has *Compress photos*, on by default. Switch it off for one upload, add a 24-megapixel photo to *Japan 2026* and open it in the photobook or in its spot: *Full picture* shows only the photo, and zooming with the wheel, a pinch or a double click gets sharper until single camera pixels are visible. *Download original* gives back exactly the uploaded file. A photo added from Wikimedia Commons shows in its spot but not in the photobook.
-**Core:** —
-**Status:** planned
+**Core:** C-ADMIN-30, C-APP-43, C-AUTH-19, C-IMG-02, C-IMG-03, C-IMG-04, C-IMG-08, C-IMG-09, C-IMG-10, C-IMG-13, C-IMG-16, C-IMG-18, C-IMG-20, C-IMG-21, C-IMG-24, C-IMG-25, C-IMG-27, C-IMG-28, C-IMG-29, C-IMG-31, C-IMG-32, C-IMG-33, C-IMG-34
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: a *Compress photos* setting and a switch per upload; storing the original and a full-resolution zoom file of photos uploaded uncompressed; default limits that fit camera files; keeping web photos out of the photobook; one full-screen viewer with zoom for the photobook and the spot gallery; downloading one's own original.
