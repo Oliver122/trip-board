@@ -60,7 +60,7 @@ test('T-65-09 an API-only change runs the API Vitest', () => {
 })
 
 test('T-65-09 a scripts-only change runs test:req', () => {
-  const r = run({ diff: 'M\tscripts/x.mjs\nM\t.claude/commands/a.md\n' })
+  const r = run({ diff: 'M\tscripts/x.mjs\nM\t.claude/skills/a/SKILL.md\n' })
   assert.deepEqual(r.calls, ['pnpm test:req'])
 })
 

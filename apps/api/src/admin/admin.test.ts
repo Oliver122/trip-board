@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { startFakeDiscord, type FakeDiscord } from '../auth/fake-discord.js'
 import { loginWithDiscord } from '../auth/login.js'
@@ -38,7 +39,7 @@ describe('admin users and quotas', () => {
       AUTH_SECRET: 'test-auth-secret-value',
       DISCORD_API_ORIGIN: fake.origin,
       ADMIN_DISCORD_IDS: ADMIN_DISCORD_ID,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
     })
     storage = createTestStorage(config, import.meta.url)
     png = await sharp({

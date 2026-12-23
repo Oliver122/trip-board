@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from './test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { signImagePath } from './sign.js'
 import type { ObjectStorage } from './storage.js'
@@ -26,7 +27,7 @@ describe.skipIf(!process.env.DATABASE_URL)('photo traffic', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN: 'http://127.0.0.1:5180',
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
       AUTH_SECRET: 'test-auth-secret-value',
     })
     storage = createTestStorage(config, import.meta.url)

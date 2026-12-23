@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { URL, fileURLToPath } from 'node:url'
+import { ROLES } from './app.mjs'
 
 const read = (rel) =>
   fs.readFileSync(
@@ -9,8 +10,28 @@ const read = (rel) =>
     'utf8',
   )
 
-test('T-35-04 req-implement.md describes the stack and PR flow', () => {
-  const text = read('.claude/commands/req-implement.md')
+const skillFolder = '.claude/skills'
+const skillNames = [
+  'req-implement',
+  'req-new',
+  'req-integrate',
+  'req-test-report',
+]
+// The role whose model and effort a skill's header must show.
+const skillRole = {
+  'req-new': 'head',
+  'req-implement': 'head',
+  'req-integrate': 'solver',
+  'req-test-report': 'reporter',
+}
+// req-implement is SKILL.md for every role plus the file of each role.
+const skillText = (name) =>
+  ['SKILL.md', ...(name === 'req-implement' ? ['base.md', 'head.md'] : [])]
+    .map((f) => read(`${skillFolder}/${name}/${f}`))
+    .join('\n')
+
+test('T-35-04 req-implement describes the stack and PR flow', () => {
+  const text = skillText('req-implement')
   for (const needle of [
     'pnpm req:stack',
     'gh pr create --base',
@@ -37,17 +58,9 @@ test('T-35-04 README flow of a change mentions stacked PRs', () => {
   assert.match(flow.slice(0, flow.indexOf('Step header')), /stacked PR/i)
 })
 
-const commandFiles = [
-  'req-implement',
-  'req-new',
-  'req-integrate',
-  'req-test-report',
-]
-const commands = Object.fromEntries(
-  commandFiles.map((n) => [n, read(`.claude/commands/${n}.md`)]),
-)
+const commands = Object.fromEntries(skillNames.map((n) => [n, skillText(n)]))
 
-test('T-65-10 the command files use origin/dev as the base, never origin/main', () => {
+test('T-65-10 the skill files use origin/dev as the base, never origin/main', () => {
   for (const [name, text] of Object.entries(commands))
     assert.ok(!text.includes('origin/main'), `${name} uses origin/main`)
   for (const name of ['req-implement', 'req-new', 'req-integrate'])
@@ -81,7 +94,7 @@ test('T-65-10 the replay runs lint and typecheck per commit, without pnpm test',
   assert.ok(!/pnpm test\b/.test(replay), `replay runs tests: ${replay}`)
 })
 
-test('T-65-10 every command file with push rules names main, dev and rc-…', () => {
+test('T-65-10 every skill with push rules names main, dev and rc-…', () => {
   for (const [name, text] of Object.entries(commands)) {
     const rule = text.split('\n').find((l) => /never[^.]*push/i.test(l)) ?? ''
     assert.ok(rule, `${name} has no never-push rule`)
@@ -91,4 +104,144 @@ test('T-65-10 every command file with push rules names main, dev and rc-…', ()
         `${name} never-push rule lacks ${branch}`,
       )
   }
+})
+
+const header = (text) => text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? ''
+const field = (text, key) =>
+  header(text).match(new RegExp(`^${key}:\\s*(.*)$`, 'm'))?.[1]
+const SKILL_FILES = [
+  ...skillNames.flatMap((n) =>
+    fs
+      .readdirSync(
+        fileURLToPath(new URL(`../../${skillFolder}/${n}`, import.meta.url)),
+      )
+      .map((f) => `${skillFolder}/${n}/${f}`),
+  ),
+]
+// A lowercase `herdr` that is no part of herdr-app, herdr.space or a path.
+const HERDR_COMMAND = /(^|[^\w.-])herdr(?![\w.-])/
+const MODEL_NAME =
+  /claude-(?:opus|sonnet|haiku|fable)-[\w-]+|\b(?:opus|sonnet|haiku|fable)\b\s*\d/i
+const scriptFiles = () =>
+  fs
+    .readdirSync(fileURLToPath(new URL('./', import.meta.url)))
+    .filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs'))
+    .map((f) => `scripts/req/${f}`)
+
+test('T-66-01 the four skills have their header and the commands folder is gone', () => {
+  assert.ok(
+    !fs.existsSync(
+      fileURLToPath(new URL('../../.claude/commands', import.meta.url)),
+    ),
+    '.claude/commands exists',
+  )
+  for (const name of skillNames) {
+    const text = read(`${skillFolder}/${name}/SKILL.md`)
+    assert.equal(field(text, 'name'), name)
+    assert.ok(field(text, 'description'), `${name}: no description`)
+    assert.ok(field(text, 'argument-hint'), `${name}: no argument-hint`)
+    assert.equal(field(text, 'disable-model-invocation'), 'true', name)
+  }
+  assert.ok(
+    fs.existsSync(
+      fileURLToPath(
+        new URL('../../.claude/skills/req-new/template.md', import.meta.url),
+      ),
+    ),
+  )
+})
+
+test('T-66-01 every repository file a skill names exists', () => {
+  const roots = /^(?:\.claude|scripts|docs|requirements)\//
+  for (const file of SKILL_FILES) {
+    const text = read(file)
+    for (const [, token] of text.matchAll(/`([^`\s]+)`/g)) {
+      if (!roots.test(token) || /[<>*$]|NN/.test(token)) continue
+      assert.ok(
+        fs.existsSync(
+          fileURLToPath(new URL(`../../${token}`, import.meta.url)),
+        ),
+        `${file} names ${token}, which does not exist`,
+      )
+    }
+  }
+})
+
+test('T-66-01 no skill calls herdr, herdr-app do, ~/.claude/scripts or acceptEdits', () => {
+  for (const file of SKILL_FILES) {
+    const text = read(file)
+    assert.ok(!HERDR_COMMAND.test(text), `${file} calls herdr`)
+    for (const needle of ['herdr-app do', '~/.claude/scripts', 'acceptEdits'])
+      assert.ok(!text.includes(needle), `${file} has ${needle}`)
+  }
+})
+
+test('T-66-01 skill headers show the model and effort of their role', () => {
+  for (const name of skillNames) {
+    const text = read(`${skillFolder}/${name}/SKILL.md`)
+    const role = ROLES[skillRole[name]]
+    assert.equal(field(text, 'model'), role.model, `${name} model`)
+    assert.equal(field(text, 'effort'), role.effort, `${name} effort`)
+  }
+})
+
+test('T-66-01 no other file names a model: not the skills, not scripts/req', () => {
+  for (const file of SKILL_FILES) {
+    const text = read(file)
+      .split('\n')
+      .filter((l) => !/^model:/.test(l))
+      .join('\n')
+    assert.ok(!MODEL_NAME.test(text), `${file} names a model`)
+  }
+  for (const file of scriptFiles())
+    assert.ok(!MODEL_NAME.test(read(file)), `${file} names a model`)
+})
+
+test('T-66-02 req-new names the three reasons not to start the head agent', () => {
+  const text = commands['req-new']
+  assert.match(text, /`req:check` fails/)
+  assert.match(text, /question is still open/)
+  assert.match(text, /not integrated on `origin\/dev`/)
+  assert.match(text, /pnpm req:agent step-NN --role head/)
+  assert.match(text, /pnpm req:start <slug> --title/)
+  assert.match(text, /req:start --step NN/)
+})
+
+test('T-66-02 req-implement keeps the limits and the first action', () => {
+  const text = commands['req-implement']
+  assert.match(text, /^\*\*First action:\*\* `pnpm req:doctor`/m)
+  for (const needle of [
+    'At most 4 workers per part and 3 rounds per worker',
+    'Integrate only after every non-manual DoD test passes',
+    'unset $(git rev-parse --local-env-vars)',
+    'cp .env ../req-replay-<branch>/.env',
+    'hc wait --children any',
+    'hc kill',
+  ])
+    assert.ok(text.includes(needle), `missing ${needle}`)
+})
+
+test('T-66-13 documents and scripts name no herdr command and no .claude/commands', () => {
+  const files = [
+    'README.md',
+    'requirements/README.md',
+    'requirements/core/_FORMAT.md',
+    'docs/SYSTEM_OVERVIEW.md',
+    ...scriptFiles(),
+  ]
+  for (const file of files) {
+    const text = read(file)
+    assert.ok(!HERDR_COMMAND.test(text), `${file} names a herdr command`)
+    assert.ok(!text.includes('.claude/commands'), `${file}: .claude/commands`)
+  }
+})
+
+test('T-66-13 the README has a row for every req: script of package.json', () => {
+  const scripts = Object.keys(JSON.parse(read('package.json')).scripts)
+  const readme = read('README.md')
+  for (const name of scripts.filter((s) => s.startsWith('req:')))
+    assert.ok(
+      readme.includes(`| \`pnpm ${name}\``),
+      `no README row for ${name}`,
+    )
 })
