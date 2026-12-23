@@ -77,7 +77,8 @@
         "e2e/a11y-photos.spec.ts",
         "e2e/file-size-limit.spec.ts",
         "e2e/low-data.spec.ts",
-        "e2e/a11y-low-data.spec.ts"
+        "e2e/a11y-low-data.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ]
     },
     {
@@ -199,7 +200,8 @@
         "e2e/a11y-phone.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
-        "e2e/a11y-schedule-add.spec.ts"
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ],
       "note": "Route pages"
     },
@@ -210,7 +212,8 @@
         "e2e/photobook-book.spec.ts",
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
-        "e2e/a11y-photobook.spec.ts"
+        "e2e/a11y-photobook.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ]
     },
     {
@@ -255,7 +258,8 @@
         "e2e/photo-suggestions.spec.ts",
         "e2e/a11y-places.spec.ts",
         "e2e/responsive.spec.ts",
-        "e2e/import.spec.ts"
+        "e2e/import.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ]
     },
     {
@@ -302,7 +306,8 @@
         "e2e/shell.spec.ts",
         "e2e/members.spec.ts",
         "e2e/share.spec.ts",
-        "e2e/account-and-cards.spec.ts"
+        "e2e/account-and-cards.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ]
     },
     {
@@ -351,7 +356,8 @@
         "e2e/file-size-limit.spec.ts",
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
-        "e2e/a11y-photobook.spec.ts"
+        "e2e/a11y-photobook.spec.ts",
+        "e2e/compress-photos.spec.ts"
       ]
     },
     {

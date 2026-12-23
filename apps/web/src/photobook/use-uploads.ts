@@ -2,7 +2,11 @@ import { photoLimits, type Photo } from '@tripboard/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/http'
-import { getQuota, knownMaxFileBytes } from '../images/client'
+import {
+  appendUploadOptions,
+  getQuota,
+  knownMaxFileBytes,
+} from '../images/client'
 import { photoErrorMessage, tooLargeMessage } from '../images/reasons'
 import { uploadPhoto } from './client'
 import { buildPhotoForm, readPhotoMeta, type PhotoMeta } from './exif'
@@ -42,6 +46,8 @@ export type Uploads = {
   items: UploadItem[]
   reading: boolean
   running: boolean
+  /** *Compress photos* of the run that is on (R-67-22), else null. */
+  runCompress?: boolean | null
   /** 0..1 over the whole run. */
   ratio: number
   /** The file being sent, from 1, while a run is on. */
@@ -50,7 +56,8 @@ export type Uploads = {
   useLocations: boolean
   setUseLocations: (value: boolean) => void
   take: (files: File[]) => void
-  start: () => void
+  /** Sends the ready files, all of them with this value of `compress`. */
+  start: (compress: boolean) => void
   /** Opens the dialog again during a run. */
   show: () => void
   /** Closes the dialog: the run goes on, without a run the list is dropped. */
@@ -76,6 +83,7 @@ export function useUploads(options: {
   const [items, setItems] = useState<UploadItem[]>([])
   const [reading, setReading] = useState(false)
   const [running, setRunning] = useState(false)
+  const [runCompress, setRunCompress] = useState<boolean | null>(null)
   const [ratio, setRatio] = useState(0)
   const [progress, setProgress] = useState<Uploads['progress']>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -164,7 +172,7 @@ export function useUploads(options: {
     setReading(false)
   }
 
-  async function start() {
+  async function start(compress: boolean) {
     const queue = items.filter((item) => item.status === 'ready')
     if (queue.length === 0 || runningRef.current || readingRef.current) return
     // Files skipped or left over from before keep the dialog after the run.
@@ -174,6 +182,7 @@ export function useUploads(options: {
     const { tripId } = options
     runningRef.current = true
     setRunning(true)
+    setRunCompress(compress)
     setNotice(null)
     let finished = 0
     let saved = 0
@@ -185,13 +194,19 @@ export function useUploads(options: {
         setProgress({ current: finished + 1, total: queue.length })
       }
       try {
-        const photo = await uploadPhoto(
-          tripId,
-          buildPhotoForm(item.file, item.meta, useLocations),
-          (part) => {
-            if (mounted.current) setRatio((finished + part) / queue.length)
-          },
-        )
+        // The options go first: the file has to be the last part.
+        const body = new FormData()
+        appendUploadOptions(body, { compress })
+        for (const [name, value] of buildPhotoForm(
+          item.file,
+          item.meta,
+          useLocations,
+        )) {
+          body.append(name, value)
+        }
+        const photo = await uploadPhoto(tripId, body, (part) => {
+          if (mounted.current) setRatio((finished + part) / queue.length)
+        })
         finished += 1
         saved += 1
         patch(item.key, { status: 'done' })
@@ -222,6 +237,7 @@ export function useUploads(options: {
     runningRef.current = false
     if (!mounted.current) return
     setRunning(false)
+    setRunCompress(null)
     setRatio(0)
     setProgress(null)
     setNotice(stop)
@@ -241,6 +257,7 @@ export function useUploads(options: {
     items,
     reading,
     running,
+    runCompress,
     ratio,
     progress,
     notice,
@@ -250,7 +267,7 @@ export function useUploads(options: {
       storeLocations(value)
     },
     take: (files) => void take(files),
-    start: () => void start(),
+    start: (compress) => void start(compress),
     show: () => setOpen(true),
     close: () => {
       setOpen(false)
