@@ -3,8 +3,8 @@
 **Goal:** Saving trip settings never silently undoes another member's change, and tests protect the conflict and logout rules.
 **Depends on:** 19, 53
 **Result:** Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears.
-**Core:** —
-**Status:** planned
+**Core:** C-TRIP-12
+**Status:** integrated 2026-12-23
 
 ## Scope
 - In: The name and date form on the trip settings page; tests for trip conflicts and for "log out everywhere".
