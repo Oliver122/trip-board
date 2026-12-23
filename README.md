@@ -350,6 +350,12 @@ The skills are in `.claude/skills/`. No `req-*` file in the `commands` or `skill
 
 **Ruleset of `dev`** (Settings → Rules → Rulesets): the same as `main`: require a pull request, require the branch to be up to date, require the status check `ci-passed`, block force pushes and deletion, empty bypass list. Dependabot targets `dev`.
 
+**Library updates.** Dependabot opens its pull requests to `dev` once a month: one each for the Docker images, the Compose file and the actions, and two for npm. `pnpm req:status` lists the open ones with their age and CI result. The watchdog never merges them; you do:
+
+- **Small npm updates** (`npm-small`, only minor and patch versions): merge it on GitHub when `ci-passed` is green (press _Update branch_ first if `dev` moved on). When it is red, look for the package that breaks and leave it out with a comment `@dependabot ignore <package> minor version` on the pull request.
+- **Major versions** (`npm-major`): do not merge it. It shows which majors exist. Turn each one into its own task (`/req-implement + upgrade <package> to <version>`), because it may need changes in the code. Dependabot takes a package out of the pull request once `dev` has the new version.
+- **TypeScript majors** are left out until typescript-eslint supports TypeScript 7; the comment in `.github/dependabot.yml` says when to remove the exception. **Postgres majors** are left out for good: they need a dump and restore on the server.
+
 **Switch-over**, in this order, with the changes to GitHub settings made by you or after you agreed:
 
 1. Step 65 is merged into `main` the old way and deployed.
