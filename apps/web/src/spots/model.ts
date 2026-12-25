@@ -141,9 +141,13 @@ export function switchDecision(panel: {
   draft: Draft
   baseline: Draft
   saving: boolean
+  /** A comment on the spot is being edited and its text differs. */
+  commentEdited?: boolean
 }): SwitchDecision {
   if (panel.saving) return 'ignore'
-  return draftsEqual(panel.draft, panel.baseline) ? 'switch' : 'confirm'
+  return draftsEqual(panel.draft, panel.baseline) && !panel.commentEdited
+    ? 'switch'
+    : 'confirm'
 }
 
 /** Puts the primary home base first among home spots that share a schedule state. */

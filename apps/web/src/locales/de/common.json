@@ -33,7 +33,11 @@
     "loading": "Wird geladen…",
     "empty": "Hier ist noch nichts.",
     "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "pageError": "Diese Seite konnte nicht geladen werden.",
+    "appError": "Etwas ist schiefgelaufen",
+    "appErrorHint": "Die Seite kann nicht angezeigt werden. Lade sie neu, um weiterzumachen.",
+    "reload": "Neu laden"
   },
   "ui": {
     "close": "Schließen",
@@ -113,7 +117,22 @@
       "invalid_date": "Gib ein echtes Datum ein.",
       "required": "Wähle eine Region."
     },
-    "actionsFor": "Aktionen für {{name}}"
+    "actionsFor": "Aktionen für {{name}}",
+    "move": {
+      "open": "Reise verschieben…",
+      "title": "Reise verschieben",
+      "start": "Neues Startdatum",
+      "range": "Neuer Zeitraum: {{range}}",
+      "entries_one": "{{count}} Eintrag wird verschoben",
+      "entries_other": "{{count}} Einträge werden verschoben",
+      "visits_one": "{{count}} Besuch mit Datum wird verschoben",
+      "visits_other": "{{count}} Besuche mit Datum werden verschoben",
+      "stays_one": "{{count}} Aufenthalt wird verschoben",
+      "stays_other": "{{count}} Aufenthalte werden verschoben",
+      "submit": "Reise verschieben",
+      "changed": "Die Reise wurde inzwischen geändert. Prüfe die neuen Daten.",
+      "error": "Die Reise konnte nicht verschoben werden."
+    }
   },
   "board": {
     "title": "Karte",
@@ -198,7 +217,8 @@
       "datetime": "Datum / Uhrzeit",
       "category": "Kategorie",
       "az": "A–Z",
-      "newest": "Neueste"
+      "newest": "Neueste",
+      "votes": "Meistgewünscht"
     },
     "spotTitle": "Titel",
     "address": "Adresse",
@@ -245,6 +265,7 @@
     "imageError": "Das Bild konnte nicht hochgeladen werden.",
     "tileError": "Die Kartenkacheln konnten nicht geladen werden.",
     "workerError": "Die Karte konnte nicht geladen werden.",
+    "importLoadError": "Der Import konnte nicht geladen werden.",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "locate": "Meinen Standort zeigen",
@@ -302,6 +323,7 @@
     "down": "Runter",
     "remove": "Entfernen",
     "drag": "{{spot}} ziehen, um die Reihenfolge zu ändern",
+    "moveVisits": "Besuche mitverschieben",
     "clearWarning_one": "{{count}} Besuchsdatum wird gelöscht",
     "clearWarning_other": "{{count}} Besuchsdaten werden gelöscht",
     "loadError": "Der Zeitplan konnte nicht geladen werden.",
@@ -351,7 +373,11 @@
       "7": "Lila",
       "8": "Pink"
     },
-    "colorMarker": "Farbe: {{color}}"
+    "colorMarker": "Farbe: {{color}}",
+    "today": "Heute",
+    "todayHeading": "Heute · {{day}}",
+    "todayEmpty": "Für heute sind keine Stopps geplant.",
+    "todayNext": "Nächster geplanter Tag: {{day}}"
   },
   "members": {
     "title": "Mitglieder",
@@ -395,6 +421,20 @@
     "createError": "Die Einladung konnte nicht erstellt werden. Versuche es erneut.",
     "revokeError": "Die Einladung konnte nicht widerrufen werden. Versuche es erneut."
   },
+  "shareLink": {
+    "section": "Link nur zum Lesen",
+    "intro": "Wer diesen Link hat, kann den Zeitplan samt Notizen ohne Konto lesen. Hotels und andere Unterkünfte fehlen darin.",
+    "create": "Lese-Link erstellen",
+    "copy": "Lese-Link kopieren",
+    "renew": "Erneuern",
+    "renewTitle": "Link erneuern?",
+    "renewBody": "Der alte Link funktioniert sofort nicht mehr. Alle, die den Zeitplan lesen sollen, brauchen den neuen.",
+    "off": "Ausschalten",
+    "offTitle": "Link ausschalten?",
+    "offBody": "Mit diesem Link kann dann niemand mehr den Zeitplan lesen.",
+    "loadError": "Der Lese-Link konnte nicht geladen werden.",
+    "saveError": "Der Lese-Link konnte nicht geändert werden. Versuche es erneut."
+  },
   "join": {
     "title": "Reise beitreten",
     "invited": "Du bist eingeladen zu {{trip}}",
@@ -406,6 +446,12 @@
     "joinError": "Der Reise konnte nicht beigetreten werden.",
     "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
     "rateLimited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
+  },
+  "sharedPlan": {
+    "readOnly": "Zeitplan, nur zum Lesen",
+    "empty": "Noch nichts geplant.",
+    "gone": "Dieser Link ist nicht mehr aktiv",
+    "goneHint": "Bitte die Person, die ihn dir geschickt hat, um einen neuen Link."
   },
   "account": {
     "title": "Konto & Einstellungen",
@@ -678,6 +724,11 @@
           "blobs": "Verwaiste Bilder",
           "metrics": "Tagesmetriken"
         },
+        "deletions": {
+          "waiting": "Fotodateien, die auf das Löschen warten: {{number}}",
+          "oldest": "Älteste eingereiht: {{when}}",
+          "problem": "Problem: älter als 24 Stunden"
+        },
         "dm": {
           "chart": "Discord-DMs pro Tag",
           "empty": "Keine Discord-DMs in diesem Zeitraum.",
@@ -708,6 +759,7 @@
         "trip": {
           "create": "{{actor}} hat {{trip}} erstellt",
           "update": "{{actor}} hat {{trip}} aktualisiert",
+          "shift": "{{actor}} hat {{trip}} um {{days}} Tag(e) verschoben",
           "delete": "{{actor}} hat {{trip}} gelöscht",
           "transfer": "{{actor}} hat {{trip}} übertragen"
         },
@@ -720,6 +772,11 @@
         "invite": {
           "create": "{{actor}} hat eine Einladung für {{trip}} erstellt",
           "revoke": "{{actor}} hat eine Einladung für {{trip}} widerrufen"
+        },
+        "share_link": {
+          "create": "{{actor}} hat einen Lese-Link für {{trip}} erstellt",
+          "renew": "{{actor}} hat den Lese-Link für {{trip}} erneuert",
+          "revoke": "{{actor}} hat den Lese-Link für {{trip}} ausgeschaltet"
         },
         "spot": {
           "create": "{{actor}} hat {{spot}} zu {{trip}} hinzugefügt",
@@ -747,6 +804,10 @@
         },
         "quota": {
           "request": "{{actor}} hat mehr Speicher angefragt"
+        },
+        "vote": {
+          "add": "{{actor}} will zu {{spot}} in {{trip}}",
+          "remove": "{{actor}} will nicht mehr zu {{spot}} in {{trip}}"
         },
         "comment": {
           "create": "{{actor}} hat {{spot}} in {{trip}} kommentiert",
@@ -849,6 +910,11 @@
     "theirs": "Deren: {{value}}",
     "blank": "—"
   },
+  "offline": {
+    "banner": "Offline – gespeichert {{time}}",
+    "map": "Die Karte braucht eine Verbindung.",
+    "page": "Diese Seite braucht eine Verbindung."
+  },
   "notFound": {
     "title": "Seite nicht gefunden",
     "body": "Diese Seite gibt es nicht.",
@@ -885,6 +951,12 @@
     "editLabel": "Kommentar bearbeiten",
     "hint": "Strg + Enter sendet",
     "deleteError": "Der Kommentar konnte nicht gelöscht werden. Versuche es erneut."
+  },
+  "votes": {
+    "want": "Da will ich hin",
+    "count_one": "{{count}} will hin",
+    "count_other": "{{count}} wollen hin",
+    "saveError": "Deine Stimme konnte nicht gespeichert werden. Bitte versuche es erneut."
   },
   "news": {
     "overflow": "99+",
@@ -1265,9 +1337,42 @@
       "editCaption": "Bildunterschrift bearbeiten",
       "addCaption": "Bildunterschrift hinzufügen",
       "save": "Speichern"
+    },
+    "pictures": {
+      "toggle": "Große Bilder",
+      "showAll": "Alle Fotos zeigen",
+      "unplaced_one": "{{count}} Foto ohne Ort wird nicht angezeigt",
+      "unplaced_other": "{{count}} Fotos ohne Ort werden nicht angezeigt",
+      "empty": "Noch keine Fotos auf der Karte",
+      "back": "Zurück zum Buch",
+      "stack_one": "{{count}} Foto, {{place}}",
+      "stack_other": "{{count}} Fotos, {{place}}",
+      "error": "Die großen Bilder konnten nicht geladen werden."
     }
   },
   "mentions": {
     "listLabel": "Reisemitglieder zum Erwähnen"
+  },
+  "compress": {
+    "label": "Fotos komprimieren",
+    "hint": "Spart Speicher. Ausschalten, um Originale mit vollem Zoom zu behalten.",
+    "originalsSize": "Originale: {{size}}",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "zoom": {
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Volle Auflösung wird geladen",
+    "detailFailed": "Volle Auflösung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "loadFullDetail": "Volle Auflösung laden ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Foto",
+    "fullPicture": "Ganzes Bild",
+    "exitFullPicture": "Ganzes Bild beenden",
+    "downloadOriginal": "Original herunterladen ({{size}})"
   }
 }

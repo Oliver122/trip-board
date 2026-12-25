@@ -26,7 +26,7 @@ Pins: circle with the kind color + the kind's white symbol (`!` must go, `?` may
 
 ## 2. Screen map
 
-Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
+Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/shared/:token` (read-only schedule, no login), `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,7 @@ flowchart LR
     Join["/join/CODE"] -->|not logged in| Login
     Join -->|valid code| Board
     Join -->|expired / revoked| Expired["Invite expired page"]
+    Shared["/shared/TOKEN<br/>read-only schedule, no login"]
     Trips --> Create["Create trip dialog"]
     Create --> Board
     Trips --> Board["Trip board<br/>map + list"]
@@ -128,6 +129,9 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 │ Link                                           │
 │ [ https://inari.jp                           ] │
 │ Photos                         12/100 · 18 MB  │
+│ [ Drop, paste or pick photos                 ] │
+│ Compress photos                          [ ●] │
+│ Saves storage. Switch off to keep originals…   │
 │ ┌─────┐ ┌─────┐ ┌ ─ ─ ┐                        │
 │ │ img │ │ img │   +                            │
 │ └─────┘ └─────┘ └ ─ ─ ┘                        │
@@ -144,6 +148,7 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 - In **add** mode the footer shows **Add**; “In plans” and “Delete” are hidden until the spot exists.
 - Visitors see the same panel read-only (no inputs, no footer buttons).
 - The category field is a chip group (step 29): one chip per trip kind in kind order (pick one or two; with two picked the rest are disabled with the hint “At most 2 kinds”), then a separate Home chip, which clears the kinds. *Planned* is only a status badge.
+- *Compress photos* (step 67) starts at the account setting each time the panel is opened and applies only to files uploaded from it. In add mode the line “Originals: 84 MB” under it shows the size of the queued files while it is off.
 - For home spots (option D), the panel adds **Stay from / to** and a **“Primary home base”** checkbox.
 
 ### 3.4 Schedule view
@@ -164,6 +169,9 @@ The category chips are the trip's own spot kinds (any number can be on), followe
  ▼/▶ bucket (expand/collapse)   ● single entry
 ```
 
+- While the trip is running, a *Today* block (`--card` background) sits above the entries: heading “Today · Tue 14 Apr”, the home, the numbered stops with time and info, then *Any day*. Today's day header carries the word *Today* in an outlined pill (step 82).
+- Each visit row ends with a 44 × 44 px *Open in Google Maps* button, before the ⋯ menu (step 82).
+
 ### 3.5 Members & invite dialog
 
 ```
@@ -178,10 +186,13 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 │ │ JPN-7K3Q     expires in 6 days   [⧉]  │ │
 │ │ https://…/join/JPN-7K3Q  Visitor  [🗑] │ │
 │ └───────────────────────────────────────┘ │
+│ Read-only link                            │
+│ https://…/shared/x7Gk…                    │
+│ [⧉ Copy] [ Renew ] [ Turn off ]           │
 └───────────────────────────────────────────┘
 ```
 
-Only the owner sees role dropdowns, remove buttons and the invite section. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
+Only the owner sees role dropdowns, remove buttons, the invite section and the read-only link. Without a link that section has one button, *Create read-only link*; *Renew* and *Turn off* ask first. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
 
 ### 3.6 Export dialog
 
@@ -361,7 +372,7 @@ Phone panel (full screen), sections collapsed except *Details*:
 | Card | Rows |
 | --- | --- |
 | *Appearance* | Language, theme |
-| *Map and data* | Low data (Automatic, On, Off), *List follows map* |
+| *Map and data* | Low data (Automatic, On, Off), *List follows map*, *Compress photos* (saves at once; turns back with an error message when the save fails) |
 | *Discord notifications* | The Discord message settings (step 60) |
 | *Storage* | Meter, quota line, request status, *Request more storage* |
 | *Google Maps* (from 640 px) | The bookmarklet that sends places to a trip board |
@@ -388,7 +399,7 @@ The quota request on the *Storage* card:
 ```
  Desktop ≥ 1024 px, map closed (default)
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ 13 Apr │ 18 Apr │ No date                         [+ Add photos]     [Map]   │ toolbar, stays
+│ 13 Apr │ 18 Apr │ No date           [+ Add photos]  [Big pictures]  [Map]   │ toolbar, stays
 ├──────────────────────────────────────────────────────────────────────────────┤
 │              ┌──────────────────────────────────────────┐                    │
 │              │               cover photo                │  pages ≤ 960 px    │
@@ -430,23 +441,79 @@ The quota request on the *Storage* card:
                                                  └──────────────────┘
 ```
 
-Viewer (full screen at every width):
+Big pictures (`?view=pictures`, step 57): the map fills the page below the toolbar, and every placed photo is a large picture at its place.
+
+```
+ Desktop ≥ 1024 px                                                Phone < 640 px
+┌────────────────────────────────────────────────────────────┐   ┌──────────────────┐
+│                  [+ Add photos]  [Big pictures]  [Map]     │   │        [+] [▣]   │
+├────────────────────────────────────────────────────────────┤   ├──────────────────┤
+│ (3 photos without a place are not shown)  [Show all photos]│   │ (3 photos …) [⛶] │
+│   ┌───────┐                                                │   │ ┌────┐           │
+│   │ photo │                              ┌──────────⑦      │   │ │    │   ┌────⑦  │
+│   │       │                             /│  photo   │\     │   │ └────┘  /│    │\ │
+│   │       │                             \│          │/     │   │         \└────┘/ │
+│   └───────┘          ┌──────────────┐    └──────────┘      │   │                  │
+│                      │   panorama   │                  [+] │   │              [+] │
+│                      └──────────────┘                  [−] │   │   [Book]     [−] │
+│ OpenFreeMap · OpenStreetMap                            [◎] │   │              [◎] │
+└────────────────────────────────────────────────────────────┘   ├──────────────────┤
+  longer side 220 px, from 640 px 170 px                         │ Map List Plan ⋯  │
+                                                                 └──────────────────┘
+                                                                   longer side 120 px
+```
+
+- A picture is the whole photo with a 4 px white border and a shadow, centred on its place, and as big on the screen at every zoom. Photos that would overlap are one stack: the first photo on top, the edges of the next two behind it (turned by 4° and −4°) and a badge with the number.
+- A click on a card opens the viewer in the whole book, on a stack only its photos. Pictures cannot be dragged, and dragging one moves the map.
+- The map opens with everything visible and may leave the trip region; *Show all photos* goes back to that view. Spot pins and round markers are not drawn.
+- With low data, pictures are grey boxes with their size, and *Load all (size)* stands next to *Show all photos*. Without any placed photo a card says “No photos on the map yet” with *Back to the book*.
+
+Review dialog of an upload (step 67):
+
+```
+┌──────────────────────────────── ✕ ┐
+│ Add photos                         │
+│ 2 with location · 1 without        │
+│ Use photo locations          [ ●]  │
+│ Compress photos              [● ]  │
+│ Saves storage. Switch off to …     │
+│ Originals: 84 MB    (only if off)  │
+│ IMG_0412.JPG · 28 MB        ready  │
+│                [Cancel]  [Upload]  │
+└────────────────────────────────────┘
+```
+
+Viewer (full screen at every width; the same for the photobook and the spot gallery):
 
 ```
  Desktop ≥ 1024 px                                              Phone
 ┌─────────────────────────────────────────────────────────┐    ┌──────────────────┐
 │ Photo                                  4 / 48         ✕ │    │ Photo   4 / 48 ✕ │
 ├──────────────────────────────────────┬──────────────────┤    ├──────────────────┤
-│                                      │ Caption          │    │                  │
-│  ‹         photo, never           ›  │ Taken            │    │      photo       │
-│            cropped                   │ Place            │    │    swipe ‹ ›     │
-│                                      │ Added by         │    ├──────────────────┤
-│                                      │ [Show on map]    │    │ [‹]          [›] │
-│                                      │ [Edit caption]   │    │ Caption, place,  │
-│                                      │ [Delete photo]   │    │ time, uploader,  │
-└──────────────────────────────────────┴──────────────────┘    │ actions          │
-                                                               └──────────────────┘
+│                                      │ Caption          │    │ ‹    photo     › │
+│  ‹         photo, never           ›  │ Taken            │    │ pinch · swipe    │
+│            cropped                   │ Place            │    ├──────────────────┤
+│                                      │ Added by         │    │ [−] 34 % [+] [⛶] │
+│                                      │ [Download        │    ├──────────────────┤
+│                                      │  original (8 MB)]│    │ Caption, place,  │
+│        [−]  34 %  [+]  [⛶]           │ [Show on map]    │    │ time, uploader,  │
+│                                      │ [Edit caption]   │    │ actions          │
+│                                      │ [Delete photo]   │    │                  │
+└──────────────────────────────────────┴──────────────────┘    └──────────────────┘
+
+ Full picture (⛶ or F): black background, only the photo; the controls lie over it
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                           ✕  │
+│  ‹                                  photo                                 ›  │
+│                             [−]  100 %  [+]  [⛶ exit]                        │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+- **Zoom** goes from *fit* to 100 % (one photo pixel per CSS pixel of the largest file) or twice the fitted size, whichever is larger: wheel and pinch around the pointer or fingers, *Zoom in* / *Zoom out* and `+` / `-` in steps of 1.5 around the centre, `0` back to fit, double click or double tap between fit and 100 %. Buttons at a limit are disabled and the level is shown and announced.
+- A zoomed photo is moved by dragging or with the arrow keys, never past its edges; swipes and arrow keys then keep the photo, *Previous* and *Next* change it and start at fit again.
+- The zoom file is requested at the first zoom only. The 2048 px file stays, with a small progress sign, until it is decoded; on failure “Full detail could not be loaded” with *Retry*. With low data, zooming uses the shown file and *Load full detail (size)* loads the zoom file; a photo that is not loaded cannot be zoomed.
+- **Full picture** (button and `F`): the controls fade after 3 s without input, return on movement, tap or key, and never fade while focused. Escape leaves full picture first and closes the viewer the second time. The mode stays on when moving to another photo.
+- *Download original* is shown to the uploader only. *Delete photo* asks first. Caption editing and *Show on map* exist in the photobook only; the spot gallery shows the source and credit lines instead. Closing focuses the thumbnail of the last viewed photo.
 
 ---
 
@@ -501,17 +568,22 @@ A planned spot keeps its kinds; only the badge and pin show *Planned*. Home spot
 
 ### 4.3 Image upload with quota
 
+The request field `compress` (`true` / `false`) comes from the switch of the upload place; without it the account setting decides. Links, Commons suggestions and dropped `data:` images (`fromWeb`) are always compressed (step 67).
+
 ```mermaid
 flowchart TD
-    A[User drops image in spot panel] --> B{Role is planner, board admin or owner?}
+    A[User adds an image: spot panel or photobook<br/>with the Compress photos switch] --> B{Role is planner, board admin or owner?}
     B -- no --> X1[403 Forbidden]
-    B -- yes --> C{Type is jpg / png / webp / heic<br/>and size ≤ 10 MB?}
+    B -- yes --> C{Type is jpg / png / webp / heic<br/>and size ≤ 25 MB?}
     C -- no --> X2[Error: unsupported or too large]
     C -- yes --> D[Resize to max 2048 px, convert to WebP]
-    D --> E{images + 1 ≤ max_images<br/>and bytes + new ≤ max_bytes?}
+    D --> O{compress off<br/>and not from the web?}
+    O -- yes --> Z[Keep the original; if over 2048 px<br/>also make a full-size JPEG zoom file]
+    O -- no --> E
+    Z --> E{images + 1 ≤ max_images<br/>and bytes of all files ≤ max_bytes left?}
     E -- no --> X3[Error: quota reached, shows usage]
-    E -- yes --> F[Upload to blob storage]
-    F --> G[Insert images row with bytes]
+    E -- yes --> F[Upload all files to blob storage<br/>on any failure delete them again]
+    F --> G[Insert images row with keys and bytes]
     G --> H[Return URL, update quota display]
 ```
 
@@ -526,7 +598,7 @@ flowchart LR
     Q --> F[Filters<br/>category, status,<br/>plan entry, added by]
     F --> O{Sort}
     O -- Scheduled first --> O1[Scheduled by date/time<br/>then rest by category]
-    O -- other --> O2[Date / category / A–Z / newest]
+    O -- other --> O2[Date / category / A–Z / newest / votes]
     O1 --> L[List + pins]
     O2 --> L
 ```
@@ -667,6 +739,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
 | States | [`components/states.tsx`](../apps/web/src/components/states.tsx) | Anything that fetches: `LoadingState`, `EmptyState`, `ErrorState`, and `PanelSkeleton` (the one skeleton, `aria-busy`) for panels | `label` / `title` / `retry` |
+| Error boundary | [`components/ErrorBoundary.tsx`](../apps/web/src/components/ErrorBoundary.tsx) | Catches a file that fails to load or a rendering error: `AppBoundary` around the app, `PageBoundary` around the routed page, `PartBoundary` around a part loaded on demand inside a page (map, import dialog); it asks before a reload discards a draft marked with `useUnsaved` | `path` / `fallback(retry)` |
 | Avatar group | `MemberAvatars` in [`trips/TripCard.tsx`](../apps/web/src/trips/TripCard.tsx) | Showing who is on a trip: overlapping faces with a "+N" overflow and a spoken group label | `members`, `max` |
 | Category badge | [`components/category.tsx`](../apps/web/src/components/category.tsx) | Showing a spot category: `CategoryBadge` (label), `CategoryDot`, `CategoryStrip` (list-item border) | `category`, `kinds` |
 

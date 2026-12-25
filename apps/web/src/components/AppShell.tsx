@@ -14,12 +14,15 @@ import { onMembersRefresh } from '../live/bus'
 import { MembersDialog } from '../members/MembersDialog'
 import { cn } from '../lib/utils'
 import { activeLocale } from '../i18n'
+import { isUnreachable } from '../api/http'
+import { savedTrip } from '../offline/saved'
 import { getTrip } from '../trips/client'
 import {
   MAX_VISIBLE_MEMBERS,
   MemberAvatars,
   memberGroupLabel,
 } from '../trips/TripCard'
+import { PageBoundary } from './ErrorBoundary'
 import { Header } from './Header'
 import { MoreSheet } from './phone/MoreSheet'
 import { TabBar, type PhoneTab } from './phone/TabBar'
@@ -82,7 +85,11 @@ export function AppShell() {
           setMembers(trip.members)
           setTripName(trip.name)
         })
-        .catch(() => undefined)
+        .catch(async (error: unknown) => {
+          if (!isUnreachable(error)) return
+          const saved = await savedTrip(tripId)
+          if (saved && !cancelled) setTripName(saved.trip.name)
+        })
     }
     load()
     const stop = onMembersRefresh((next) => {
@@ -194,7 +201,9 @@ export function AppShell() {
         <MembersDialog tripId={tripId} onClose={() => setMembersOpen(false)} />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col">
-        <Outlet />
+        <PageBoundary path={location.pathname}>
+          <Outlet />
+        </PageBoundary>
       </div>
       {phone && tripId ? (
         <>

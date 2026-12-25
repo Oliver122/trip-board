@@ -80,6 +80,9 @@ function isImagePath(p) {
     p === 'pnpm-workspace.yaml' ||
     p === '.npmrc' ||
     p === 'scripts/image-smoke.sh' ||
+    p === 'scripts/image-memory.sh' ||
+    p === 'scripts/image-restore.sh' ||
+    p === 'docs/SERVER_MOVE.md' || // image-restore.sh runs its restore block
     p.startsWith('deploy/') ||
     baseName(p) === 'package.json'
   )

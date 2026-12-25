@@ -2,13 +2,16 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
-import { BoardPage } from './pages/BoardPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { SchedulePage } from './pages/SchedulePage'
+import {
+  BoardPage,
+  PageFilePreloader,
+  SchedulePage,
+  TripSettingsPage,
+} from './pages/page-files'
 import { TripLayout } from './pages/TripLayout'
-import { TripSettingsPage } from './pages/TripSettingsPage'
 import { TripsPage } from './pages/TripsPage'
 import { DevLoginProvider } from './dev-login'
 import { RequireAuth } from './RequireAuth'
@@ -60,13 +63,34 @@ const AccountPage = lazy(() =>
 const SharePage = lazy(() =>
   import('./share/SharePage').then((m) => ({ default: m.SharePage })),
 )
+const SharedPlanPage = lazy(() =>
+  import('./pages/SharedPlanPage').then((m) => ({ default: m.SharedPlanPage })),
+)
 
+/**
+ * R-85-05: the shared plan is a page of its own, outside the session and the
+ * app shell, so it makes no call that needs a login. Nothing in the app
+ * navigates to it; the link always loads the page.
+ */
 export function App() {
+  const shared = /^\/shared\/([^/]+)\/?$/.exec(window.location.pathname)
+  if (!shared?.[1]) return <BoardApp />
+  return (
+    <ThemeProvider>
+      <Suspense fallback={null}>
+        <SharedPlanPage token={shared[1]} />
+      </Suspense>
+    </ThemeProvider>
+  )
+}
+
+function BoardApp() {
   return (
     <ThemeProvider>
       <ListFollowsMapProvider>
         <BrowserRouter>
           <SessionProvider>
+            <PageFilePreloader />
             <DevLoginProvider>
               <ConfirmProvider>
                 <Routes>

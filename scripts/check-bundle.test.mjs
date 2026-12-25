@@ -18,19 +18,28 @@ const base = {
   'index-1.js': 'console.log("app")',
   'TripMap-1.js': 'import("maplibre-gl");',
   'ImportDialog-1.js': 'console.log("dialog")',
+  'BoardPage-1.js': 'console.log("board")',
+  'SchedulePage-1.js': 'console.log("schedule")',
+  'TripSettingsPage-1.js': 'console.log("settings")',
+  'BigPictures-1.js': 'console.log("pictures")',
   'maplibre-gl-worker-1.js': '(function(){self.onmessage=function(){}})()',
 }
 
 // The map chunk must keep naming maplibre-gl, so fixtures only add to it.
 const tripMap = (code) => `${base['TripMap-1.js']}\n${code}`
 
-function run(changes) {
+function run(changes, preloaded = []) {
   const dir = join(root, String(count++))
   const files = { ...base, ...changes }
   mkdirSync(join(dir, 'assets'), { recursive: true })
   writeFileSync(
     join(dir, 'index.html'),
-    '<script type="module" src="/assets/index-1.js"></script>',
+    [
+      '<script type="module" src="/assets/index-1.js"></script>',
+      ...preloaded.map(
+        (name) => `<link rel="modulepreload" href="/assets/${name}">`,
+      ),
+    ].join('\n'),
   )
   for (const [name, content] of Object.entries(files)) {
     if (content !== null) writeFileSync(join(dir, 'assets', name), content)
@@ -131,4 +140,42 @@ test('T-51-03 two worker files fail, and none fails', () => {
   const none = run({ 'maplibre-gl-worker-1.js': null })
   assert.equal(none.status, 1)
   assert.match(none.out, /exactly one maplibre-gl-worker-\*\.js.*found 0/)
+})
+
+test('T-74-01 a board, schedule, settings or import file in the first load fails and is named', () => {
+  for (const name of [
+    'BoardPage-1.js',
+    'SchedulePage-1.js',
+    'TripSettingsPage-1.js',
+    'ImportDialog-1.js',
+  ]) {
+    const { status, out } = run({}, [name])
+    assert.equal(status, 1, name)
+    assert.match(out, /is part of the first load/, name)
+    assert.ok(out.includes(name), out)
+  }
+})
+
+test('T-74-01 a page without a file of its own fails', () => {
+  for (const name of ['BoardPage', 'SchedulePage', 'TripSettingsPage']) {
+    const { status, out } = run({ [`${name}-1.js`]: null })
+    assert.equal(status, 1, name)
+    assert.match(out, new RegExp(`Expected a separate chunk .*${name}-`))
+  }
+})
+
+test('T-74-01 the good folder passes, also with another file preloaded', () => {
+  const { status, out } = run({ 'util-1.js': 'export default 1' }, [
+    'util-1.js',
+  ])
+  assert.equal(status, 0, out)
+})
+
+test('T-57-12 the big pictures without a file of their own, or in the first load, fail and are named', () => {
+  const missing = run({ 'BigPictures-1.js': null })
+  assert.equal(missing.status, 1)
+  assert.match(missing.out, /Expected a separate chunk .*BigPictures-/)
+  const early = run({}, ['BigPictures-1.js'])
+  assert.equal(early.status, 1)
+  assert.match(early.out, /is part of the first load: BigPictures-1\.js/)
 })

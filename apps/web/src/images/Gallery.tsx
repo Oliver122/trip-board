@@ -1,6 +1,7 @@
 import type { Quota, SpotImage } from '@tripboard/shared'
 import { ImageIcon, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/http'
 import { ErrorNotice } from '../components/notice'
@@ -8,6 +9,7 @@ import { hoverClass } from '../components/ui/hover'
 import { useDataSaver } from '../lib/data-saver'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
+import { reportRefetchFailed } from '../live/bus'
 import {
   addImageFromCommons,
   addImageFromUrl,
@@ -17,11 +19,21 @@ import {
   listImages,
   uploadImage,
 } from './client'
+import { CompressSwitch, useCompressChoice } from './compress'
 import type { Dropped } from './drop'
 import { DropZone, onPasteImage } from './DropZone'
 import { formatSize, megabytes } from './format'
+import { keepUrls } from './keep-urls'
 import { photoErrorMessage, tooLargeMessage } from './reasons'
 import { Suggestions } from './Suggestions'
+
+// The gallery is on the first route, the zoom viewer is not (C-OPS-17).
+const loadViewer = () => import('../photobook/PhotoViewer')
+type Viewer = Awaited<ReturnType<typeof loadViewer>>['PhotoViewer']
+// `lazy` drops the type parameter of the component.
+const PhotoViewer = lazy(() =>
+  loadViewer().then((mod) => ({ default: mod.PhotoViewer })),
+) as unknown as Viewer
 
 /**
  * Photos shown or asked for while the page is open (R-38-08): they stay shown
@@ -63,39 +75,53 @@ export function Gallery({
   const [progress, setProgress] = useState<number | null>(null)
   const [busyTitle, setBusyTitle] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState<SpotImage | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [compress, setCompress] = useCompressChoice()
+  const listRef = useRef<HTMLUListElement>(null)
+  // The thumbnail to focus once the viewer is gone (R-67-12).
+  const returnTo = useRef<string | null>(null)
 
+  // A refetch keeps what is on screen, also when it fails (R-71-03, R-71-05).
+  const loadedSpot = useRef<string | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    setStatus('loading')
+    const loaded = loadedSpot.current === spotId
+    if (!loaded) setStatus('loading')
     void Promise.all([
       listImages(spotId, controller.signal),
       getQuota(controller.signal),
     ])
       .then(([list, nextQuota]) => {
         if (controller.signal.aborted) return
-        setImages(list.images)
+        loadedSpot.current = spotId
+        setImages((current) => keepUrls(current, list.images))
         setUploadsEnabled(list.uploadsEnabled)
         setQuota(nextQuota)
         setStatus('ready')
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('error')
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        if (loaded) reportRefetchFailed(reason)
+        else setStatus('error')
       })
     return () => controller.abort()
   }, [revision, spotId])
 
   useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      setOpen(null)
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [open])
+    if (openId !== null || returnTo.current === null) return
+    listRef.current
+      ?.querySelector<HTMLButtonElement>(
+        `[data-photo-id="${returnTo.current}"] button`,
+      )
+      ?.focus()
+    returnTo.current = null
+  }, [openId])
+
+  // Fetched as soon as there is a photo to open, so a click does not wait for it.
+  const hasImages = images.length > 0
+  useEffect(() => {
+    if (hasImages) loadViewer().catch(() => undefined)
+  }, [hasImages])
 
   // Without low data every image is on screen, and it stays when low data turns on.
   useEffect(() => {
@@ -174,9 +200,11 @@ export function Gallery({
         return
       }
       setProgress(0)
+      // R-67-22: the whole batch keeps the value it started with.
+      const options = { compress, fromWeb: dropped.fromWeb }
       await run(async () => {
         for (const file of files) {
-          const saved = await uploadImage(spotId, file, setProgress)
+          const saved = await uploadImage(spotId, file, setProgress, options)
           if (lowData && /^image\/(jpeg|png|webp)$/.test(file.type)) {
             previews.set(saved.id, URL.createObjectURL(file))
           }
@@ -211,7 +239,26 @@ export function Gallery({
     }
   }
 
-  return (
+  /** Closes on the given photo and leaves the focus on its thumbnail. */
+  function view(id: string | null) {
+    if (id === null) returnTo.current = openId
+    else if (!lowData) shownImages.add(id)
+    setOpenId(id)
+  }
+
+  async function removeViewed(image: SpotImage) {
+    try {
+      await deleteImage(image.id)
+    } catch {
+      setError(t('board.imageDeleteError'))
+      return false
+    }
+    setImages((current) => current.filter((item) => item.id !== image.id))
+    void getQuota().then(setQuota, () => undefined)
+    return true
+  }
+
+  const gallery = (
     <section
       className="space-y-3"
       aria-label={t('board.photo')}
@@ -241,7 +288,15 @@ export function Gallery({
             {blockMessage}
           </p>
         ) : (
-          <DropZone onDropped={(dropped) => void handleDropped(dropped)} />
+          <>
+            <DropZone onDropped={(dropped) => void handleDropped(dropped)} />
+            <CompressSwitch
+              checked={compress}
+              onChange={setCompress}
+              disabled={progress !== null}
+              testId="gallery-compress"
+            />
+          </>
         )
       ) : null}
       {canEdit && !phone && title.trim() !== '' ? (
@@ -305,9 +360,9 @@ export function Gallery({
         </button>
       ) : null}
       {images.length > 0 ? (
-        <ul className="grid grid-cols-3 items-start gap-2">
+        <ul ref={listRef} className="grid grid-cols-3 items-start gap-2">
           {images.map((image) => (
-            <li key={image.id} className="relative">
+            <li key={image.id} data-photo-id={image.id} className="relative">
               {isShown(image) ? (
                 <button
                   type="button"
@@ -316,7 +371,7 @@ export function Gallery({
                     'block w-full overflow-hidden rounded-[8px] border border-transparent',
                   )}
                   aria-label={t('board.photo')}
-                  onClick={() => setOpen(image)}
+                  onClick={() => view(image.id)}
                 >
                   <img
                     src={sourceOf(image)}
@@ -350,36 +405,40 @@ export function Gallery({
           ))}
         </ul>
       ) : null}
-      {open ? (
-        <div
-          data-testid="lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('board.photo')}
-          className="absolute inset-0 z-10 flex items-center justify-center bg-foreground/80 p-4"
-        >
-          <button
-            type="button"
-            aria-label={t('board.close')}
-            className={cn(
-              hoverClass.ghost,
-              'absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-[8px] bg-card',
-            )}
-            onClick={() => setOpen(null)}
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
-          <figure className="flex max-h-full max-w-full flex-col items-center gap-2">
-            <img
-              src={sourceOf(open)}
-              alt={t('board.photo')}
-              className="min-h-0 max-w-full object-contain"
-            />
-            <ImageSource image={open} />
-          </figure>
-        </div>
-      ) : null}
     </section>
+  )
+
+  // The viewer is outside the section, so a paste in it uploads nothing, and in
+  // `#root`, so no panel clips it and the confirm dialog still opens above it.
+  return (
+    <>
+      {gallery}
+      {openId !== null
+        ? createPortal(
+            <Suspense fallback={null}>
+              <PhotoViewer
+                // A preview stands in for the 2048 px file (R-38-08).
+                photos={images.map((image) => ({
+                  ...image,
+                  url: previews.get(image.id) ?? image.url,
+                }))}
+                photoId={openId}
+                lowData={lowData}
+                isShown={(id) =>
+                  images.some((image) => image.id === id && isShown(image))
+                }
+                labelOf={() => t('board.photo')}
+                onMove={view}
+                onLoad={(image) => show([image])}
+                onClose={() => view(null)}
+                onDelete={canEdit ? removeViewed : undefined}
+                details={(image) => <ImageSource image={image} />}
+              />
+            </Suspense>,
+            document.getElementById('root') ?? document.body,
+          )
+        : null}
+    </>
   )
 }
 
@@ -432,7 +491,7 @@ function ImageSource({ image }: { image: SpotImage }) {
         })
       : t('images.webSource', { host: hostOf(image.sourceUrl) })
   return (
-    <figcaption className="rounded-[8px] bg-card px-3 py-1 text-sm">
+    <p className="m-0 text-sm break-words" data-testid="viewer-source">
       <a
         href={image.sourceUrl}
         target="_blank"
@@ -441,7 +500,7 @@ function ImageSource({ image }: { image: SpotImage }) {
       >
         {text}
       </a>
-    </figcaption>
+    </p>
   )
 }
 

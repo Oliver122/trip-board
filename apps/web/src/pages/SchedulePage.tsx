@@ -6,6 +6,7 @@ import {
   type PlanDraft,
   type PlanEntry,
   type PlanEntryType,
+  type PlanLink,
   type Spot,
 } from '@tripboard/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -15,8 +16,9 @@ import { Toast, type ToastMessage } from '../components/Toast'
 import { Button } from '../components/ui/button'
 import { EmptyState, ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
+import { useUnsaved } from '../lib/unsaved'
 import { activeLocale } from '../i18n'
-import { boundsForPoints } from '../map/bounds'
+import { boundsForPoints, type LngLatBounds } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
 import { ConflictDialog } from '../live/ConflictDialog'
 import { EntryDialog } from '../plan/EntryDialog'
@@ -40,6 +42,8 @@ import { addTarget } from '../plan/add-target'
 import { moveLink } from '../plan/day-groups'
 import { buildPlanScene, formatDayLabel } from '../plan/plan-scene'
 import { ScheduleList } from '../plan/ScheduleList'
+import { todayPlan, useToday } from '../plan/today'
+import { TodayBlock } from '../plan/TodayBlock'
 import {
   draftsEqual,
   categoryBody,
@@ -78,15 +82,16 @@ export function SchedulePage() {
     updateSpots,
     notices,
     dismissNotice,
-    liveError,
+    savedAt,
   } = useTripData()
+  const offline = savedAt != null
   const { kinds } = useTripKinds(trip.id)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [formKey, setFormKey] = useState(0)
   const [conflict, setConflict] = useState<{
     current: PlanEntry
     updatedByName: string
-    body: CreatePlanEntryInput
+    body: CreatePlanEntryInput & { moveVisits?: boolean }
   } | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToastState] = useState<ToastMessage | null>(null)
@@ -99,6 +104,9 @@ export function SchedulePage() {
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [spotPanel, setSpotPanel] = useState<SpotPanelState | null>(null)
+  useUnsaved(
+    spotPanel != null && !draftsEqual(spotPanel.draft, spotPanel.baseline),
+  )
   const [spotSaving, setSpotSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [spotError, setSpotError] = useState<string | null>(null)
@@ -112,13 +120,6 @@ export function SchedulePage() {
   const lang = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const tripId = id ?? trip.id
   const canEdit = trip.role !== 'visitor'
-
-  const seenLiveError = useRef(0)
-  useEffect(() => {
-    if (liveError === seenLiveError.current) return
-    seenLiveError.current = liveError
-    setToast(t('board.loadError'))
-  }, [liveError, t])
 
   useEffect(() => {
     if (notices.length === 0) return
@@ -140,7 +141,7 @@ export function SchedulePage() {
   }, [dialog, dismissNotice, notices, t])
 
   useEffect(() => {
-    if (!id) return
+    if (!id || offline) return
     const controller = new AbortController()
     setPlanError(false)
     void listPlan(id, controller.signal)
@@ -157,19 +158,34 @@ export function SchedulePage() {
         else setToast(t('schedule.saveError'))
       })
     return () => controller.abort()
-  }, [attempt, id, reload, setEntries, t])
+  }, [attempt, id, offline, reload, setEntries, t])
+
+  const today = useToday(trip.timezone)
+  const running = useMemo(
+    () => (entries ? todayPlan({ today, trip, entries, spots }) : null),
+    [entries, spots, today, trip],
+  )
+  // R-82-05: decided once, when the plan is first there, so neither midnight
+  // nor a live plan change moves the map later.
+  const openingBox = useRef<LngLatBounds | null | undefined>(undefined)
+  if (entries && openingBox.current === undefined) {
+    openingBox.current = running
+      ? boundsForLinks(
+          running.stops.map((stop) => stop.link),
+          spots,
+        )
+      : null
+  }
 
   const focus = useMemo(() => {
+    const picked = (entries ?? []).find((item) => item.id === selectedEntryId)
+    if (!picked && openingBox.current) {
+      return { key: 'today', bounds: openingBox.current }
+    }
     // R-42-07: with no entry picked, the map frames the first entry.
-    const entry =
-      (entries ?? []).find((item) => item.id === selectedEntryId) ??
-      (entries ?? [])[0]
+    const entry = picked ?? (entries ?? [])[0]
     if (!entry) return null
-    const points = entry.spots.flatMap((link) => {
-      const spot = spots.find((item) => item.id === link.spotId)
-      return spot ? [{ lat: spot.lat, lng: spot.lng }] : []
-    })
-    const bounds = boundsForPoints(points)
+    const bounds = boundsForLinks(entry.spots, spots)
     if (!bounds) return null
     return { key: entry.id, bounds }
   }, [entries, selectedEntryId, spots])
@@ -403,10 +419,10 @@ export function SchedulePage() {
     return true
   }
 
-  async function save(draft: PlanDraft) {
+  async function save(draft: PlanDraft, moveVisits: boolean) {
     if (!dialog) return
     setSaving(true)
-    const body = writeBody(draft)
+    const body = { ...writeBody(draft), ...(moveVisits && { moveVisits }) }
     try {
       if (dialog.mode === 'create') await createPlanEntry(tripId, body)
       else await updatePlanEntry(dialog.entry.id, body, dialog.entry.updatedAt)
@@ -491,6 +507,9 @@ export function SchedulePage() {
           </>
         ) : null}
       </div>
+      {running ? (
+        <TodayBlock plan={running} spots={spots} locale={lang} />
+      ) : null}
       {planError && !entries ? (
         <div className="p-4">
           <ErrorState retry={() => setAttempt((value) => value + 1)} />
@@ -506,8 +525,10 @@ export function SchedulePage() {
           entries={entries}
           spots={spots}
           canEdit={canEdit}
+          showAddress={offline}
           selectedId={selectedEntryId}
           tripStart={trip.startDate}
+          today={running?.date ?? null}
           focusedDate={focusedDate}
           selectedLinkId={selectedLinkId}
           onSelect={(entryId) => {
@@ -617,7 +638,8 @@ export function SchedulePage() {
       ) : null}
       {dialog ? (
         <EntryDialog
-          key={formKey}
+          // A click on another entry replaces the open dialog: start afresh.
+          key={`${formKey}-${dialog.mode === 'edit' ? dialog.entry.id : dialog.type}`}
           mode={dialog.mode}
           type={dialog.mode === 'create' ? dialog.type : dialog.entry.type}
           initial={
@@ -628,8 +650,8 @@ export function SchedulePage() {
           visits={dialog.mode === 'edit' ? dialog.entry.spots : []}
           saving={saving}
           onClose={() => setDialog(null)}
-          onSave={(draft) => {
-            void save(draft)
+          onSave={(draft, moveVisits) => {
+            void save(draft, moveVisits)
           }}
           onDelete={
             dialog.mode === 'edit'
@@ -676,6 +698,15 @@ function focusPin(selector: string) {
     if (performance.now() - started < 3000) requestAnimationFrame(attempt)
   }
   requestAnimationFrame(attempt)
+}
+
+function boundsForLinks(links: PlanLink[], spots: Spot[]): LngLatBounds | null {
+  return boundsForPoints(
+    links.flatMap((link) => {
+      const spot = spots.find((item) => item.id === link.spotId)
+      return spot ? [{ lat: spot.lat, lng: spot.lng }] : []
+    }),
+  )
 }
 
 function toMapSpots(spots: Spot[]): MapSpot[] {

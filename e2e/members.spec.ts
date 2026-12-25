@@ -27,7 +27,7 @@ test('T-13-11 a logged-out visitor joins from a copied invite and sees a read-on
   await expect(dialog.getByRole('combobox', { name: 'Role' })).toHaveValue(
     'visitor',
   )
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(dialog.getByTestId('invite-role')).toHaveText('Visitor')
   await expect(dialog.getByText('expires in 7 days')).toBeVisible()
   const code = (await dialog.getByTestId('invite-code').textContent()) ?? ''
@@ -102,7 +102,7 @@ test('T-28-25 a used invite disappears from the open Members dialog and its link
   await page.getByRole('button', { name: 'Members' }).click()
   const dialog = page.getByRole('dialog', { name: 'Members' })
   await expect(dialog.getByText('Each link works for one person')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   const code = (await dialog.getByTestId('invite-code').textContent()) ?? ''
   expect(code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{8}$/)
   await expect(dialog.getByTestId('invite-card')).toHaveCount(1)
@@ -141,7 +141,7 @@ test('T-28-12 the owner makes a fresh member a board admin in the Members dialog
   await page.goto(`/trips/${tripId}`)
   await page.getByRole('button', { name: 'Members' }).click()
   const dialog = page.getByRole('dialog', { name: 'Members' })
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   const code = (await dialog.getByTestId('invite-code').textContent()) ?? ''
 
   const guest = await browser.newContext()

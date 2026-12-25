@@ -171,3 +171,15 @@ export const patchTripSchema = z
   })
 
 export type PatchTripBody = z.infer<typeof patchTripSchema>
+
+/** R-81-01: a trip moves by at most this many days at once. */
+export const maxShiftDays = 3650
+
+export const shiftTripSchema = z.object({
+  days: z
+    .number()
+    .int()
+    .min(-maxShiftDays)
+    .max(maxShiftDays)
+    .refine((days) => days !== 0),
+})

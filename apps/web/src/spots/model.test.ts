@@ -53,6 +53,12 @@ describe('switchDecision', () => {
     ).toBe('confirm')
   })
 
+  it('T-76-03 confirms when a comment edit has changed text', () => {
+    const same = { draft: spotDraft, baseline: spotDraft, commentEdited: true }
+    expect(switchDecision({ ...same, saving: false })).toBe('confirm')
+    expect(switchDecision({ ...same, saving: true })).toBe('ignore')
+  })
+
   it('T-25-06 ignores every switch while a save is in progress', () => {
     expect(
       switchDecision({ draft: spotDraft, baseline: spotDraft, saving: true }),

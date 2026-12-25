@@ -33,7 +33,11 @@
     "loading": "Loading…",
     "empty": "Nothing here yet.",
     "error": "Something went wrong. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pageError": "This page could not be loaded.",
+    "appError": "Something went wrong",
+    "appErrorHint": "The page cannot be shown. Reload it to continue.",
+    "reload": "Reload"
   },
   "ui": {
     "close": "Close",
@@ -113,7 +117,22 @@
       "invalid_date": "Enter a real date.",
       "required": "Choose a region."
     },
-    "actionsFor": "Actions for {{name}}"
+    "actionsFor": "Actions for {{name}}",
+    "move": {
+      "open": "Move trip…",
+      "title": "Move trip",
+      "start": "New start date",
+      "range": "New dates: {{range}}",
+      "entries_one": "{{count}} entry moves",
+      "entries_other": "{{count}} entries move",
+      "visits_one": "{{count}} dated visit moves",
+      "visits_other": "{{count}} dated visits move",
+      "stays_one": "{{count}} stay moves",
+      "stays_other": "{{count}} stays move",
+      "submit": "Move trip",
+      "changed": "The trip was changed meanwhile. Check the new dates.",
+      "error": "Could not move the trip."
+    }
   },
   "board": {
     "title": "Board",
@@ -198,7 +217,8 @@
       "datetime": "Date / time",
       "category": "Category",
       "az": "A–Z",
-      "newest": "Newest"
+      "newest": "Newest",
+      "votes": "Most wanted"
     },
     "spotTitle": "Title",
     "address": "Address",
@@ -245,6 +265,7 @@
     "imageError": "Could not upload the image.",
     "tileError": "Map tiles could not be loaded.",
     "workerError": "The map could not be loaded.",
+    "importLoadError": "The import could not be loaded.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "locate": "Show my location",
@@ -302,6 +323,7 @@
     "down": "Down",
     "remove": "Remove",
     "drag": "Drag to reorder {{spot}}",
+    "moveVisits": "Move visits along",
     "clearWarning_one": "{{count}} visit date will be cleared",
     "clearWarning_other": "{{count}} visit dates will be cleared",
     "loadError": "Could not load the schedule.",
@@ -351,7 +373,11 @@
       "7": "Purple",
       "8": "Pink"
     },
-    "colorMarker": "Colour: {{color}}"
+    "colorMarker": "Colour: {{color}}",
+    "today": "Today",
+    "todayHeading": "Today · {{day}}",
+    "todayEmpty": "No stops planned for today.",
+    "todayNext": "Next planned day: {{day}}"
   },
   "members": {
     "title": "Members",
@@ -395,6 +421,20 @@
     "createError": "Could not create the invite. Try again.",
     "revokeError": "Could not revoke the invite. Try again."
   },
+  "shareLink": {
+    "section": "Read-only link",
+    "intro": "Anyone with this link can read the schedule, including its notes, without an account. Hotels and other home spots are left out.",
+    "create": "Create read-only link",
+    "copy": "Copy read-only link",
+    "renew": "Renew",
+    "renewTitle": "Renew the link?",
+    "renewBody": "The old link stops working at once. Everyone who should read the schedule needs the new one.",
+    "off": "Turn off",
+    "offTitle": "Turn off the link?",
+    "offBody": "Nobody can read the schedule with this link any more.",
+    "loadError": "Could not load the read-only link.",
+    "saveError": "Could not change the read-only link. Try again."
+  },
   "join": {
     "title": "Join a trip",
     "invited": "You're invited to {{trip}}",
@@ -406,6 +446,12 @@
     "joinError": "Could not join the trip.",
     "unknownHint": "Ask the person who invited you for a new link.",
     "rateLimited": "Too many attempts. Wait a minute and try again."
+  },
+  "sharedPlan": {
+    "readOnly": "Schedule, read only",
+    "empty": "Nothing planned yet.",
+    "gone": "This link is no longer active",
+    "goneHint": "Ask the person who sent it to you for a new link."
   },
   "account": {
     "title": "Account & settings",
@@ -678,6 +724,11 @@
           "blobs": "Orphaned images",
           "metrics": "Daily metrics"
         },
+        "deletions": {
+          "waiting": "Photo files waiting for deletion: {{number}}",
+          "oldest": "Oldest queued: {{when}}",
+          "problem": "Problem: older than 24 hours"
+        },
         "dm": {
           "chart": "Discord DMs per day",
           "empty": "No Discord DMs in this period.",
@@ -708,6 +759,7 @@
         "trip": {
           "create": "{{actor}} created {{trip}}",
           "update": "{{actor}} updated {{trip}}",
+          "shift": "{{actor}} moved {{trip}} by {{days}} day(s)",
           "delete": "{{actor}} deleted {{trip}}",
           "transfer": "{{actor}} transferred {{trip}}"
         },
@@ -720,6 +772,11 @@
         "invite": {
           "create": "{{actor}} created an invite for {{trip}}",
           "revoke": "{{actor}} revoked an invite for {{trip}}"
+        },
+        "share_link": {
+          "create": "{{actor}} created a read-only link for {{trip}}",
+          "renew": "{{actor}} renewed the read-only link for {{trip}}",
+          "revoke": "{{actor}} turned off the read-only link for {{trip}}"
         },
         "spot": {
           "create": "{{actor}} added {{spot}} to {{trip}}",
@@ -747,6 +804,10 @@
         },
         "quota": {
           "request": "{{actor}} requested more storage"
+        },
+        "vote": {
+          "add": "{{actor}} wants to go to {{spot}} in {{trip}}",
+          "remove": "{{actor}} no longer wants to go to {{spot}} in {{trip}}"
         },
         "comment": {
           "create": "{{actor}} commented on {{spot}} in {{trip}}",
@@ -849,6 +910,11 @@
     "theirs": "Theirs: {{value}}",
     "blank": "—"
   },
+  "offline": {
+    "banner": "Offline – saved {{time}}",
+    "map": "The map needs a connection.",
+    "page": "This page needs a connection."
+  },
   "notFound": {
     "title": "Page not found",
     "body": "That page does not exist.",
@@ -885,6 +951,12 @@
     "editLabel": "Edit comment",
     "hint": "Ctrl + Enter sends",
     "deleteError": "The comment could not be deleted. Try again."
+  },
+  "votes": {
+    "want": "I want to go",
+    "count_one": "{{count}} wants to go",
+    "count_other": "{{count}} want to go",
+    "saveError": "Your vote could not be saved. Please try again."
   },
   "news": {
     "overflow": "99+",
@@ -1265,9 +1337,42 @@
       "editCaption": "Edit caption",
       "addCaption": "Add caption",
       "save": "Save"
+    },
+    "pictures": {
+      "toggle": "Big pictures",
+      "showAll": "Show all photos",
+      "unplaced_one": "{{count}} photo without a place is not shown",
+      "unplaced_other": "{{count}} photos without a place are not shown",
+      "empty": "No photos on the map yet",
+      "back": "Back to the book",
+      "stack_one": "{{count}} photo, {{place}}",
+      "stack_other": "{{count}} photos, {{place}}",
+      "error": "The big pictures could not be loaded."
     }
   },
   "mentions": {
     "listLabel": "Trip members to mention"
+  },
+  "compress": {
+    "label": "Compress photos",
+    "hint": "Saves storage. Switch off to keep originals with full zoom.",
+    "originalsSize": "Originals: {{size}}",
+    "saveFailed": "The setting could not be saved."
+  },
+  "zoom": {
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Loading full detail",
+    "detailFailed": "Full detail could not be loaded",
+    "retry": "Retry",
+    "loadFullDetail": "Load full detail ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Photo",
+    "fullPicture": "Full picture",
+    "exitFullPicture": "Exit full picture",
+    "downloadOriginal": "Download original ({{size}})"
   }
 }

@@ -50,6 +50,7 @@ const base = {
   currentDay: '2026-04-18',
   onDay: () => undefined,
   uploads: null,
+  pictures: { open: false, onToggle: () => undefined },
   map: null,
 }
 
@@ -92,7 +93,7 @@ describe('photobook toolbar', () => {
     const { rerender } = render(
       <Toolbar {...base} uploads={uploads} map={map} />,
     )
-    for (const name of ['Add photos', 'Map']) {
+    for (const name of ['Add photos', 'Big pictures', 'Map']) {
       expect(screen.getByRole('button', { name })).toHaveTextContent('')
     }
     rerender(
@@ -110,9 +111,23 @@ describe('photobook toolbar', () => {
     expect(show).toHaveBeenCalledTimes(1)
   })
 
-  it('R-56-05 renders nothing for a visitor on the phone with one day', () => {
+  // T-57-03 (R-57-01: for every role and at every width)
+  it('R-57-01 has only Big pictures for a visitor on the phone with one day', () => {
     phone = true
-    const { container } = render(<Toolbar {...base} days={days.slice(0, 1)} />)
-    expect(container).toBeEmptyDOMElement()
+    const onToggle = vi.fn()
+    const { rerender } = render(
+      <Toolbar
+        {...base}
+        days={days.slice(0, 1)}
+        pictures={{ open: false, onToggle }}
+      />,
+    )
+    const button = screen.getByRole('button')
+    expect(button).toHaveAccessibleName('Big pictures')
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(button)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    rerender(<Toolbar {...base} pictures={{ open: true, onToggle }} />)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
   })
 })

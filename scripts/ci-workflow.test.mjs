@@ -247,6 +247,12 @@ test('T-50-04 the image job runs the smoke test on the built images', () => {
   assert.match(j, /SMOKE_PORT: '18080'\n\s+SMOKE_TLS_PORT: '18443'/)
 })
 
+test('T-69-02 the image job restores a dump before the images are pushed', () => {
+  const j = job('image')
+  const at = j.indexOf('run: bash scripts/image-restore.sh')
+  assert.ok(at > 0 && at < j.indexOf('name: Log in to GHCR'))
+})
+
 test('T-50-01 third-party actions of the image job are pinned by commit SHA', () => {
   const uses = [...job('image').matchAll(/uses: (\S+)(.*)/g)]
   assert.ok(uses.length >= 5)
@@ -268,6 +274,8 @@ test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-5
   assert.ok(at('write-deploy-env.sh') < at('deploy.sh "$GITHUB_SHA"'))
   assert.ok(at('deploy.sh "$GITHUB_SHA"') < at('deploy-health.sh'))
   assert.match(j, /POSTGRES_PASSWORD: \$\{\{ secrets\.POSTGRES_PASSWORD \}\}/)
+  // R-79-05
+  assert.match(j, /API_DB_PASSWORD: \$\{\{ secrets\.API_DB_PASSWORD \}\}/)
   assert.match(
     j,
     /MINIO_ROOT_PASSWORD: \$\{\{ secrets\.MINIO_ROOT_PASSWORD \}\}/,

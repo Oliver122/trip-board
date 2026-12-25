@@ -16,7 +16,14 @@ import {
   MapPin,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorNotice, FieldError } from '../components/notice'
 import { Section } from '../components/phone/Section'
@@ -71,6 +78,7 @@ export function SpotPanel({
   onRemoveFromPlan,
   onToast,
   focusDiscussion = false,
+  vote = null,
 }: {
   mode: 'add' | 'edit' | 'view'
   draft: Draft
@@ -103,10 +111,14 @@ export function SpotPanel({
   onRemoveFromPlan: (entryId: string, linkId: string) => Promise<void>
   onToast: (message: string) => void
   focusDiscussion?: boolean
+  /** The *I want to go* button of a saved spot, for every role (R-83-04). */
+  vote?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const confirm = useConfirm()
-  const { imageRevision } = useTripData()
+  const { imageRevision, savedAt } = useTripData()
+  // Photos, plans and comments are not part of the saved copy (R-84-04).
+  const online = savedAt == null
   const phone = useMediaQuery(phoneQuery)
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const titleId = useId()
@@ -141,7 +153,7 @@ export function SpotPanel({
 
   // The phone shows the photo count on the collapsed section (R-38-04).
   useEffect(() => {
-    if (!phone || !spotId) return
+    if (!phone || !spotId || !online) return
     const controller = new AbortController()
     void listImages(spotId, controller.signal)
       .then((list) => {
@@ -149,7 +161,7 @@ export function SpotPanel({
       })
       .catch(() => undefined)
     return () => controller.abort()
-  }, [phone, spotId, imageRevision, section])
+  }, [phone, spotId, imageRevision, online, section])
 
   useEffect(() => {
     if (!confirming && refocusDelete.current) {
@@ -298,7 +310,7 @@ export function SpotPanel({
         <div data-testid="kind-picker" className="flex flex-wrap gap-2">
           <ChipGroup
             label={t('board.category')}
-            options={(kinds ?? []).map((kind) => ({
+            options={(kinds ?? spot?.kinds ?? []).map((kind) => ({
               value: kind.id,
               label: kindLabel(t, kind),
               mark: <CategoryDot kind={kind} />,
@@ -421,6 +433,8 @@ export function SpotPanel({
           ) : null}
 
           {phone ? categoryBlock : null}
+
+          {vote}
 
           <Section
             enabled={phone}
@@ -686,7 +700,7 @@ export function SpotPanel({
               })}
             </p>
           ) : null}
-          {spot ? (
+          {spot && online ? (
             <Section
               enabled={phone}
               title={t('phone.photos', { count: photoCount ?? 0 })}
@@ -706,7 +720,7 @@ export function SpotPanel({
               />
             </Section>
           ) : null}
-          {spot ? (
+          {spot && online ? (
             <Section
               enabled={phone}
               title={t('phone.plans', { count: plans.length })}
@@ -723,7 +737,7 @@ export function SpotPanel({
               />
             </Section>
           ) : null}
-          {spot ? (
+          {spot && online ? (
             <Section
               enabled={phone}
               title={t('phone.comments', { count: spot.commentCount })}

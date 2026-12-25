@@ -26,6 +26,7 @@ vi.mock('../images/client', async (importOriginal) => ({
   getQuota: () => Promise.resolve({ maxFileBytes: 1_000_000 }),
 }))
 vi.mock('./client', () => ({ uploadPhoto: vi.fn() }))
+vi.mock('../session', () => ({ useSession: () => ({ user: null }) }))
 
 const store = new Map<string, string>()
 const onDone = vi.fn()
@@ -73,6 +74,7 @@ function Host({ enabled = true }: { enabled?: boolean }) {
         currentDay={null}
         onDay={() => undefined}
         uploads={uploads}
+        pictures={{ open: false, onToggle: () => undefined }}
         map={null}
       />
       <UploadDialog uploads={uploads} />

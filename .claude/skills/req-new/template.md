@@ -40,5 +40,6 @@ Rules:
 - Respect the global DoD: new routes need the G-3 test set, UI text needs en + de (G-4), new UI needs axe (G-5) and loading/empty/error states (G-7), writes record `activity_events` (G-10). Do not restate the global DoD, only add tests where a step-specific check is needed.
 - Core changes: `Change` is `add`, `modify` or `remove`; `From` lists the R-IDs that cause it. Every R-row must appear in *From* of at least one core change row, or be marked `(no core change)` with a reason in its text (e.g. pure test hardening).
 - `modify` and `remove` name a core ID that exists in `requirements/core/`. New core IDs (`add`) take the next free number in their area file (`C-<AREA>-NN`, area codes in `core/_FORMAT.md`); check the file, and reserve the ID by writing it in the step. If the area is new, say so to the user instead of inventing a file.
+- A step that solves an issue of the *Issues* table in `docs/SYSTEM_OVERVIEW.md` names it in one more header line after `**Status:**`: `**Fixes:** I-04, I-05`. Leave the line out otherwise. The issue itself is marked when the step is integrated.
 - `**Core:**` stays `—` and `**Status:**` stays `planned` until the step is integrated by `/req-implement`.
 - Keep the step small enough to implement in one sitting.

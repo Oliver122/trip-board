@@ -13,6 +13,7 @@ import { useDataSaver } from '../lib/data-saver'
 import { useSession } from '../session'
 import { cn } from '../lib/utils'
 import { CommentBody } from './body'
+import { reportRefetchFailed } from '../live/bus'
 import { emitCommentsChanged, onCommentsChanged } from './bus'
 import { MentionField } from './MentionField'
 import {
@@ -22,6 +23,8 @@ import {
   markSpotRead,
   updateComment,
 } from './client'
+import { commentEdit, useCommentEdit, useKeptText } from './drafts'
+import { keepInView } from './keep-in-view'
 import { fullDate, relativeTime } from './time'
 
 const pageSize = 50
@@ -59,13 +62,11 @@ export function SpotDiscussion({
   const [loadFailed, setLoadFailed] = useState(false)
   const [dividerId, setDividerId] = useState<string | null>(null)
   const [shownFrom, setShownFrom] = useState(0)
-  const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(
-    null,
-  )
   const [busy, setBusy] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const spotId = spot.id
+  const [draft, setDraft] = useKeptText(`comment:${spotId}`)
+  const [editing, setEditing] = useCommentEdit(spotId)
 
   // Load the thread; the first load decides where the "New" divider sits.
   useEffect(() => {
@@ -74,9 +75,14 @@ export function SpotDiscussion({
       .then((loaded) => {
         setLoadFailed(false)
         setComments(loaded)
+        // A kept edit stays in view, unless its comment was deleted meanwhile.
+        const editedId = commentEdit(spotId)?.id
+        const editedAt = loaded.findIndex((item) => item.id === editedId)
+        if (editedId && editedAt < 0) setEditing(null)
         if (!loadedOnce.current) {
           loadedOnce.current = true
-          setShownFrom(Math.max(0, loaded.length - pageSize))
+          const newest = Math.max(0, loaded.length - pageSize)
+          setShownFrom(editedAt < 0 ? newest : Math.min(newest, editedAt))
         }
         if (!dividerSet.current) {
           dividerSet.current = true
@@ -87,15 +93,17 @@ export function SpotDiscussion({
         if (controller.signal.aborted) return
         if (isAuth(error)) return
         setLoadFailed(true)
+        if (loadedOnce.current) reportRefetchFailed(error)
       })
     return () => controller.abort()
-  }, [spotId, reloadToken])
+  }, [spotId, reloadToken, setEditing])
 
-  // Other tabs and other people: refetch when this spot changes.
+  // Other tabs and other people: refetch when this spot, or all of them, changed.
   useEffect(
     () =>
       onCommentsChanged((changed) => {
-        if (changed === spotId) setReloadToken((value) => value + 1)
+        if (changed === null || changed === spotId)
+          setReloadToken((value) => value + 1)
       }),
     [spotId],
   )
@@ -125,7 +133,8 @@ export function SpotDiscussion({
   }, [comments])
 
   useEffect(() => {
-    if (focusOnMount) sectionRef.current?.scrollIntoView({ block: 'start' })
+    if (focusOnMount && sectionRef.current)
+      return keepInView(sectionRef.current)
   }, [focusOnMount])
 
   function markRead() {
@@ -199,7 +208,7 @@ export function SpotDiscussion({
           item.id === updated.id ? updated : item,
         ),
       )
-      setEditing(null)
+      setEditing((current) => (current?.id === updated.id ? null : current))
       emitCommentsChanged(spotId)
     } catch {
       onToast(t('comments.saveError'))
@@ -274,7 +283,11 @@ export function SpotDiscussion({
                 divider={comment.id === dividerId}
                 editing={editing?.id === comment.id ? editing : null}
                 onEdit={() =>
-                  setEditing({ id: comment.id, text: comment.body })
+                  setEditing({
+                    id: comment.id,
+                    text: comment.body,
+                    original: comment.body,
+                  })
                 }
                 onEditText={(text) =>
                   setEditing((current) =>
