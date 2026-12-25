@@ -43,7 +43,7 @@ Skip this stage if any DoD test fails: core files, the step's **Status** and `IN
    - `modify`: rewrite the rule text, add the step to *Changed by* (ascending), update the `<!-- R-… -->` comment and *Tests* to the T-IDs that prove the rule.
    - `remove`: set status `removed`, add the step to *Changed by*, keep the row.
    - Every `active` rule needs a T-ID, or `—` plus a bullet under `## Known gaps`. Tag new tests with their T-ID.
-2. In the step file set `**Core:**` and `**Status:** integrated <today, YYYY-MM-DD>`.
+2. In the step file set `**Core:**` and `**Status:** integrated <today, YYYY-MM-DD>`. For every issue in its `**Fixes:**` line, let the *Issue* cell in `docs/SYSTEM_OVERVIEW.md` start with `fixed in step NN: ` and keep the row.
 3. Run `pnpm req:build`, then `pnpm req:check`; fix every problem (never edit `INDEX.md` by hand).
 
 ### H.7 Atomic commits (R-35-04, R-35-06, R-35-07)
