@@ -45,6 +45,22 @@ test('a cancelled Discord login shows the translated error', async ({
   await expect(page.getByTestId('login-error')).toHaveText('Login cancelled')
 })
 
+for (const { locale, message } of [
+  { locale: 'en-US', message: 'New accounts are closed right now.' },
+  { locale: 'de-DE', message: 'Neue Konten sind derzeit geschlossen.' },
+]) {
+  test.describe(`closed sign-ups in ${locale}`, () => {
+    test.use({ locale })
+
+    test(`T-86-02 a refused new account reads why in ${locale}`, async ({
+      page,
+    }) => {
+      await page.goto('/login?error=signups_disabled')
+      await expect(page.getByTestId('login-error')).toHaveText(message)
+    })
+  })
+}
+
 async function shot(page: Page, name: string) {
   const image = await page.screenshot()
   await test.info().attach(name, { body: image, contentType: 'image/png' })
