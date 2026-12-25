@@ -4,6 +4,8 @@ import type { Rollup } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 import { appFiles } from '../app-files'
 
+// T-84-02: what the service worker keeps and answers, without a browser. The
+// e2e test of the same ID runs the real worker on the production build.
 const origin = 'https://trip.test'
 const source = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
 
