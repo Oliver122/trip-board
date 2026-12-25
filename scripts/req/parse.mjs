@@ -22,6 +22,8 @@ export const AREAS = {
   ops: 'OPS',
 }
 
+export const ISSUES_FILE = 'docs/SYSTEM_OVERVIEW.md'
+
 const CORE_COLUMNS = ['ID', 'Rule', 'Status', 'Since', 'Changed by', 'Tests']
 const LOCATE_DIRS = ['apps', 'packages', 'e2e', 'scripts']
 const SKIP_DIRS = new Set([
@@ -230,6 +232,7 @@ export function parseStep(root, relFile) {
   const result = headerField(lines, 'Result')
   const core = headerField(lines, 'Core')
   const status = headerField(lines, 'Status')
+  const fixes = headerField(lines, 'Fixes')
   const step = {
     file: relFile,
     num,
@@ -246,6 +249,8 @@ export function parseStep(root, relFile) {
     status: 'planned',
     integratedOn: null,
     statusValid: true,
+    fixes: fixes ? listCell(fixes.value) : [],
+    fixesLine: fixes?.line ?? null,
     rids: [],
     rows: new Map(),
     tests: new Map(),
@@ -285,6 +290,18 @@ export function parseStep(root, relFile) {
     }
   })
   return step
+}
+
+// Issue ID -> its Issue cell, from the Issues table of the system overview.
+function parseIssues(root) {
+  const file = path.join(root, ISSUES_FILE)
+  const issues = new Map()
+  if (!fs.existsSync(file)) return issues
+  for (const line of readLines(file)) {
+    const cells = splitRow(line)
+    if (/^I-\d\d+$/.test(cells[0])) issues.set(cells[0], cells[3] ?? '')
+  }
+  return issues
 }
 
 function walk(dir, rel, out) {
@@ -444,6 +461,7 @@ export function loadModel(root) {
     rules,
     ruleById,
     unmapped: parseUnmapped(root),
+    issues: parseIssues(root),
     testDefs,
     locate,
     testFiles: scanTestFiles(root),

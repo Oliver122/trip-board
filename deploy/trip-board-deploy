@@ -6,7 +6,7 @@
 #   trip-board-deploy <sha>          or: SSH_ORIGINAL_COMMAND = "[trip-board-deploy ]<sha>"
 #   stdin: tar with compose.yaml and .env (at most 1 MB); empty stdin keeps the installed files
 #
-# Steps: login, pull, verify, migrate, install, start, prune. A failure names its step.
+# Steps: login, pull, verify, dump, migrate, install, start, prune. A failure names its step.
 # Before `start` a failure leaves /opt/trip-board and the running app as they were.
 set -eEuo pipefail
 
@@ -36,6 +36,7 @@ unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES DOCKER_HOST DOCKER_CON
 
 step=start-up
 tmp=
+partial=
 on_err() {
   echo "trip-board-deploy: step '$step' failed." >&2
 }
@@ -43,6 +44,9 @@ trap on_err ERR
 cleanup() {
   if [[ -n $tmp ]]; then
     rm -rf "$tmp"
+  fi
+  if [[ -n $partial ]]; then
+    rm -f "$partial"
   fi
 }
 trap cleanup EXIT
@@ -209,13 +213,49 @@ if [[ -z $have || $have != "$want" ]]; then
 fi
 
 compose=(docker compose -p trip-board)
+staged=("${compose[@]}" -f "$stage/compose.yaml" --project-directory "$stage"
+  --env-file "$stage/.env" --env-file "$stage/IMAGE_TAG")
 
-# 8. Migrate with the new image. This runs before anything in $dir changes.
+# 8. Dump the database before the migrations change it (R-69-01). The data lives in the volume,
+#    so only a server without that volume has nothing to dump. The name holds the commit that
+#    ran before; docs/SERVER_MOVE.md (section 8) describes the way back.
+step=dump
+dumps=$state/dumps
+volumes=$(docker volume ls -q)
+if grep -qxF trip-board_tripboard-postgres <<<"$volumes"; then
+  before=none
+  if [[ -f $dir/IMAGE_TAG && $(<"$dir/IMAGE_TAG") =~ ^IMAGE_TAG=([0-9a-f]{40})$ ]]; then
+    before=${BASH_REMATCH[1]}
+  fi
+  running=$("${staged[@]}" ps -q --status running postgres)
+  if [[ -z $running ]]; then
+    "${staged[@]}" up -d --wait postgres
+  fi
+  mkdir -p "$dumps"
+  chmod 0700 "$dumps"
+  # A deploy that was killed can leave one behind; the lock says nobody writes it now.
+  rm -f -- "$dumps"/.*.partial
+  name=$(date -u +%Y%m%dT%H%M%SZ)-$before.dump
+  partial=$dumps/.$name.partial
+  "${staged[@]}" exec -T postgres pg_dump -U tripboard -Fc tripboard </dev/null >"$partial"
+  if [[ ! -s $partial ]]; then
+    echo "trip-board-deploy: the dump is empty." >&2
+    false
+  fi
+  "${staged[@]}" exec -T postgres pg_restore --list <"$partial" >/dev/null
+  chmod 0600 "$partial"
+  mv -f "$partial" "$dumps/$name"
+  partial=
+  echo "trip-board-deploy: the database is saved in $dumps/$name."
+else
+  echo "trip-board-deploy: no database yet, nothing to dump."
+fi
+
+# 9. Migrate with the new image. This runs before anything in $dir changes.
 step=migrate
-"${compose[@]}" -f "$stage/compose.yaml" --project-directory "$stage" \
-  --env-file "$stage/.env" --env-file "$stage/IMAGE_TAG" run --rm migrate
+"${staged[@]}" run --rm migrate
 
-# 9. Install the three files. Each is written next to its target, then renamed.
+# 10. Install the three files. Each is written next to its target, then renamed.
 step=install
 mkdir -p "$dir"
 chmod 0755 "$dir"
@@ -226,12 +266,12 @@ mv -f "$dir/.compose.yaml.new" "$dir/compose.yaml"
 mv -f "$dir/.env.new" "$dir/.env"
 mv -f "$dir/.IMAGE_TAG.new" "$dir/IMAGE_TAG"
 
-# 10. Start.
+# 11. Start.
 step=start
 "${compose[@]}" -f "$dir/compose.yaml" --project-directory "$dir" \
   --env-file "$dir/.env" --env-file "$dir/IMAGE_TAG" up -d --remove-orphans
 
-# 11. Prune. The new version is running by now, so a failure here is reported but does not
+# 12. Prune. The new version is running by now, so a failure here is reported but does not
 #     fail the deploy: a red job would suggest the new version is not live. It only costs disk.
 prune() {
   local history=$state/deployed keep s repo tag ref
@@ -252,9 +292,19 @@ prune() {
     docker image rm "$ref" >/dev/null || return 1
   done < <(docker image ls --format '{{.Repository}}:{{.Tag}}') || return 1
 }
+# The names start with the UTC time, so the glob lists the oldest dump first (R-69-03).
+prune_dumps() {
+  local files=("$dumps"/*.dump)
+  if ((${#files[@]} > 5)); then
+    rm -f -- "${files[@]:0:${#files[@]}-5}" || return 1
+  fi
+}
 step=prune
-if ! prune; then
-  echo "trip-board-deploy: step 'prune' failed. The new version is running; old images stay." >&2
+pruned=1
+prune_dumps || pruned=0
+prune || pruned=0
+if ((pruned == 0)); then
+  echo "trip-board-deploy: step 'prune' failed. The new version is running; old images or dumps stay." >&2
 fi
 trap - ERR
 echo "trip-board-deploy: $sha is running."
