@@ -16,7 +16,7 @@ import { Button } from '../components/ui/button'
 import { Menu, MenuItem } from '../components/ui/menu'
 import { Select } from '../components/ui/select'
 import { useDataSaver } from '../lib/data-saver'
-import { onMembersRefresh } from '../live/bus'
+import { onMembersRefresh, reportRefetchFailed } from '../live/bus'
 import { useSession } from '../session'
 import { isAuth } from '../api/http'
 import { getTrip } from '../trips/client'
@@ -62,10 +62,14 @@ export function MembersDialog({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
+  // A live refetch keeps the dialog as it is, also an open confirmation.
+  const loaded = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
-    setStatus('loading')
-    setError('')
+    if (!loaded.current) {
+      setStatus('loading')
+      setError('')
+    }
     void (async () => {
       try {
         const trip = await getTrip(tripId, controller.signal)
@@ -79,6 +83,7 @@ export function MembersDialog({
         setRole(nextRole)
         setMembers(nextMembers)
         setInvites(nextInvites)
+        loaded.current = true
         setStatus('ready')
       } catch (caught) {
         if (controller.signal.aborted) return
@@ -87,7 +92,8 @@ export function MembersDialog({
           onCloseRef.current()
           return
         }
-        setStatus('error')
+        if (loaded.current) reportRefetchFailed(caught)
+        else setStatus('error')
       }
     })()
     return () => controller.abort()

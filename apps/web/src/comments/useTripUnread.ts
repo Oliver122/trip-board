@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getTrip } from '../trips/client'
+import { reportRefetchFailed } from '../live/bus'
 import { onCommentsChanged } from './bus'
 
 /**
@@ -24,7 +25,7 @@ export function useTripUnread(tripId: string | undefined): number {
           if (cancelled) return
           setState({ tripId, name: trip.name, total: trip.unreadComments })
         })
-        .catch(() => undefined)
+        .catch(reportRefetchFailed)
     }
     load()
     const stop = onCommentsChanged(load)
