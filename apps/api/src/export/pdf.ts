@@ -1,13 +1,17 @@
 import { spotFiltersActive, type PlanEntry, type Spot } from '@tripboard/shared'
 import PDFDocumentFactory from 'pdfkit'
 import { exportLabels, formatExportDate, type ExportLocale } from './labels.js'
+import {
+  pdfWriter,
+  printable,
+  type PdfDoc,
+  type PdfWriter,
+} from './pdf-text.js'
 import type { ExportData } from './store.js'
 
 type DaySpot = { spot: Spot; time: string | null }
 
 type DayBlock = { entry: PlanEntry; spots: DaySpot[] }
-
-type PdfDoc = PDFKit.PDFDocument
 
 export function renderPdf(data: ExportData): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -17,53 +21,50 @@ export function renderPdf(data: ExportData): Promise<Buffer> {
     const doc = new Factory({
       size: 'A4',
       margin: 48,
-      info: { Title: pdfSafe(data.trip.name) },
+      info: { Title: printable(data.trip.name) },
+      // Without this pdfkit starts with its built-in Helvetica.
+      font: null as unknown as string,
     })
     const chunks: Buffer[] = []
     doc.on('data', (chunk: Buffer) => chunks.push(chunk))
     doc.on('end', () => resolve(Buffer.concat(chunks)))
     doc.on('error', reject)
-    writePdf(doc, data)
+    writePdf(pdfWriter(doc), data)
     doc.end()
   })
 }
 
-function writePdf(doc: PdfDoc, data: ExportData): void {
+function writePdf(pdf: PdfWriter, data: ExportData): void {
   const labels = exportLabels(data.locale)
-  doc.font('Helvetica-Bold').fontSize(18).text(pdfSafe(data.trip.name))
-  doc.moveDown(0.3)
-  doc.font('Helvetica').fontSize(11)
+  pdf.bold(18, data.trip.name)
+  pdf.gap(0.3)
   const dates = dateLine(data, data.locale)
-  if (dates) doc.text(dates)
+  if (dates) pdf.regular(11, dates)
   if (data.members.length > 0) {
-    doc.text(
+    pdf.regular(
+      11,
       data.members
-        .map(
-          (member) => `${pdfSafe(member.name)} (${labels.role[member.role]})`,
-        )
+        .map((member) => `${member.name} (${labels.role[member.role]})`)
         .join(', '),
     )
   }
 
   const days = itineraryDays(data)
   if (days.length > 0) {
-    doc.moveDown(0.8)
-    doc.font('Helvetica-Bold').fontSize(14).text(labels.schedule)
+    pdf.gap(0.8)
+    pdf.bold(14, labels.schedule)
     for (const day of days) {
-      doc.moveDown(0.5)
-      doc
-        .font('Helvetica-Bold')
-        .fontSize(12)
-        .text(formatExportDate(day.date, data.locale))
-      for (const block of day.blocks) writeBlock(doc, block, labels.home)
+      pdf.gap(0.5)
+      pdf.bold(12, formatExportDate(day.date, data.locale))
+      for (const block of day.blocks) writeBlock(pdf, block, labels.home)
     }
   }
 
   const planned = new Set(data.visits.map((visit) => visit.spotId))
   const unscheduled = data.spots.filter((spot) => !planned.has(spot.id))
   if (unscheduled.length === 0) return
-  doc.moveDown(0.8)
-  doc.font('Helvetica-Bold').fontSize(14).text(labels.unscheduled)
+  pdf.gap(0.8)
+  pdf.bold(14, labels.unscheduled)
   // A spot with two kinds is listed once, under its primary kind (the first).
   const groups: { title: string; spots: Spot[] }[] = data.kinds.map((kind) => ({
     title: labels.kind(kind),
@@ -84,33 +85,31 @@ function writePdf(doc: PdfDoc, data: ExportData): void {
   )
   for (const group of groups) {
     if (group.spots.length === 0) continue
-    doc.moveDown(0.4)
-    doc.font('Helvetica-Bold').fontSize(12).text(pdfSafe(group.title))
-    for (const spot of group.spots) writeSpot(doc, spot, null)
+    pdf.gap(0.4)
+    pdf.bold(12, group.title)
+    for (const spot of group.spots) writeSpot(pdf, spot, null)
   }
 }
 
-function writeBlock(doc: PdfDoc, block: DayBlock, homeLabel: string): void {
-  doc.moveDown(0.3)
-  doc.font('Helvetica-Bold').fontSize(11).text(pdfSafe(block.entry.title))
-  doc.font('Helvetica').fontSize(10)
+function writeBlock(pdf: PdfWriter, block: DayBlock, homeLabel: string): void {
+  pdf.gap(0.3)
+  pdf.bold(11, block.entry.title)
   if (block.entry.type === 'single' && block.entry.startTime) {
-    doc.text(block.entry.startTime)
+    pdf.regular(10, block.entry.startTime)
   }
   if (block.entry.home) {
-    doc.text(`${homeLabel}: ${pdfSafe(block.entry.home.title)}`)
+    pdf.regular(10, `${homeLabel}: ${block.entry.home.title}`)
   }
-  if (block.entry.info) doc.text(pdfSafe(block.entry.info))
-  for (const item of block.spots) writeSpot(doc, item.spot, item.time)
+  if (block.entry.info) pdf.regular(10, block.entry.info)
+  for (const item of block.spots) writeSpot(pdf, item.spot, item.time)
 }
 
-function writeSpot(doc: PdfDoc, spot: Spot, time: string | null): void {
-  doc.moveDown(0.2)
-  doc.font('Helvetica-Bold').fontSize(11).text(pdfSafe(spot.title))
-  doc.font('Helvetica').fontSize(10)
-  if (time) doc.text(time)
-  if (spot.address) doc.text(pdfSafe(spot.address))
-  if (spot.info) doc.text(pdfSafe(spot.info))
+function writeSpot(pdf: PdfWriter, spot: Spot, time: string | null): void {
+  pdf.gap(0.2)
+  pdf.bold(11, spot.title)
+  if (time) pdf.regular(10, time)
+  if (spot.address) pdf.regular(10, spot.address)
+  if (spot.info) pdf.regular(10, spot.info)
 }
 
 function dateLine(data: ExportData, locale: ExportLocale): string | null {
@@ -170,34 +169,4 @@ function addDays(iso: string, days: number): string {
   const nextMonth = String(date.getUTCMonth() + 1).padStart(2, '0')
   const nextDay = String(date.getUTCDate()).padStart(2, '0')
   return `${date.getUTCFullYear()}-${nextMonth}-${nextDay}`
-}
-
-/** Helvetica is a WinAnsi font. Keep Latin-1 and map the rest. */
-function pdfSafe(value: string): string {
-  let out = ''
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0
-    if (char === '\n') {
-      out += '\n'
-      continue
-    }
-    if ((code >= 32 && code <= 126) || (code >= 160 && code <= 255)) {
-      out += char
-      continue
-    }
-    out += punctuation[char] ?? '?'
-  }
-  return out
-}
-
-const punctuation: Record<string, string> = {
-  '\u2013': '-',
-  '\u2014': '-',
-  '\u2018': "'",
-  '\u2019': "'",
-  '\u201c': '"',
-  '\u201d': '"',
-  '\u2026': '...',
-  '\u2022': '*',
-  '\u00a0': ' ',
 }
