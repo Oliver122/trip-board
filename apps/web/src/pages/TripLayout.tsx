@@ -10,6 +10,7 @@ import { cn } from '../lib/utils'
 import { MapView } from '../map/MapView'
 import { mapLandColor } from '../map/style'
 import { viewportStorageKey, type ViewportScope } from '../map/viewport'
+import { BigPicturesPart } from '../photobook/BigPicturesPart'
 import { usePhotoMap } from '../photobook/use-photo-map'
 import { useSession } from '../session'
 import { useDark } from '../theme'
@@ -108,9 +109,11 @@ function TripWorkspace() {
   // The photobook opens as the book at every width, the map on demand (R-56-07).
   const photoMap = usePhotoMap()
   const photoMapShown = photobook != null && photoMap.shown
+  // The big pictures: a map that fills the page below the toolbar (R-57-02).
+  const pictures = photobook != null && photoMap.pictures
   const mapHidden =
     photobook != null
-      ? !photoMapShown
+      ? !photoMapShown && !pictures
       : phone && (schedule != null || view === 'list')
   const routeScope: ViewportScope | null = settings
     ? null
@@ -125,6 +128,7 @@ function TripWorkspace() {
   // From then on it stays.
   const mapOpen = useRef(false)
   if (scene || !routeScope || photobook) mapOpen.current = true
+  const bookShown = photoMap.view === 'book'
   const land = mapLandColor(dark ? 'dark' : 'light')
   const frame = scene?.focus ?? null
 
@@ -140,15 +144,21 @@ function TripWorkspace() {
     <div
       className={cn(
         'relative flex min-h-0 flex-1 flex-col overflow-hidden',
-        schedule || photobook ? 'lg:flex-row' : 'sm:flex-row',
+        pictures ? null : schedule || photobook ? 'lg:flex-row' : 'sm:flex-row',
       )}
     >
       <div
         className={cn(
           'relative min-h-0 min-w-0 flex-1',
-          schedule || photobook ? 'order-2 min-h-[40vh]' : 'order-1',
+          pictures
+            ? 'order-2'
+            : schedule || photobook
+              ? 'order-2 min-h-[40vh]'
+              : 'order-1',
           // The lower half, from 1024 px the right 45 %.
-          photobook && 'sm:min-h-0 sm:flex-none sm:basis-1/2 lg:basis-[45%]',
+          photobook &&
+            !pictures &&
+            'sm:min-h-0 sm:flex-none sm:basis-1/2 lg:basis-[45%]',
           (settings || mapHidden) && 'invisible absolute inset-0 z-0 min-h-0',
           // Hidden, the photobook's map already has the area it opens in: it
           // fits its first view to that, and nothing resizes under a flight.
@@ -195,8 +205,27 @@ function TripWorkspace() {
             onPhotoMove={(id, lng, lat) =>
               handlersRef.current.onPhotoMove?.(id, lng, lat)
             }
+            bigPictures={
+              pictures
+                ? (map) => (
+                    <BigPicturesPart
+                      map={map}
+                      bbox={trip.region.bbox}
+                      scene={scene?.pictures ?? null}
+                      onOpen={(ids) => handlersRef.current.onPictures?.(ids)}
+                      onLoadAll={() => handlersRef.current.onLoadPictures?.()}
+                      onRetry={() => handlersRef.current.onRetryPictures?.()}
+                      onBack={() => handlersRef.current.onLeavePictures?.()}
+                    />
+                  )
+                : null
+            }
             hidden={settings != null || mapHidden}
-            onCancelLoad={() => setView('list', { replace: true })}
+            onCancelLoad={() =>
+              photobook
+                ? photoMap.setView('book')
+                : setView('list', { replace: true })
+            }
           />
         ) : null}
         <div
@@ -211,17 +240,20 @@ function TripWorkspace() {
           phone && photoMapShown && 'hidden',
           settings
             ? 'relative z-10 w-full flex-1 overflow-auto'
-            : phone
-              ? mapHidden
-                ? // No z-index on the photobook: its dialogs must cover the
-                  // map's controls and the floating button (R-56-13).
-                  cn('relative w-full flex-1', !photobook && 'z-10')
-                : 'w-full'
-              : photobook
-                ? 'relative order-1 w-full flex-1'
-                : schedule
-                  ? 'order-1 max-h-[50vh] w-full lg:max-h-none lg:w-[420px] lg:shrink-0'
-                  : 'order-2 w-full sm:w-[280px] sm:shrink-0 lg:w-[360px]',
+            : pictures
+              ? // Only the toolbar; no z-index, like the book below.
+                'relative order-1 w-full shrink-0'
+              : phone
+                ? mapHidden
+                  ? // No z-index on the photobook: its dialogs must cover the
+                    // map's controls and the floating button (R-56-13).
+                    cn('relative w-full flex-1', !photobook && 'z-10')
+                  : 'w-full'
+                : photobook
+                  ? 'relative order-1 w-full flex-1'
+                  : schedule
+                    ? 'order-1 max-h-[50vh] w-full lg:max-h-none lg:w-[420px] lg:shrink-0'
+                    : 'order-2 w-full sm:w-[280px] sm:shrink-0 lg:w-[360px]',
         )}
       >
         <Outlet />
@@ -235,16 +267,14 @@ function TripWorkspace() {
             // Centred above the map's attribution, clear of the zoom and locate buttons on the right (R-55 B10).
             'fixed left-1/2 -translate-x-1/2 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-foreground shadow-panel',
           )}
-          onClick={() => photoMap.setOpen(!photoMap.requested)}
+          onClick={() => photoMap.setView(bookShown ? 'map' : 'book')}
         >
-          {photoMap.requested ? (
+          {!bookShown ? (
             <ImageIcon aria-hidden="true" className="size-4" />
           ) : (
             <MapIcon aria-hidden="true" className="size-4" />
           )}
-          {photoMap.requested
-            ? t('photobook.toggleBook')
-            : t('photobook.toggleMap')}
+          {!bookShown ? t('photobook.toggleBook') : t('photobook.toggleMap')}
         </button>
       ) : null}
     </div>

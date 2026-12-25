@@ -74,6 +74,7 @@ function Host({ enabled = true }: { enabled?: boolean }) {
         currentDay={null}
         onDay={() => undefined}
         uploads={uploads}
+        pictures={{ open: false, onToggle: () => undefined }}
         map={null}
       />
       <UploadDialog uploads={uploads} />

@@ -1303,6 +1303,17 @@
       "editCaption": "Bildunterschrift bearbeiten",
       "addCaption": "Bildunterschrift hinzufügen",
       "save": "Speichern"
+    },
+    "pictures": {
+      "toggle": "Große Bilder",
+      "showAll": "Alle Fotos zeigen",
+      "unplaced_one": "{{count}} Foto ohne Ort wird nicht angezeigt",
+      "unplaced_other": "{{count}} Fotos ohne Ort werden nicht angezeigt",
+      "empty": "Noch keine Fotos auf der Karte",
+      "back": "Zurück zum Buch",
+      "stack_one": "{{count}} Foto, {{place}}",
+      "stack_other": "{{count}} Fotos, {{place}}",
+      "error": "Die großen Bilder konnten nicht geladen werden."
     }
   },
   "mentions": {

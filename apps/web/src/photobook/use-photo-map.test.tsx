@@ -24,10 +24,10 @@ describe('usePhotoMap (R-56-07, R-56-08)', () => {
     scene.placing = false
     const { result } = render('/photos?lang=de')
     expect(result.current.map.shown).toBe(false)
-    act(() => result.current.map.setOpen(true))
+    act(() => result.current.map.setView('map'))
     expect(result.current.map.shown).toBe(true)
     expect(result.current.location.search).toBe('?lang=de&view=map')
-    act(() => result.current.map.setOpen(false))
+    act(() => result.current.map.setView('book'))
     expect(result.current.location.search).toBe('?lang=de')
   })
 
@@ -35,6 +35,20 @@ describe('usePhotoMap (R-56-07, R-56-08)', () => {
     scene.placing = true
     const { result } = render('/photos')
     expect(result.current.map.shown).toBe(true)
-    expect(result.current.map.requested).toBe(false)
+    expect(result.current.map.view).toBe('book')
+  })
+
+  // T-57-03 (R-57-01: ?view=pictures)
+  it('R-57-01 opens the big pictures instead of the map, and the book for an unknown view', () => {
+    scene.placing = false
+    const { result } = render('/photos?view=map')
+    act(() => result.current.map.setView('pictures'))
+    expect(result.current.location.search).toBe('?view=pictures')
+    expect(result.current.map).toMatchObject({ pictures: true, shown: false })
+    expect(render('/photos?view=list').result.current.map).toMatchObject({
+      view: 'book',
+      pictures: false,
+      shown: false,
+    })
   })
 })

@@ -52,6 +52,8 @@ export function Cover({
           data-testid="cover-photo"
           src={imageSrc(photo.url)}
           alt=""
+          // Not requested while the book is hidden (R-57-13).
+          loading="lazy"
           draggable={false}
           className="mb-6 block aspect-[16/9] max-h-[50vh] w-full rounded-card object-cover"
         />
