@@ -169,6 +169,9 @@ The category chips are the trip's own spot kinds (any number can be on), followe
  ▼/▶ bucket (expand/collapse)   ● single entry
 ```
 
+- While the trip is running, a *Today* block (`--card` background) sits above the entries: heading “Today · Tue 14 Apr”, the home, the numbered stops with time and info, then *Any day*. Today's day header carries the word *Today* in an outlined pill (step 82).
+- Each visit row ends with a 44 × 44 px *Open in Google Maps* button, before the ⋯ menu (step 82).
+
 ### 3.5 Members & invite dialog
 
 ```
