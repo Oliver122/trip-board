@@ -76,6 +76,7 @@ flowchart LR
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
     S70["70 Typing a date in the schedule dialog gives the right date"]
+    S71["71 Live updates recover after a short connection loss"]
     S72["72 The filtered board list stays current and correct"]
     S73["73 A page part that fails to load no longer blanks the app"]
     S74["74 Make room in the first page load again"]
@@ -251,6 +252,11 @@ flowchart LR
     S50 --> S69
     S11 --> S70
     S64 --> S70
+    S19 --> S71
+    S24 --> S71
+    S47 --> S71
+    S53 --> S71
+    S60 --> S71
     S09 --> S72
     S19 --> S72
     S38 --> S72
@@ -378,6 +384,7 @@ flowchart LR
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
 | 70 | [Typing a date in the schedule dialog gives the right date](./70-typed-dates-in-the-schedule.md) | integrated 2026-12-23 | C-PLAN-11 | On a browser that shows dates as TT.MM.JJJJ, open *+ Bucket*, type 05042026 into *Start date*: the field shows 05.04.2026 and the saved bucket starts on 5 April. |
+| 71 | [Live updates recover after a short connection loss](./71-live-updates-recover.md) | integrated 2026-12-25 | C-LIVE-07, C-LIVE-08, C-LIVE-14, C-LIVE-17, C-LIVE-18 | With a board open, stop the network for 10 s while someone else adds a spot and a comment, then restore it: both appear within a few seconds, and the next change arrives in about a second again. |
 | 72 | [The filtered board list stays current and correct](./72-filtered-board-stays-current.md) | integrated 2026-12-23 | C-LIST-07, C-LIST-15, C-LIVE-14 | Sort the board by A–Z, let another member add a spot: it appears in the right place in list and map within about a second. |
 | 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
 | 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
@@ -723,18 +730,18 @@ Source: [core/live.md](./core/live.md)
 | C-LIVE-04 | Notifications exist for the resources `spot`, `image`, `plan`, `home`, `member`, `trip`, `comment`, `kind` and `vote`, and an import sends a single `spot.import` notification; marking comments as read sends none. | active | 19 | 23, 24, 28, 83 | T-19-02, T-23-09, T-24-09, T-28-10, T-83-04 | `apps/api/src/comments/live.test.ts`, `apps/api/src/kinds/kinds.test.ts`, `apps/api/src/live/live.test.ts`, `apps/api/src/spots/import.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 | C-LIVE-05 | Deleting a trip closes every stream of that trip, and removing a member or a member leaving closes that user's stream after the others get a `member` event. | active | 19 | — | T-19-03 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-06 | A comment line is sent every 25 s so proxies keep the stream open, the response sets `X-Accel-Buffering: no` and `cache-control: no-cache, no-transform`, and the heartbeat also closes the stream when its session has ended or expired. | active | 19 | — | T-19-04 | `apps/api/src/live/live.test.ts` |
-| C-LIVE-07 | A user may have at most 5 open streams per API process (the sixth is 429), and the route (matched as a route, not by the text of the URL) is excluded from the normal request-rate limit. | active | 19 | 63 | T-19-04, T-63-01 | `apps/api/src/http/request-limits.test.ts`, `apps/api/src/live/live.test.ts` |
-| C-LIVE-08 | Events carry an `id` but are not replayed: a reconnect with `Last-Event-ID` gets `event: resync` so the client refetches everything once. | active | 19 | — | T-19-05 | `apps/api/src/live/live.test.ts` |
+| C-LIVE-07 | A user may have at most 5 open streams per API process (the sixth is 429), and the route (matched as a route, not by the text of the URL) is excluded from the normal request-rate limit. | active | 19 | 63, 71 | T-19-04, T-63-01, T-71-05 | `apps/api/src/http/request-limits.test.ts`, `apps/api/src/live/live.test.ts` |
+| C-LIVE-08 | Events carry an `id` but are not replayed: every successful reopen of the stream after a failure makes the client refetch everything once, whether or not the API sent `event: resync` (it does for a reconnect with `Last-Event-ID`). | active | 19 | 71 | T-19-05, T-71-01, T-71-03 | `apps/api/src/live/live.test.ts`, `apps/web/src/live/recovery.test.tsx`, `e2e/live.spec.ts` |
 | C-LIVE-09 | If the `LISTEN` connection drops, the API reconnects with backoff (200 ms doubling to 10 s), logs "trip events listener reconnecting" and sends `resync` to all its streams. | active | 19 | — | T-19-05 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-10 | `GET /admin/streams` (admin only) returns the current number of open streams on the process, which the admin dashboard shows. | active | 19 | — | — | — |
 | C-LIVE-11 | The README documents the route, the reverse-proxy settings (no buffering, read timeout of at least 10 minutes) and the polling fallback. | active | 19 | — | — | — |
 | C-LIVE-12 | `useTripEvents(tripId)` opens one `EventSource` per open trip tab (board and schedule share it) and closes it on leave. | active | 19 | — | T-19-08 | `e2e/live.spec.ts` |
 | C-LIVE-13 | Every write sends an `X-Client-Id` header (random per tab) and the tab ignores events with its own client id, because it already shows its own change. | active | 19 | — | T-19-07 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts` |
-| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28, 72 | T-19-07, T-19-08, T-19-09, T-28-15, T-72-01 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts`, `e2e/filtered-list.spec.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
+| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28, 71, 72 | T-19-07, T-19-08, T-19-09, T-28-15, T-71-02, T-71-03, T-72-01 | `apps/web/src/api/write.test.ts`, `apps/web/src/comments/SpotDiscussion.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/images/keep-urls.test.ts`, `apps/web/src/live/events.test.ts`, `apps/web/src/live/recovery.test.tsx`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.filtered.test.tsx`, `e2e/filtered-list.spec.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
 | C-LIVE-15 | A spot whose panel is open with unsaved changes keeps the user's draft and shows a banner "Aiko changed this spot — reload their version / keep editing", while a panel without unsaved changes just updates. | active | 19 | — | T-19-10 | `e2e/live.spec.ts` |
 | C-LIVE-16 | A spot or entry deleted by someone else closes its open panel or dialog with an info toast "Deleted by Aiko". | active | 19 | — | T-19-11 | `e2e/live.spec.ts` |
-| C-LIVE-17 | If the stream fails 3 times in a row the client falls back to polling every 15 s and shows an error toast only if polling fails too. | active | 19 | — | T-19-12 | `e2e/live.spec.ts` |
-| C-LIVE-18 | When the tab has been hidden for more than 5 minutes the stream is closed, and on return the client does one full refetch and reconnects. | active | 19 | — | — | — |
+| C-LIVE-17 | If the stream fails 3 times in a row the client falls back to polling every 15 s and keeps trying to reopen the stream after 1 s, doubling to 30 s, and at once on the browser's `online` event; when the stream opens, polling stops. | active | 19 | 71 | T-19-12, T-71-01, T-71-02, T-71-03, T-71-04 | `apps/web/src/comments/SpotDiscussion.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/images/keep-urls.test.ts`, `apps/web/src/live/recovery.test.tsx`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.filtered.test.tsx`, `apps/web/src/pages/TripLayout.live.test.tsx`, `e2e/live.spec.ts` |
+| C-LIVE-18 | While the tab is hidden, neither polls nor reconnects run; an open stream stays open. | active | 19 | 71 | T-71-01 | `apps/web/src/live/recovery.test.tsx` |
 | C-LIVE-19 | `PATCH` and `DELETE` of a spot, a plan entry and a trip accept the `updatedAt` the client last saw (`If-Unmodified-Since` header or `expectedUpdatedAt` field, invalid value 400) and answer 409 with the current version and who changed it when the row changed since. | active | 19 | 26 | T-19-06, T-75-04 | `apps/api/src/live/live.test.ts`, `apps/api/src/trips/trips.test.ts` |
 | C-LIVE-20 | Requests without the check (old tabs, API clients) and reordering inside a bucket are last-write-wins, and other users see the new order through the event. | active | 19 | — | T-19-06, T-19-09 | `apps/api/src/live/live.test.ts`, `e2e/live.spec.ts` |
 | C-LIVE-21 | On a 409 the client shows a conflict dialog naming who changed it with their values against the user's for the differing fields, and the user picks "use mine" (resend without the check) or "use theirs". | active | 19 | 26 | T-19-10 | `e2e/live.spec.ts` |
@@ -987,13 +994,13 @@ Source: [core/trips.md](./core/trips.md)
 | import | 19 | 19 | 0 | 0 |
 | kinds | 25 | 25 | 0 | 0 |
 | list | 16 | 16 | 0 | 0 |
-| live | 21 | 21 | 0 | 3 |
+| live | 21 | 21 | 0 | 2 |
 | map | 22 | 22 | 0 | 0 |
 | members | 22 | 22 | 0 | 0 |
 | ops | 79 | 78 | 1 | 0 |
 | planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 458 | 456 | 2 | 5 |
+| **Total** | 458 | 456 | 2 | 4 |
 
 T-IDs in core rules not located (non-manual): **0**

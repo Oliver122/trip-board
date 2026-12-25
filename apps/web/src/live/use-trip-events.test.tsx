@@ -12,7 +12,7 @@ vi.mock('../plan/client', () => ({
   listPlan: (...args: unknown[]) => listPlan(...args),
 }))
 vi.mock('../trips/client', () => ({ getTrip: () => Promise.resolve({}) }))
-vi.mock('../kinds/store', () => ({ reloadKinds: () => Promise.resolve() }))
+vi.mock('../kinds/store', () => ({ reloadKinds: () => Promise.resolve(true) }))
 
 class FakeEventSource {
   static instances: FakeEventSource[] = []
@@ -73,6 +73,7 @@ const refreshSpies = () => ({
   onNotices: vi.fn(),
   onLostAccess: vi.fn(),
   onPollError: vi.fn(),
+  onRecovered: vi.fn(),
 })
 
 describe('live change events', () => {
