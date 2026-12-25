@@ -3,8 +3,8 @@
 **Goal:** A trip opened before on this device can be read without a connection: its schedule, addresses and notes.
 **Depends on:** 11, 12, 33, 38, 58
 **Result:** Open a trip on the phone, turn on flight mode, close and reopen the app: the schedule with addresses is there, marked with the time it was saved.
-**Core:** —
-**Status:** planned
+**Core:** C-APP-33, C-APP-46
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: A saved copy of the trips opened on this device, read-only, for the Schedule tab and the spot list; the app files needed to start.
