@@ -205,12 +205,16 @@ test.describe('without a connection', () => {
     baseURL,
   }) => {
     const { tripId, spotId } = await openPlannedTrip(page)
+    // From the web origin: the API refuses the preview's as a foreign one.
+    const owner = await page.context().newPage()
+    await owner.goto('/login')
     const invite = await api<{ code: string }>(
-      page,
+      owner,
       'POST',
       `/api/trips/${tripId}/invites`,
       { data: { role: 'planner' } },
     )
+    await owner.close()
     await stopServer()
     await page.reload()
     await expect(page.getByTestId('offline-banner')).toBeVisible()
