@@ -26,7 +26,10 @@ Tested: the tree of commit `891b2a5`. The run began seconds before that commit, 
 | T-74-06 | unit | pass | `scripts/test-changed.test.mjs` |
 
 ## Failures
-None.
+None in the local checks. The first CI run of the pull request (51701951284, 2026-12-25) found four, fixed since:
+- T-18-13: a board file that came after the map let the map open on the region and then jump to the spots, or stay on the region when it came after the map had loaded. The map now opens on the trip's spots; a second T-74-04 test holds the board file back and proves it.
+- T-74-04 on Firefox: the test waited for `load`, which Firefox fires only after the held file. It now waits for `domcontentloaded`.
+- T-15-06 and T-11-09: the pins and day cards on the map can now show before the panel, so a title matched twice. The tests name the list card and the visit row.
 
 ## Global DoD (G-1..G-10)
 - G-1: gap — the CI tests have no result in this report.

@@ -66,6 +66,7 @@ const spotFitMaxZoom = 15
 export function TripMap({
   bbox,
   spots,
+  openingSpots = spots,
   selectedId,
   hoverId,
   onSelect,
@@ -92,6 +93,11 @@ export function TripMap({
 }: {
   bbox: LngLatBounds
   spots: MapSpot[]
+  /**
+   * The trip's spots for the first view when the page's file is still loading
+   * and has painted no pins yet (R-74-04), so the map never opens on the region.
+   */
+  openingSpots?: { lat: number; lng: number }[]
   selectedId: string | null
   hoverId: string | null
   onSelect: (id: string) => void
@@ -258,6 +264,7 @@ export function TripMap({
     () =>
       (viewportScope === 'schedule' ? focus?.bounds : null) ??
       boundsForPoints(spots) ??
+      boundsForPoints(openingSpots) ??
       bbox,
   )
   const flyRef = useRef(flyTo)

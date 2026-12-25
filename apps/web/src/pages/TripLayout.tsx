@@ -98,7 +98,7 @@ export function TripLayout() {
 
 function TripWorkspace() {
   const { t } = useTranslation()
-  const { trip, scene, handlersRef, accessLost } = useTripData()
+  const { trip, spots, scene, handlersRef, accessLost } = useTripData()
   const schedule = useMatch('/trips/:id/schedule')
   const photobook = useMatch('/trips/:id/photos')
   const settings = useMatch('/trips/:id/settings')
@@ -156,6 +156,7 @@ function TripWorkspace() {
           key={trip.id}
           bbox={trip.region.bbox}
           spots={scene?.spots ?? []}
+          openingSpots={spots}
           selectedId={scene?.selectedId ?? null}
           hoverId={scene?.hoverId ?? null}
           placing={scene?.placing ?? false}
