@@ -170,6 +170,109 @@ test('T-19-12 a blocked event stream still picks up changes by polling', async (
   await close()
 })
 
+test('T-71-03 after an outage the missed spot and comment appear and updates are live again', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const { owner, guest, tripId, close } = await pair(browser, page)
+  const openId = await createSpot(owner, tripId, 'Open spot', 35.68, 139.76)
+  const events = `**/api/trips/${tripId}/events*`
+  let failures = 0
+  await owner.route(events, async (route) => {
+    failures += 1
+    await route.abort()
+  })
+  let planReads = 0
+  owner.on('request', (request) => {
+    if (request.url().endsWith(`/api/trips/${tripId}/plan`)) planReads += 1
+  })
+  await owner.goto(`/trips/${tripId}`)
+  await owner.getByTestId(`card-${openId}`).click()
+  await expect(owner.getByTestId('discussion-empty')).toBeVisible()
+  await expect
+    .poll(() => failures, { timeout: 20_000 })
+    .toBeGreaterThanOrEqual(3)
+
+  const missedId = await createSpot(guest, tripId, 'Missed', 35.66, 139.7)
+  await api(guest, 'POST', `/api/spots/${openId}/comments`, {
+    data: { body: 'Written during the outage' },
+  })
+  const reopened = owner.waitForResponse(
+    (response) => response.url().endsWith('/events') && response.ok(),
+    { timeout: 40_000 },
+  )
+  await owner.unroute(events)
+  await reopened
+  await expect(owner.getByTestId(`card-${missedId}`)).toBeVisible()
+  await expect(owner.getByTestId('discussion')).toContainText(
+    'Written during the outage',
+  )
+
+  // A poll reads the plan every 15 s; with the stream open none follows.
+  await owner.waitForTimeout(1_000)
+  const readsBefore = planReads
+  await owner.waitForTimeout(16_000)
+  expect(planReads).toBe(readsBefore)
+  const nextId = await createSpot(guest, tripId, 'Live again', 35.67, 139.72)
+  await expect(owner.getByTestId(`card-${nextId}`)).toBeVisible({
+    timeout: 3_000,
+  })
+  await close()
+})
+
+test('T-71-04 an outage shows one error message and keeps an open draft', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const { owner, tripId, close } = await pair(browser, page)
+  const spotId = await createSpot(owner, tripId, 'Shared spot', 35.68, 139.76)
+  let failures = 0
+  await owner.route(`**/api/trips/${tripId}/events*`, async (route) => {
+    failures += 1
+    await route.abort()
+  })
+  await owner.goto(`/trips/${tripId}`)
+  await owner.getByTestId(`card-${spotId}`).click()
+  await titleField(owner).fill('My draft')
+  await expect
+    .poll(() => failures, { timeout: 20_000 })
+    .toBeGreaterThanOrEqual(3)
+  await owner.evaluate(() => {
+    const seen = window as unknown as { toasts: number }
+    seen.toasts = 0
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && node.matches('[data-testid="toast"]'))
+            seen.toasts += 1
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+
+  let failedPolls = 0
+  await owner.route('**/api/**', async (route) => {
+    if (route.request().url().endsWith(`/api/trips/${tripId}/plan`)) {
+      failedPolls += 1
+    }
+    await route.abort()
+  })
+  await expect(owner.getByTestId('toast')).toHaveText('Could not load spots.', {
+    timeout: 20_000,
+  })
+  await expect.poll(() => failedPolls, { timeout: 40_000 }).toBe(3)
+  await owner.waitForTimeout(1_000)
+  expect(
+    await owner.evaluate(
+      () => (window as unknown as { toasts: number }).toasts,
+    ),
+  ).toBe(1)
+  await expect(titleField(owner)).toHaveValue('My draft')
+  await close()
+})
+
 async function pair(
   browser: {
     newContext: () => Promise<{

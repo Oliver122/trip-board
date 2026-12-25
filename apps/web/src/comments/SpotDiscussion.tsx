@@ -13,6 +13,7 @@ import { useDataSaver } from '../lib/data-saver'
 import { useSession } from '../session'
 import { cn } from '../lib/utils'
 import { CommentBody } from './body'
+import { reportRefetchFailed } from '../live/bus'
 import { emitCommentsChanged, onCommentsChanged } from './bus'
 import { MentionField } from './MentionField'
 import {
@@ -87,15 +88,17 @@ export function SpotDiscussion({
         if (controller.signal.aborted) return
         if (isAuth(error)) return
         setLoadFailed(true)
+        if (loadedOnce.current) reportRefetchFailed(error)
       })
     return () => controller.abort()
   }, [spotId, reloadToken])
 
-  // Other tabs and other people: refetch when this spot changes.
+  // Other tabs and other people: refetch when this spot, or all of them, changed.
   useEffect(
     () =>
       onCommentsChanged((changed) => {
-        if (changed === spotId) setReloadToken((value) => value + 1)
+        if (changed === null || changed === spotId)
+          setReloadToken((value) => value + 1)
       }),
     [spotId],
   )

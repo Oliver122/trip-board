@@ -76,6 +76,24 @@ describe('Gallery errors', () => {
     expect(screen.queryByText('Could not upload the image.')).toBeNull()
   })
 
+  it('T-71-02 a refetch keeps the gallery on screen, also when it fails', async () => {
+    vi.mocked(listImages).mockResolvedValue({
+      images: [image],
+      uploadsEnabled: true,
+    })
+    const page = render(<Gallery spotId={image.spotId} canEdit />)
+    const remove = await screen.findByRole('button', { name: 'Delete image' })
+
+    vi.mocked(listImages).mockRejectedValue(new Error('500'))
+    await act(async () => {
+      page.rerender(<Gallery spotId={image.spotId} canEdit revision={1} />)
+      expect(remove).toBeInTheDocument()
+    })
+    expect(listImages).toHaveBeenCalledTimes(2)
+    expect(remove).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('T-55-09 B3 a failed delete says the photo could not be deleted and keeps the photo (de)', async () => {
     await i18n.changeLanguage('de')
     vi.mocked(listImages).mockResolvedValue({
