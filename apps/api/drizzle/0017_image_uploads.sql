@@ -1,4 +1,4 @@
--- Trip Board migration 0016_image_uploads. The files of a photo are recorded
+-- Trip Board migration 0017_image_uploads. The files of a photo are recorded
 -- before they are sent to the storage (R-87-03), so an interrupted upload leaves
 -- no unknown file behind, step 87.
 

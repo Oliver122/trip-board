@@ -89,6 +89,8 @@ describe('error shape and params', () => {
         'GET /spots/:id',
         'PATCH /spots/:id',
         'DELETE /spots/:id',
+        'PUT /spots/:id/vote',
+        'DELETE /spots/:id/vote',
         'GET /spots/:id/images',
         'POST /spots/:id/images',
         'GET /spots/:id/comments',

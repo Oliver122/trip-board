@@ -38,5 +38,5 @@ None.
 - G-6: ok: no new UI.
 - G-7: ok: no new data view.
 - G-8: ok: `README.md` and `docs/database/DATABASE.md` are updated on the branch.
-- G-9: ok: migration `0016_image_uploads.sql`, and `checks.sql` passes.
+- G-9: ok: migration `0017_image_uploads.sql`, and `checks.sql` passes.
 - G-10: ok: no new user write action; `image.upload` is still recorded (checked by T-87-02).

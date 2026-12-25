@@ -717,6 +717,30 @@ export const spotCommentReads = pgTable(
   ],
 )
 
+export const spotVotes = pgTable(
+  'spot_votes',
+  {
+    tripId: uuid('trip_id').notNull(),
+    spotId: uuid('spot_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spotId, table.userId] }),
+    foreignKey({
+      columns: [table.tripId, table.spotId],
+      foreignColumns: [spots.tripId, spots.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tripId, table.userId],
+      foreignColumns: [tripMembers.tripId, tripMembers.userId],
+    }).onDelete('cascade'),
+    index('spot_votes_member_idx').on(table.tripId, table.userId),
+  ],
+)
+
 export const blobDeletions = pgTable('blob_deletions', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   storageKey: text('storage_key').notNull(),

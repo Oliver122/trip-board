@@ -19,7 +19,7 @@ The platform admin area at `/admin` (only for users whose `app_role` is `admin`)
 | C-ADMIN-06 | `PATCH /admin/users/:id/quota {maxImages?, maxBytes?, maxFileBytes?, reset?, reason?}` sets or clears a per-user storage override (the "Extend storage" action); values below current usage only block new uploads, nothing is deleted, and the UI warns about it. `maxFileBytes` takes whole bytes from 1 to 50 MiB (else 400 naming the field), `reset: true` clears all three overrides, and the audit row's `before` / `after` contain `maxFileBytes`; `GET /admin/users/:id` returns `maxFileBytes` and whether it is an override. The dialog has a *Max file size (MB)* field (1–50, prefilled with the effective value; out of range disables *Save* with “Between 1 and 50 MB”) that *Reset to default* also resets. <!-- R-16-06, R-43-05, R-43-07 --> | active | 16 | 43 | T-16-04, T-16-05, T-16-13, T-43-02, T-43-04, T-43-12, T-43-13 |
 | C-ADMIN-07 | Suspending a user (`POST /admin/users/:id/suspend {reason}`, reason required) logs them out at once and blocks login with "Your account is suspended: <reason>", `unsuspend` reverses it, and an admin cannot suspend themselves (400). <!-- R-16-07 --> | active | 16 | — | T-16-06, T-16-07 |
 | C-ADMIN-08 | `PATCH /admin/users/:id/role` makes or removes an admin, and the last remaining admin cannot be demoted or suspended (409). <!-- R-16-08 --> | active | 16 | — | T-16-07 |
-| C-ADMIN-09 | `POST /admin/users/:id/logout-all` deletes all sessions of a user. <!-- R-16-09 --> | active | 16 | — | — |
+| C-ADMIN-09 | `POST /admin/users/:id/logout-all` deletes all sessions of a user. <!-- R-16-09 --> | active | 16 | — | T-75-05 |
 | C-ADMIN-10 | The trips table (`GET /admin/trips`) supports search and sorting, and the trip detail shows members, counts, storage, the last 20 actions, a 30-day activity sparkline and the effective kind limit; admins see trip metadata and activity but not spot content unless they are members (`GET /trips/:id/spots` stays 404). <!-- R-16-14, R-17-07, R-29-07 --> | active | 16 | 17, 29 | T-16-12, T-29-06 |
 
 ## Storage quota requests
@@ -75,7 +75,6 @@ The platform admin area at `/admin` (only for users whose `app_role` is `admin`)
 
 ## Known gaps
 
-- C-ADMIN-09: no test proves "log out everywhere" (R-16-09).
 - C-ADMIN-13: no test proves that a new storage request is posted to the webhook (R-17-10); T-17-09 covers capacity warnings only.
 - C-ADMIN-17: the Spot kinds dialog request UI is covered only by the e2e T-29-11; no unit test for the pending and decision texts (R-29-11).
 - C-ADMIN-20: R-04-09 asks that every write records an event, but marking comments as read (R-24-23) is an intended exception and nothing enforces the rule except per-feature tests.
