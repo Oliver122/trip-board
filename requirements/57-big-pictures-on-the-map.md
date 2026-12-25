@@ -3,8 +3,8 @@
 **Goal:** a *Big pictures* mode of the photobook shows the trip's photos as large pictures at their places on a map that fills the page, with photos of the same place as one stack, so the whole trip can be seen zoomed out.
 **Depends on:** 47, 56, 73, 74
 **Result:** open *Japan 2026* → *Photobook* → *Big pictures*: the map fills the page below the toolbar and shows every placed photo as a picture up to 220 px wide, uncropped and without overlaps. Photos close together are one stack with their number on it. Zooming in splits the stack, and a click on it opens its photos full-screen, “1 / 3”.
-**Core:** —
-**Status:** planned
+**Core:** C-APP-25, C-APP-44, C-IMG-28, C-IMG-29, C-IMG-30, C-IMG-35, C-MAP-03, C-MAP-21, C-MAP-23, C-OPS-17
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: a third view of `/trips/:id/photos` next to the book and the book with map; picture cards and stacks on the shared map; fitting the map to all photos; opening a photo or a stack in the viewer; low-data behavior of the mode.
