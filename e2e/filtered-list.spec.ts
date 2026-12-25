@@ -52,7 +52,11 @@ test('T-72-01 sorted and filtered boards follow added, renamed and deleted spots
   await expect(page.getByTestId(`pin-${banana}`)).toBeVisible()
   const hash = await page.evaluate(() => location.hash)
 
-  const added = await createSpot(guest, tripId, 'Cherry', 138, [kindId('food')])
+  // Only pins inside the visible map are drawn, and the guest's map is fitted
+  // closely around Daikon, so Cherry has to be near it to be in both views.
+  const added = await createSpot(guest, tripId, 'Cherry', 136.94, [
+    kindId('food'),
+  ])
   await expect.poll(() => cards(page)).toEqual([banana, added, daikon])
   await expect.poll(() => cards(guest)).toEqual([added, daikon])
   await expect(page.getByTestId(`pin-${added}`)).toBeVisible()
