@@ -135,6 +135,8 @@ const contract: Entry[] = [
   { route: 'GET /spots/:id', reply: s(spotDetailSchema) },
   { route: 'PATCH /spots/:id', reply: s(spotSchema) },
   { route: 'DELETE /spots/:id', reply: 'empty' },
+  { route: 'PUT /spots/:id/vote', reply: 'empty' },
+  { route: 'DELETE /spots/:id/vote', reply: 'empty' },
   { route: 'GET /spots/:id/comments', reply: s(commentListSchema) },
   { route: 'POST /spots/:id/comments', reply: s(commentSchema) },
   { route: 'PATCH /comments/:id', reply: s(commentSchema) },
@@ -636,7 +638,23 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       { spotId: importedId },
       201,
     )
+    await ok(
+      'PUT /spots/:id/vote',
+      'PUT',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /spots/:id', 'GET', `/spots/${spotId}`, owner)
+    await ok(
+      'DELETE /spots/:id/vote',
+      'DELETE',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /trips/:id/plan', 'GET', `/trips/${tripId}/plan`, owner)
     await ok('PATCH /plan/:id', 'PATCH', `/plan/${entryId}`, owner, {
       title: 'Temples and markets',

@@ -1,5 +1,5 @@
 import type { Spot } from '@tripboard/shared'
-import { Calendar, House, MapPin, MessageSquare } from 'lucide-react'
+import { Calendar, Heart, House, MapPin, MessageSquare } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
@@ -88,6 +88,7 @@ export function SpotCard({
             {cardSubtitle(t, spot, locale)}
           </span>
         </span>
+        <VoteMark count={spot.voteCount} own={spot.voted} />
         <CommentMark count={spot.commentCount} unread={spot.unreadComments} />
         <CategoryMark
           category={category}
@@ -113,6 +114,27 @@ export function SpotCard({
         </a>
       ) : null}
     </li>
+  )
+}
+
+/** How many members want to go; the reader's own vote fills the heart (R-83-05). */
+function VoteMark({ count, own }: { count: number; own: boolean }) {
+  const { t } = useTranslation()
+  if (count === 0) return null
+  return (
+    <span
+      role="img"
+      aria-label={t('votes.count', { count })}
+      data-testid="vote-mark"
+      className="inline-flex items-center gap-1 self-center pr-2 text-sm text-muted"
+    >
+      <Heart
+        aria-hidden="true"
+        className="size-4"
+        fill={own ? 'currentColor' : 'none'}
+      />
+      <span aria-hidden="true">{count}</span>
+    </span>
   )
 }
 

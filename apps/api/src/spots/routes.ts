@@ -7,7 +7,7 @@ import {
   spotListSchema,
   strictSpotListQuery,
 } from '@tripboard/shared'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
 import { originAllowed, requireUser } from '../auth/require-user.js'
 import type { AppConfig } from '../config.js'
@@ -23,6 +23,7 @@ import {
   listSpots,
   updateSpot,
 } from './store.js'
+import { listVoters, setVote } from './votes.js'
 import { sendError } from '../http/errors.js'
 import { idParams, parseParams } from '../http/params.js'
 import { secureCookies } from '../auth/cookies.js'
@@ -128,8 +129,11 @@ export function registerSpotRoutes(
     if (!params) return
     const spot = await getSpot(pool, params.id, user.id)
     if (!spot) return deny(reply, 404)
-    const plans = await listSpotPlans(pool, spot.id)
-    return spotDetailSchema.parse({ ...spot, plans })
+    const [plans, voterIds] = await Promise.all([
+      listSpotPlans(pool, spot.id),
+      listVoters(pool, spot.id),
+    ])
+    return spotDetailSchema.parse({ ...spot, plans, voterIds })
   })
 
   app.patch('/spots/:id', async (request, reply) => {
@@ -169,6 +173,23 @@ export function registerSpotRoutes(
     if (!result.ok) return spotFailure(reply, result)
     return reply.code(204).send()
   })
+
+  const vote =
+    (wanted: boolean) =>
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const user = await requireUser(request, reply, pool, now(), secure)
+      if (!user) return
+      if (!originAllowed(request, config)) {
+        return sendError(reply, 403, 'forbidden_origin')
+      }
+      const params = parseParams(idParams, request.params, reply)
+      if (!params) return
+      const result = await setVote(pool, user.id, params.id, wanted)
+      if (!result.ok) return deny(reply, result.status)
+      return reply.code(204).send()
+    }
+  app.put('/spots/:id/vote', vote(true))
+  app.delete('/spots/:id/vote', vote(false))
 }
 
 function spotFailure(

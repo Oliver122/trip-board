@@ -564,7 +564,7 @@ flowchart LR
     Q --> F[Filters<br/>category, status,<br/>plan entry, added by]
     F --> O{Sort}
     O -- Scheduled first --> O1[Scheduled by date/time<br/>then rest by category]
-    O -- other --> O2[Date / category / A–Z / newest]
+    O -- other --> O2[Date / category / A–Z / newest / votes]
     O1 --> L[List + pins]
     O2 --> L
 ```
@@ -705,6 +705,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
 | States | [`components/states.tsx`](../apps/web/src/components/states.tsx) | Anything that fetches: `LoadingState`, `EmptyState`, `ErrorState`, and `PanelSkeleton` (the one skeleton, `aria-busy`) for panels | `label` / `title` / `retry` |
+| Error boundary | [`components/ErrorBoundary.tsx`](../apps/web/src/components/ErrorBoundary.tsx) | Catches a file that fails to load or a rendering error: `AppBoundary` around the app, `PageBoundary` around the routed page, `PartBoundary` around a part loaded on demand inside a page (map, import dialog); it asks before a reload discards a draft marked with `useUnsaved` | `path` / `fallback(retry)` |
 | Avatar group | `MemberAvatars` in [`trips/TripCard.tsx`](../apps/web/src/trips/TripCard.tsx) | Showing who is on a trip: overlapping faces with a "+N" overflow and a spoken group label | `members`, `max` |
 | Category badge | [`components/category.tsx`](../apps/web/src/components/category.tsx) | Showing a spot category: `CategoryBadge` (label), `CategoryDot`, `CategoryStrip` (list-item border) | `category`, `kinds` |
 

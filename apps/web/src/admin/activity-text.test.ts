@@ -96,6 +96,20 @@ describe('comment activity sentences', () => {
   })
 })
 
+describe('vote activity sentences', () => {
+  it('T-83-01 names the actor, spot and trip in en and de', () => {
+    const metadata = { trip: 'Japan 2026', spot: 'Fushimi Inari' }
+    const say = (action: string, locale: 'en' | 'de') =>
+      activitySentence({ action, actorName: 'tom', metadata }, locale)
+    expect(say('vote.add', 'en')).toBe(
+      'tom wants to go to Fushimi Inari in Japan 2026',
+    )
+    expect(say('vote.remove', 'de')).toBe(
+      'tom will nicht mehr zu Fushimi Inari in Japan 2026',
+    )
+  })
+})
+
 describe('kind activity sentences', () => {
   it('T-28-20 names the actor, kind and trip for every kind action in en and de', () => {
     const metadata = { trip: 'Japan 2026', name: 'Food' }
