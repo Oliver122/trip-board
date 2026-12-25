@@ -110,7 +110,7 @@ describe('spots', () => {
       headers: { cookie: visitor.cookie },
     })
     expect(one.statusCode).toBe(200)
-    expect(one.json()).toEqual({ ...spot, plans: [] })
+    expect(one.json()).toEqual({ ...spot, plans: [], voterIds: [] })
 
     const events = await db.pool.query<{ action: string; spot: string }>(
       `SELECT action, metadata->>'spot' AS spot FROM activity_events ORDER BY id`,
