@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import type { Spot, SpotDetail, Trip } from '@tripboard/shared'
+import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/http'
@@ -52,6 +53,7 @@ vi.mock('../spots/client', async (original) => ({
   ...(await original<typeof import('../spots/client')>()),
   listSpots: vi.fn(),
   getSpot: vi.fn(),
+  setVote: vi.fn(),
   updateSpot: vi.fn(),
 }))
 vi.mock('../spots/SpotToolbar', () => ({
@@ -70,8 +72,17 @@ vi.mock('../spots/SpotToolbar', () => ({
   ),
 }))
 vi.mock('../spots/SpotPanel', () => ({
-  SpotPanel: ({ onSubmit }: { onSubmit: () => void }) => (
-    <input type="checkbox" aria-label="stub-save" onChange={onSubmit} />
+  SpotPanel: ({
+    onSubmit,
+    vote,
+  }: {
+    onSubmit: () => void
+    vote: ReactNode
+  }) => (
+    <>
+      <input type="checkbox" aria-label="stub-save" onChange={onSubmit} />
+      {vote}
+    </>
   ),
 }))
 
@@ -104,6 +115,8 @@ function spot(id: string, title: string): Spot {
     createdBy: null,
     commentCount: 0,
     unreadComments: 0,
+    voteCount: 0,
+    voted: false,
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
   }
@@ -201,6 +214,25 @@ describe('the filtered board list', () => {
     expect(titles()).toEqual([])
     expect(count).toHaveTextContent('0 of 3 spots')
     expect(screen.getByText('No spots match your filters')).toBeVisible()
+  })
+
+  it('asks for the result again after an own vote, which sends no live event', async () => {
+    const voted = { ...cave, voteCount: 1, voted: true }
+    vi.mocked(spotsClient.getSpot).mockResolvedValue({
+      ...cave,
+      plans: [],
+      voterIds: [],
+    } as unknown as SpotDetail)
+    vi.mocked(spotsClient.setVote).mockResolvedValue(undefined)
+    open('?sort=votes')
+    await requests[0]!.answer(all)
+    fireEvent.click(document.getElementById('spot-card-s2')!)
+    fireEvent.click(await screen.findByRole('button', { name: 'I want to go' }))
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(spotsClient.setVote).toHaveBeenCalledWith('s2', true)
+    expect(titles()).toEqual(['Beach', 'Cave', 'Tower'])
+    await requests[1]!.answer([voted, beach, tower])
+    expect(titles()).toEqual(['Cave', 'Beach', 'Tower'])
   })
 
   it('asks for the result again when a live change replaced the trip list', async () => {

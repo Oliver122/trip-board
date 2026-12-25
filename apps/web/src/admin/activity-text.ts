@@ -34,6 +34,8 @@ export const activityActions = [
   'comment.create',
   'comment.update',
   'comment.delete',
+  'vote.add',
+  'vote.remove',
   'update.create',
   'kind.create',
   'kind.update',
