@@ -3,25 +3,25 @@ import type { Page } from '@playwright/test'
 /** How this browser wants a date typed, and which part of the field is the day. */
 type TypedDates = {
   order: 'day first' | 'month first' | 'year first'
-  /** The keys for an ISO date, e.g. 05042026 for 2026-04-05 when day first. */
+  /** The keys for an ISO date: 05042026 or 05-04-2026 for 2026-04-05 when day first. */
   keys: (iso: string) => string
   /** ArrowRight presses from the first part of the field to the day. */
   toDay: number
 }
 
+const dayFirst = (iso: string, separator: string) =>
+  [iso.slice(8, 10), iso.slice(5, 7), iso.slice(0, 4)].join(separator)
+const monthFirst = (iso: string, separator: string) =>
+  [iso.slice(5, 7), iso.slice(8, 10), iso.slice(0, 4)].join(separator)
+
+// Digits alone come first: Chromium and Firefox move to the next part by
+// themselves. WebKit only moves on at a separator, so it gets the dashes. The
+// year-first order always needs them: a year may have more than four digits.
 const candidates: TypedDates[] = [
-  {
-    order: 'day first',
-    keys: (iso) => iso.slice(8, 10) + iso.slice(5, 7) + iso.slice(0, 4),
-    toDay: 0,
-  },
-  {
-    order: 'month first',
-    keys: (iso) => iso.slice(5, 7) + iso.slice(8, 10) + iso.slice(0, 4),
-    toDay: 1,
-  },
-  // with the dashes: a year may have more than four digits. It is also what a
-  // browser without date parts takes as plain text.
+  { order: 'day first', keys: (iso) => dayFirst(iso, ''), toDay: 0 },
+  { order: 'month first', keys: (iso) => monthFirst(iso, ''), toDay: 1 },
+  { order: 'day first', keys: (iso) => dayFirst(iso, '-'), toDay: 0 },
+  { order: 'month first', keys: (iso) => monthFirst(iso, '-'), toDay: 1 },
   { order: 'year first', keys: (iso) => iso, toDay: 2 },
 ]
 
