@@ -57,6 +57,18 @@ async function plannedTrip(page: Page, name: string) {
   return { tripId, hotel, tokyo, timed, dated }
 }
 
+/** axe and a screenshot of the open dialog at both widths of G-6. */
+async function checkWidths(page: Page, name: string) {
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expectNoSeriousViolations(page, `${name} at ${width} px`)
+    await test.info().attach(`${name}-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  }
+}
+
 test('T-81-04 an entry and then the trip move with their visits', async ({
   page,
 }) => {
@@ -81,7 +93,8 @@ test('T-81-04 an entry and then the trip move with their visits', async ({
   await along.check()
   await page.getByLabel('End date').fill('2026-04-07')
   await expect(page.getByTestId('clear-warning')).toHaveCount(0)
-  await expectNoSeriousViolations(page, 'entry dialog')
+  await expect(along).toBeVisible()
+  await checkWidths(page, 'entry-dialog')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId(`visit-${timed}`)).toContainText(
@@ -99,14 +112,7 @@ test('T-81-04 an entry and then the trip move with their visits', async ({
     '2 dated visits move',
     '1 stay moves',
   ])
-  for (const width of [1280, 768]) {
-    await page.setViewportSize({ width, height: 800 })
-    await expectNoSeriousViolations(page, `move dialog at ${width} px`)
-    await test.info().attach(`move-trip-${width}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  }
+  await checkWidths(page, 'move-trip')
   await dialog.getByRole('button', { name: 'Move trip' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('8 Apr 2026 – 21 Apr 2026')).toBeVisible()
