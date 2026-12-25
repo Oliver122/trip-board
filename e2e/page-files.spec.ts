@@ -1,4 +1,4 @@
-import { login } from './low-data'
+import { login, recordRequests } from './low-data'
 import { expect, test } from './fixtures'
 import { waitForMap } from './map'
 
@@ -48,4 +48,43 @@ test('T-74-04 while the schedule file loads, the header and the map stay and the
   await expect(page).toHaveURL(new RegExp(`${japanTrip}$`))
   await expect(page.getByTestId('schedule-scroll')).toHaveCount(0)
   expect(await sameMap()).toBe(true)
+})
+
+test('T-74-04 the map waits for a slow board file and then opens on the spots', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => (arrive = resolve))
+  await page.route(/\/src\/pages\/BoardPage\.tsx/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await login(page, sven)
+  const urls = recordRequests(page)
+  const mapCode = () => urls.filter((url) => url.includes('/src/map/TripMap'))
+  await page.goto(japanTrip, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByTestId('panel-skeleton')).toBeVisible()
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'Board', exact: true }),
+  ).toBeVisible()
+  // Without the spots it would open on the region and jump to them later.
+  expect(mapCode()).toEqual([])
+
+  arrive()
+  await waitForMap(page)
+  expect(mapCode()).not.toEqual([])
+  await expect(page.getByTestId('panel-skeleton')).toHaveCount(0)
+  // The seeded spots lie between Kyoto and Tokyo; the region is all of Japan.
+  const width = await page.evaluate(() => {
+    const bounds = (
+      window as unknown as {
+        __tripboardMap: {
+          getBounds: () => { getEast: () => number; getWest: () => number }
+        }
+      }
+    ).__tripboardMap.getBounds()
+    return bounds.getEast() - bounds.getWest()
+  })
+  expect(width).toBeLessThan(10)
 })
