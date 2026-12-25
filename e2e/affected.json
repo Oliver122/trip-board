@@ -126,6 +126,7 @@
     {
       "paths": ["apps/web/src/list/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/spots.spec.ts",
         "e2e/quality.spec.ts",
         "e2e/scroll.spec.ts",
@@ -140,6 +141,7 @@
       "specs": [
         "e2e/live.spec.ts",
         "e2e/trip-updates.spec.ts",
+        "e2e/votes.spec.ts",
         "e2e/move-trip.spec.ts"
       ]
     },
@@ -219,6 +221,7 @@
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
         "e2e/photo-full-picture.spec.ts",
+        "e2e/live.spec.ts",
         "e2e/spot-viewer.spec.ts",
         "e2e/a11y-photo-viewer.spec.ts",
         "e2e/move-trip.spec.ts"
@@ -246,6 +249,8 @@
         "e2e/schedule.spec.ts",
         "e2e/schedule-days.spec.ts",
         "e2e/schedule-rows.spec.ts",
+        "e2e/schedule-dates.spec.ts",
+        "e2e/responsive.spec.ts",
         "e2e/home.spec.ts",
         "e2e/live.spec.ts",
         "e2e/quality.spec.ts",
@@ -268,6 +273,7 @@
     {
       "paths": ["apps/web/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
@@ -449,6 +455,7 @@
     {
       "paths": ["apps/api/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",

@@ -53,6 +53,9 @@ export const spotSchema = z.object({
   createdBy: createdBySchema.nullable(),
   commentCount: z.number().int().nonnegative(),
   unreadComments: z.number().int().nonnegative(),
+  /** Members who want to go there, and whether the caller is one (R-83-03). */
+  voteCount: z.number().int().nonnegative(),
+  voted: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
