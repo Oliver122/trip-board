@@ -3,8 +3,8 @@
 **Goal:** Exported files show every name as typed and every time at the right hour.
 **Depends on:** 14, 28, 50
 **Result:** A trip in Berlin with a dinner on 10 July at 19:00 and a spot called 伏見稲荷大社 Łódź €20 is exported today: the PDF shows the name, and the calendar file contains +0200 for July.
-**Core:** —
-**Status:** planned
+**Core:** C-EXP-05, C-EXP-09, C-EXP-11
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: An embedded open-licensed font for the PDF, a correct time zone block in the calendar file.
