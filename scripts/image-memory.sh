@@ -52,6 +52,7 @@ DISCORD_CLIENT_ID=ci-client
 DISCORD_CLIENT_SECRET=$(secret)
 AUTH_SECRET=$(secret)
 POSTGRES_PASSWORD=$(secret)
+API_DB_PASSWORD=$(secret)
 MINIO_ROOT_PASSWORD=$(secret)
 ENV
 compose() {

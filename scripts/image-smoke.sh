@@ -62,6 +62,7 @@ DISCORD_CLIENT_ID=ci-client
 DISCORD_CLIENT_SECRET=$(secret)
 AUTH_SECRET=$(secret)
 POSTGRES_PASSWORD=$(secret)
+API_DB_PASSWORD=$(secret)
 MINIO_ROOT_PASSWORD=$(secret)
 ENV
 compose() { docker compose -p "$project" --env-file "$tmp/.env" "${files[@]}" "$@"; }
@@ -133,6 +134,55 @@ for path in / /trips/x; do
     report "$path is index.html" 0
   else
     report "$path is index.html" 1 "(status $code)"
+  fi
+done
+
+# T-79-02: web reaches api and neither store, by name or by address.
+from_web() { compose exec -T web nc -z -w 3 "$1" "$2" </dev/null >/dev/null 2>&1; }
+address() { # address <service>: its address on the network of the stores
+  docker inspect -f "{{(index .NetworkSettings.Networks \"${project}_default\").IPAddress}}" "$(compose ps -q "$1")"
+}
+if compose exec -T web wget -q -O /dev/null -T 5 http://api:4080/health </dev/null; then
+  report 'T-79-02 web reaches api:4080' 0
+else
+  report 'T-79-02 web reaches api:4080' 1
+fi
+# The same probe must succeed here, or a missing nc would look like a closed door.
+if from_web api 4080; then
+  report 'T-79-02 the probe finds api:4080' 0
+else
+  report 'T-79-02 the probe finds api:4080' 1
+fi
+for target in postgres:5432 minio:9000; do
+  service=${target%:*}
+  ip=$(address "$service" || true)
+  for host in "$service" "$ip"; do
+    if [[ -n $host ]] && ! from_web "$host" "${target#*:}"; then
+      report "T-79-02 web cannot reach $target ($host)" 0
+    else
+      report "T-79-02 web cannot reach $target (${host:-no address})" 1
+    fi
+  done
+done
+
+# T-79-02: the login the api container really uses.
+as_api() { # as_api <sql>: runs it with api's own DATABASE_URL
+  local url
+  url=$(compose exec -T api printenv DATABASE_URL </dev/null | tr -d '\r')
+  compose exec -T postgres psql -v ON_ERROR_STOP=1 -At "$url" -c "$1" </dev/null 2>&1 || true
+}
+got=$(as_api 'SELECT current_user')
+if [[ $got == tripboard_api ]]; then
+  report 'T-79-02 api logs in as tripboard_api' 0
+else
+  report 'T-79-02 api logs in as tripboard_api' 1 "(got '$got')"
+fi
+for sql in 'DROP TABLE trips' 'DELETE FROM admin_audit_log' "COPY trips TO PROGRAM 'true'"; do
+  got=$(as_api "$sql")
+  if [[ $got == *'must be owner'* || $got == *'permission denied'* ]]; then
+    report "T-79-02 api may not: $sql" 0
+  else
+    report "T-79-02 api may not: $sql" 1 "(got '$got')"
   fi
 done
 
