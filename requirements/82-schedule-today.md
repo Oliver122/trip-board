@@ -3,8 +3,8 @@
 **Goal:** While a trip is running, the schedule opens at today and every stop leads to its details and to directions.
 **Depends on:** 11, 12, 38, 46, 64
 **Result:** On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps.
-**Core:** —
-**Status:** planned
+**Core:** C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: A Today block on the Schedule tab for phone and desktop, a today mark on the day header, and links from each visit to its spot and to Google Maps.
@@ -44,6 +44,7 @@ Evidence:
 | C-PLAN-25 | add | R-82-01, R-82-02, R-82-03, R-82-04 |
 | C-PLAN-10 | modify | R-82-05, R-82-06 |
 | C-PLAN-16 | modify | R-82-05 |
+| C-MAP-03 | modify | R-82-05 |
 
 ## Definition of Done
 | ID | Type | Covers | Test |
