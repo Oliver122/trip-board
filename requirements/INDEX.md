@@ -89,6 +89,7 @@ flowchart LR
     S82["82 Schedule opens at today during the trip"]
     S83["83 Vote for the spots you want to visit"]
     S86["86 Used invites no longer open closed sign-ups"]
+    S87["87 Photo uploads do not block the uploader's other actions"]
     S88["88 A smaller requirements index and reference docs that stay true"]
     S00 --> S01
     S01 --> S02
@@ -292,6 +293,11 @@ flowchart LR
     S24 --> S83
     S38 --> S83
     S28 --> S86
+    S08 --> S87
+    S34 --> S87
+    S47 --> S87
+    S59 --> S87
+    S67 --> S87
     S30 --> S88
     S37 --> S88
     S66 --> S88
@@ -384,6 +390,7 @@ flowchart LR
 | 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
+| 87 | [Photo uploads do not block the uploader's other actions](./87-upload-without-long-lock.md) | integrated 2026-12-23 | C-IMG-03, C-IMG-04 | With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
 
 ## Core rules
@@ -589,8 +596,8 @@ Source: [core/images.md](./core/images.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-IMG-01 | `POST /spots/:id/images` (planner, board admin, owner) takes one multipart file per request; a visitor gets 403 and a non-member 404. | active | 08 | 34, 43 | T-08-02, T-08-10, T-34-01, T-34-02, T-43-02 | `apps/api/src/images/file-size.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/web-images.test.ts` |
 | C-IMG-02 | An accepted image is auto-rotated, stripped of EXIF and GPS metadata, resized to at most 2048 px on the longest side (never enlarged) and encoded as WebP quality 80; the row stores the resulting `bytes`, `width` and `height`. | active | 08 | 44, 63, 67 | T-08-01, T-44-07, T-63-04, T-63-05, T-67-01, T-67-05, T-67-17 | `apps/api/src/images/decode.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/queue.test.ts`, `requirements/reports/67-report.md`, `scripts/image-memory.sh` |
-| C-IMG-03 | The quota is checked on the bytes of all files of a photo: an upload needs `used_images + 1 ≤ max_images` and `used_bytes + new ≤ max_bytes`, where a photo counts as one image and its bytes are those of the 2048 px WebP, the original and the zoom file together (`images.total_bytes`, also used by `user_quota_usage`, the admin numbers and `metrics_daily`), and the limits are the uploader's override or the platform default (100 images and 2 GiB), read inside a transaction that holds `SELECT … FOR UPDATE` on the user row so parallel uploads cannot both take the last slot. | active | 08 | 67 | T-08-03, T-08-04, T-08-05, T-67-02, T-67-04 | `apps/api/src/db/file-size-limit.test.ts`, `apps/api/src/db/original-photos.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/test-storage.test.ts` |
-| C-IMG-04 | The WebP is stored as `trips/<tripId>/spots/<spotId>/<uuid>.webp` (photobook uploads under `trips/<tripId>/photos/`), with an original and a zoom file next to it when kept, and the database row is written only after every file was stored; if storing any file or the database write fails, every file already stored for that upload is deleted again and no row stays. | active | 08 | 67 | T-08-06, T-67-03 | `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts` |
+| C-IMG-03 | The quota is checked on the bytes of all files of a photo: an upload needs `used_images + 1 ≤ max_images` and `used_bytes + new ≤ max_bytes`, where a photo counts as one image and its bytes are those of the 2048 px WebP, the original and the zoom file together (`images.total_bytes`, also used by `user_quota_usage`, the admin numbers and `metrics_daily`), and the limits are the uploader's override or the platform default (100 images and 2 GiB). | active | 08 | 67, 87 | T-08-03, T-08-04, T-08-05, T-67-02, T-67-04, T-87-01, T-87-02 | `apps/api/src/db/file-size-limit.test.ts`, `apps/api/src/db/original-photos.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/test-storage.test.ts`, `apps/api/src/images/uploads.test.ts` |
+| C-IMG-04 | The WebP is stored as `trips/<tripId>/spots/<spotId>/<uuid>.webp` (photobook uploads under `trips/<tripId>/photos/`), with an original and a zoom file next to it when kept, and the database row is written only after every file was stored; if storing any file or the database write fails, every file already stored for that upload is deleted again and no row stays. | active | 08 | 67, 87 | T-08-06, T-67-03, T-87-02, T-87-03, T-87-04 | `apps/api/src/db/schema.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/uploads.test.ts` |
 | C-IMG-05 | At most 30 uploads per user per minute are accepted; the 31st within a minute is 429 `rate_limited`. | active | 08 | 44 | T-08-09, T-44-03 | `apps/api/src/http/limit.test.ts`, `apps/api/src/images/images.test.ts` |
 | C-IMG-06 | When `app_settings.uploads_enabled` is false every upload is 503 `uploads_paused` (“Uploads are paused”) and nothing is stored; uploads work again once it is switched back on. | active | 08 | — | T-08-13 | `apps/api/src/images/images.test.ts` |
 | C-IMG-07 | `GET /me/quota` returns the caller's `{usedImages, maxImages, usedBytes, maxBytes, maxFileBytes}` with the effective limits. | active | 08 | 43 | T-08-01, T-43-05 | `apps/api/src/images/file-size.test.ts`, `apps/api/src/images/images.test.ts` |
