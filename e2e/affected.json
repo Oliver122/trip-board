@@ -63,7 +63,8 @@
         "e2e/phone-map.spec.ts",
         "e2e/phone-more-sheet.spec.ts",
         "e2e/phone-spot-panel.spec.ts",
-        "e2e/a11y-phone.spec.ts"
+        "e2e/a11y-phone.spec.ts",
+        "e2e/failed-loads.spec.ts"
       ],
       "note": "Shared UI: the header, shell, dialogs, phone tab bar"
     },
@@ -87,7 +88,11 @@
     },
     {
       "paths": ["apps/web/src/import/**"],
-      "specs": ["e2e/import.spec.ts", "e2e/export.spec.ts"]
+      "specs": [
+        "e2e/import.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/failed-loads.spec.ts"
+      ]
     },
     {
       "paths": ["apps/web/src/kinds/**"],
@@ -121,6 +126,7 @@
     {
       "paths": ["apps/web/src/list/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/spots.spec.ts",
         "e2e/quality.spec.ts",
         "e2e/scroll.spec.ts",
@@ -135,6 +141,7 @@
       "specs": [
         "e2e/live.spec.ts",
         "e2e/trip-updates.spec.ts",
+        "e2e/votes.spec.ts",
         "e2e/move-trip.spec.ts"
       ]
     },
@@ -170,7 +177,8 @@
         "e2e/responsive.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
-        "e2e/a11y-schedule-add.spec.ts"
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/failed-loads.spec.ts"
       ]
     },
     {
@@ -213,6 +221,7 @@
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
         "e2e/photo-full-picture.spec.ts",
+        "e2e/live.spec.ts",
         "e2e/spot-viewer.spec.ts",
         "e2e/a11y-photo-viewer.spec.ts",
         "e2e/move-trip.spec.ts"
@@ -264,6 +273,7 @@
     {
       "paths": ["apps/web/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
@@ -445,6 +455,7 @@
     {
       "paths": ["apps/api/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
