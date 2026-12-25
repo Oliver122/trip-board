@@ -6,6 +6,7 @@ import {
   type PlanDraft,
   type PlanEntry,
   type PlanEntryType,
+  type PlanLink,
   type Spot,
 } from '@tripboard/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +18,7 @@ import { EmptyState, ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
 import { useUnsaved } from '../lib/unsaved'
 import { activeLocale } from '../i18n'
-import { boundsForPoints } from '../map/bounds'
+import { boundsForPoints, type LngLatBounds } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
 import { ConflictDialog } from '../live/ConflictDialog'
 import { EntryDialog } from '../plan/EntryDialog'
@@ -41,6 +42,8 @@ import { addTarget } from '../plan/add-target'
 import { moveLink } from '../plan/day-groups'
 import { buildPlanScene, formatDayLabel } from '../plan/plan-scene'
 import { ScheduleList } from '../plan/ScheduleList'
+import { todayPlan, useToday } from '../plan/today'
+import { TodayBlock } from '../plan/TodayBlock'
 import {
   draftsEqual,
   categoryBody,
@@ -163,17 +166,32 @@ export function SchedulePage() {
     return () => controller.abort()
   }, [attempt, id, reload, setEntries, t])
 
+  const today = useToday(trip.timezone)
+  const running = useMemo(
+    () => (entries ? todayPlan({ today, trip, entries, spots }) : null),
+    [entries, spots, today, trip],
+  )
+  // R-82-05: decided once, when the plan is first there, so neither midnight
+  // nor a live plan change moves the map later.
+  const openingBox = useRef<LngLatBounds | null | undefined>(undefined)
+  if (entries && openingBox.current === undefined) {
+    openingBox.current = running
+      ? boundsForLinks(
+          running.stops.map((stop) => stop.link),
+          spots,
+        )
+      : null
+  }
+
   const focus = useMemo(() => {
+    const picked = (entries ?? []).find((item) => item.id === selectedEntryId)
+    if (!picked && openingBox.current) {
+      return { key: 'today', bounds: openingBox.current }
+    }
     // R-42-07: with no entry picked, the map frames the first entry.
-    const entry =
-      (entries ?? []).find((item) => item.id === selectedEntryId) ??
-      (entries ?? [])[0]
+    const entry = picked ?? (entries ?? [])[0]
     if (!entry) return null
-    const points = entry.spots.flatMap((link) => {
-      const spot = spots.find((item) => item.id === link.spotId)
-      return spot ? [{ lat: spot.lat, lng: spot.lng }] : []
-    })
-    const bounds = boundsForPoints(points)
+    const bounds = boundsForLinks(entry.spots, spots)
     if (!bounds) return null
     return { key: entry.id, bounds }
   }, [entries, selectedEntryId, spots])
@@ -495,6 +513,9 @@ export function SchedulePage() {
           </>
         ) : null}
       </div>
+      {running ? (
+        <TodayBlock plan={running} spots={spots} locale={lang} />
+      ) : null}
       {planError && !entries ? (
         <div className="p-4">
           <ErrorState retry={() => setAttempt((value) => value + 1)} />
@@ -512,6 +533,7 @@ export function SchedulePage() {
           canEdit={canEdit}
           selectedId={selectedEntryId}
           tripStart={trip.startDate}
+          today={running?.date ?? null}
           focusedDate={focusedDate}
           selectedLinkId={selectedLinkId}
           onSelect={(entryId) => {
@@ -680,6 +702,15 @@ function focusPin(selector: string) {
     if (performance.now() - started < 3000) requestAnimationFrame(attempt)
   }
   requestAnimationFrame(attempt)
+}
+
+function boundsForLinks(links: PlanLink[], spots: Spot[]): LngLatBounds | null {
+  return boundsForPoints(
+    links.flatMap((link) => {
+      const spot = spots.find((item) => item.id === link.spotId)
+      return spot ? [{ lat: spot.lat, lng: spot.lng }] : []
+    }),
+  )
 }
 
 function toMapSpots(spots: Spot[]): MapSpot[] {

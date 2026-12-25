@@ -76,13 +76,16 @@ flowchart LR
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
     S70["70 Typing a date in the schedule dialog gives the right date"]
+    S72["72 The filtered board list stays current and correct"]
     S73["73 A page part that fails to load no longer blanks the app"]
     S74["74 Make room in the first page load again"]
     S75["75 Trip settings no longer overwrite someone else's change"]
+    S77["77 Exports: all scripts in the PDF, right hours in the calendar"]
     S78["78 Background jobs catch up after restarts and outages"]
     S79["79 Give the API only the database rights it needs"]
     S80["80 Library updates that can actually be merged"]
     S81["81 Move the whole trip to new dates"]
+    S82["82 Schedule opens at today during the trip"]
     S83["83 Vote for the spots you want to visit"]
     S86["86 Used invites no longer open closed sign-ups"]
     S87["87 Photo uploads do not block the uploader's other actions"]
@@ -247,6 +250,9 @@ flowchart LR
     S50 --> S69
     S11 --> S70
     S64 --> S70
+    S09 --> S72
+    S19 --> S72
+    S38 --> S72
     S26 --> S73
     S50 --> S73
     S51 --> S73
@@ -254,6 +260,9 @@ flowchart LR
     S65 --> S74
     S19 --> S75
     S53 --> S75
+    S14 --> S77
+    S28 --> S77
+    S50 --> S77
     S08 --> S78
     S15 --> S78
     S45 --> S78
@@ -267,6 +276,11 @@ flowchart LR
     S12 --> S81
     S19 --> S81
     S46 --> S81
+    S11 --> S82
+    S12 --> S82
+    S38 --> S82
+    S46 --> S82
+    S64 --> S82
     S07 --> S83
     S09 --> S83
     S13 --> S83
@@ -358,13 +372,16 @@ flowchart LR
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
 | 70 | [Typing a date in the schedule dialog gives the right date](./70-typed-dates-in-the-schedule.md) | integrated 2026-12-23 | C-PLAN-11 | On a browser that shows dates as TT.MM.JJJJ, open *+ Bucket*, type 05042026 into *Start date*: the field shows 05.04.2026 and the saved bucket starts on 5 April. |
+| 72 | [The filtered board list stays current and correct](./72-filtered-board-stays-current.md) | integrated 2026-12-23 | C-LIST-07, C-LIST-15, C-LIVE-14 | Sort the board by A–Z, let another member add a spot: it appears in the right place in list and map within about a second. |
 | 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
 | 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 75 | [Trip settings no longer overwrite someone else's change](./75-trip-settings-conflicts.md) | integrated 2026-12-23 | C-TRIP-12 | Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears. |
+| 77 | [Exports: all scripts in the PDF, right hours in the calendar](./77-exports-all-scripts-and-summer-time.md) | integrated 2026-12-25 | C-EXP-05, C-EXP-09, C-EXP-11 | A trip in Berlin with a dinner on 10 July at 19:00 and a spot called 伏見稲荷大社 Łódź €20 is exported today: the PDF shows the name, and the calendar file contains +0200 for July. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
 | 79 | [Give the API only the database rights it needs](./79-api-database-role.md) | integrated 2026-12-23 | C-OPS-11, C-OPS-25, C-OPS-68, C-OPS-69, C-OPS-87 | In the API container, `DROP TABLE trips` and `DELETE FROM admin_audit_log` answer “permission denied”, and the site works as before. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
 | 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
+| 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 87 | [Photo uploads do not block the uploader's other actions](./87-upload-without-long-lock.md) | integrated 2026-12-23 | C-IMG-03, C-IMG-04 | With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once. |
@@ -540,13 +557,13 @@ Source: [core/export.md](./core/export.md)
 | C-EXP-02 | The export accepts the same filter, search and sort query params as the spot list and runs them through the same shared list service, so `format=csv&cat=<kind>` contains exactly the spots the list returns, in the same order; an invalid param is 400. | active | 14 | — | T-14-04 | `apps/api/src/export/export.test.ts` |
 | C-EXP-03 | The export dialog offers the scope **Full list** (default) or **Current view** (labelled with the number of active filters, for example "Current view (2 filters)") and the formats CSV, PDF and Calendar, and downloads the chosen file. | active | 14 | — | T-14-09 | `e2e/export.spec.ts` |
 | C-EXP-04 | A successful export records one `export.download` activity event with the trip name and format in the same transaction. | active | 04 | — | T-14-01 | `apps/api/src/export/export.test.ts` |
-| C-EXP-05 | A generated 500-spot trip exports in under 3 seconds. | active | 14 | — | T-14-08 | `apps/api/src/export/export.test.ts` |
+| C-EXP-05 | A 500-spot trip with Japanese names exports in under 3 seconds, as CSV and as PDF, and the API container stays within its 384 MB limit while it writes the PDF. | active | 14 | 77 | T-14-08, T-77-02, T-77-03 | `apps/api/src/export/export.test.ts`, `requirements/reports/77-report.md`, `scripts/image-memory.sh` |
 | C-EXP-06 | The CSV is UTF-8 with a BOM and has one row per spot visit plus one row per unplanned spot, with the columns title, category, address, lat, lng, info, link, plan entry, entry type, date, time, created by, and headers and entry-type labels in the user's language. | active | 14 | — | T-14-01, T-14-02 | `apps/api/src/export/export.test.ts` |
 | C-EXP-07 | The CSV category cell shows *Planned* or *Home* for those states and otherwise the spot's kind display names (a custom name or the translated preset label), joined with " / " when a spot has two kinds. | active | 14 | 28 | T-14-02, T-28-17 | `apps/api/src/export/export.test.ts` |
 | C-EXP-08 | Every CSV cell starting with `=`, `+`, `-` or `@` is prefixed with `'` so spreadsheets do not run it as a formula. | active | 14 | — | T-14-03 | `apps/api/src/export/export.test.ts` |
-| C-EXP-09 | The PDF is A4 in a minimal style with the trip title, dates and members, then the schedule day by day (buckets with their spots and home) with localised dates. | active | 14 | — | T-14-06 | `apps/api/src/export/export.test.ts` |
+| C-EXP-09 | The PDF is A4 in a minimal style with the trip title, dates and members, then the schedule day by day (buckets with their spots and home) with localised dates. | active | 14 | 77 | T-14-06, T-77-01, T-77-03 | `apps/api/src/export/export.test.ts`, `requirements/reports/77-report.md`, `scripts/image-memory.sh` |
 | C-EXP-10 | Spots not in the schedule are listed after the schedule grouped by primary kind in the trip's kind order, then *Planned* and *Home*, with their info text; a spot with two kinds is listed once, under its primary kind. | active | 14 | 28 | T-14-06, T-28-17 | `apps/api/src/export/export.test.ts` |
-| C-EXP-11 | The `.ics` has one `VEVENT` per plan entry (a timed single entry gets `DTSTART;TZID=<trip timezone>`, an untimed entry or bucket is an all-day span) plus one per spot visit that has a date and time, with the home's or spot's address as `LOCATION`, info as `DESCRIPTION` and `GEO` from lat/lng. | active | 14 | — | T-14-05 | `apps/api/src/export/export.test.ts` |
+| C-EXP-11 | The `.ics` has one `VEVENT` per plan entry (a timed single entry gets `DTSTART;TZID=<trip timezone>`, an untimed entry or bucket is an all-day span) plus one per spot visit that has a date and time, with the home's or spot's address as `LOCATION`, info as `DESCRIPTION` and `GEO` from lat/lng. | active | 14 | 77 | T-14-05, T-77-04 | `apps/api/src/export/export.test.ts` |
 | C-EXP-12 | Calendar UIDs are stable (`plan-<entry id>@tripboard` and `visit-<visit id>@tripboard`), so re-importing an updated file updates events instead of duplicating them. | active | 14 | — | T-14-05 | `apps/api/src/export/export.test.ts` |
 
 ### Home
@@ -676,7 +693,7 @@ Source: [core/list.md](./core/list.md)
 | C-LIST-04 | `cat` takes comma-separated tokens: a kind id, `planned` or `home`; a spot matches if either of its kinds equals a kind token (or it is planned, or it is a home spot), and several tokens match as “any of”. | active | 09 | 28 | T-28-16, T-09-02 | `apps/api/src/spots/spots.test.ts`, `e2e/kinds.spec.ts` |
 | C-LIST-05 | `sort` is `scheduled` (default), `datetime`, `category`, `az`, `newest` or `votes`. | active | 09 | 12, 28, 83 | T-09-03, T-09-04, T-28-16, T-83-03 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `e2e/kinds.spec.ts` |
 | C-LIST-06 | Export applies exactly this filter and sort service (shared `listSpots`), so an export with `cat=…` contains the same spots in the same order as the list. | active | 14 | — | T-14-04 | `apps/api/src/export/export.test.ts` |
-| C-LIST-07 | The toolbar has search, filter, sort and export buttons; typing in search is debounced by 250 ms and filters list and pins together. | active | 09 | — | T-09-06 | `e2e/search.spec.ts` |
+| C-LIST-07 | The toolbar has search, filter, sort and export buttons; typing in search is debounced by 250 ms and filters list and pins together. | active | 09 | 72 | T-09-06, T-72-01, T-72-02, T-72-03, T-72-04 | `apps/web/src/pages/BoardPage.filtered.test.tsx`, `e2e/cleanup.spec.ts`, `e2e/filtered-list.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-08 | The filter popover has a category section with one chip per kind in kind order with its spot count, then *Planned* and *Home*, plus “All” and “Clear” and a search field once there are more than 8 chips; below it come status (all, scheduled, not scheduled), added by (member), plan entry (any or one entry) and the “Only visible on map” toggle. | active | 09 | 11, 29 | T-09-06, T-11-05, T-29-13 | `apps/web/src/spots/model.test.ts`, `e2e/chips.spec.ts`, `e2e/schedule.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-09 | Sort offers Scheduled first (default), date and time, category, A–Z, newest and *Most wanted* / *Meistgewünscht* (votes); the choice lives in the URL. | active | 09 | 83 | T-09-04, T-83-04 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 | C-LIST-10 | The view lives in the URL query (`?q=&cat=&status=&by=&entry=&sort=&visible=`), so a shared link reproduces the same chips and results; parsing is forgiving and drops invalid or unknown values, and default values are not written. | active | 09 | 11, 28 | T-09-05, T-09-07 | `apps/api/src/spots/query.test.ts`, `e2e/search.spec.ts` |
@@ -684,7 +701,7 @@ Source: [core/list.md](./core/list.md)
 | C-LIST-12 | By default the list shows every spot that matches search and filters, independent of zoom and pan. | active | 07 | 18, 42 | T-18-04, T-18-05, T-42-10 | `apps/api/src/spots/query.test.ts`, `e2e/phone-list.spec.ts`, `e2e/quality.spec.ts` |
 | C-LIST-13 | A list card shows a kind-colored strip, the title, a second line that starts with the kind's name in words (“Planned” / “Geplant”, “Home” / “Unterkunft” for those) followed by ` · ` and the short address or else the first scheduled date (with its time only when it has one, formatted as on the schedule), and a mark in one icon style for kinds, planned and home; a spot with votes also shows a heart with the count and a spoken label such as “3 want to go” / “3 wollen hin”, filled when the person voted for it, and nothing at 0; hovering a card highlights its pin and the other way round, and clicking either selects the spot, opens the panel and scrolls the card into view. | active | 07 | 18, 42, 83 | T-07-05, T-42-08, T-83-06 | `apps/web/src/list/SpotCard.test.tsx`, `e2e/spots.spec.ts`, `e2e/votes.spec.ts` |
 | C-LIST-14 | The default order shows scheduled spots first, then a divider “Not scheduled yet”, then the rest; the divider is a 12 px section label in the muted foreground token with a rule across the column, at least 4.5 : 1 contrast in both themes. | active | 09 | 42 | T-09-08, T-42-10 | `e2e/phone-list.spec.ts`, `e2e/search.spec.ts` |
-| C-LIST-15 | A count shows “n spots”, or “n of m spots” while filters are active. | active | 07 | 09, 18 | T-07-10, T-09-09 | `apps/web/src/spots/SpotList.test.tsx`, `e2e/search.spec.ts` |
+| C-LIST-15 | A count shows “n spots”, or “n of m spots” while filters are active, where m is always the number of all spots of the trip. | active | 07 | 09, 18, 72 | T-07-10, T-09-09, T-72-02, T-72-03 | `apps/web/src/pages/BoardPage.filtered.test.tsx`, `apps/web/src/spots/SpotList.test.tsx`, `e2e/cleanup.spec.ts`, `e2e/filtered-list.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-16 | Below 640 px the list is the *List* tab of the phone's bottom bar (C-APP-25): the toolbar and the cards full-screen with no map; at 640–1023 px the list column is narrower. | active | 15 | 38 | T-15-01, T-15-02, T-38-02 | `e2e/phone.spec.ts`, `e2e/responsive.spec.ts` |
 
 ### Live
@@ -706,7 +723,7 @@ Source: [core/live.md](./core/live.md)
 | C-LIVE-11 | The README documents the route, the reverse-proxy settings (no buffering, read timeout of at least 10 minutes) and the polling fallback. | active | 19 | — | — | — |
 | C-LIVE-12 | `useTripEvents(tripId)` opens one `EventSource` per open trip tab (board and schedule share it) and closes it on leave. | active | 19 | — | T-19-08 | `e2e/live.spec.ts` |
 | C-LIVE-13 | Every write sends an `X-Client-Id` header (random per tab) and the tab ignores events with its own client id, because it already shows its own change. | active | 19 | — | T-19-07 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts` |
-| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28 | T-19-07, T-19-08, T-19-09, T-28-15 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
+| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28, 72 | T-19-07, T-19-08, T-19-09, T-28-15, T-72-01 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts`, `e2e/filtered-list.spec.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
 | C-LIVE-15 | A spot whose panel is open with unsaved changes keeps the user's draft and shows a banner "Aiko changed this spot — reload their version / keep editing", while a panel without unsaved changes just updates. | active | 19 | — | T-19-10 | `e2e/live.spec.ts` |
 | C-LIVE-16 | A spot or entry deleted by someone else closes its open panel or dialog with an info toast "Deleted by Aiko". | active | 19 | — | T-19-11 | `e2e/live.spec.ts` |
 | C-LIVE-17 | If the stream fails 3 times in a row the client falls back to polling every 15 s and shows an error toast only if polling fails too. | active | 19 | — | T-19-12 | `e2e/live.spec.ts` |
@@ -723,7 +740,7 @@ Source: [core/map.md](./core/map.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-MAP-01 | The base map is a low-saturation OpenFreeMap vector style (muted land, pale water, quiet labels), with a dark variant that follows the app theme. | active | 05 | 18, 52 | T-05-09, T-52-01, T-52-02 | `apps/web/src/map/clusters.test.ts`, `apps/web/src/map/style.test.ts`, `requirements/reports/52-report.md` |
 | C-MAP-02 | Place labels follow the app language: `name:de` / `name_de` in German, `name:en` / `name_en` in English, falling back to the local `name` when the tiles have no translation. | active | 05 | — | T-05-05 | `e2e/map-board.spec.ts` |
-| C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. | active | 05 | 42 | T-05-01, T-05-02, T-42-05, T-19-08 | `apps/web/src/map/bounds.test.ts`, `apps/web/src/map/trip.test.ts`, `e2e/live.spec.ts`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
+| C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits today's stops while the trip is running (C-PLAN-16), else the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. | active | 05 | 42, 82 | T-05-01, T-05-02, T-42-05, T-19-08, T-82-03 | `apps/web/src/map/bounds.test.ts`, `apps/web/src/map/trip.test.ts`, `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/live.spec.ts`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts`, `e2e/schedule-today.spec.ts` |
 | C-MAP-04 | Attribution links to OpenFreeMap and OpenStreetMap (`rel="noopener noreferrer"`) are always visible in the map's bottom-left corner, and no control overlaps them: *Add new* sits above the attribution line at every width. | active | 05 | 42 | T-05-06, T-42-06 | `apps/web/src/map/Pin.test.tsx`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
 | C-MAP-05 | A map failure shows a non-blocking banner with a *Retry* button that remounts the map; the rest of the page keeps working. | active | 05 | 51, 73 | T-05-07, T-51-04, T-51-05, T-73-03 | `apps/web/src/map/mapError.test.ts`, `e2e/failed-loads.spec.ts`, `e2e/map-board.spec.ts`, `e2e/map-worker.spec.ts` |
 | C-MAP-06 | Zoom in, zoom out and *Locate me* buttons sit bottom-right of the map; *Locate me* uses the browser's geolocation and eases to the position at zoom 12 or more. | active | 05 | 55 | T-05-03, T-55-05, T-55-09 | `apps/web/src/comments/News.test.tsx`, `apps/web/src/comments/SpotDiscussion.delete.test.tsx`, `apps/web/src/components/Preferences.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/import/ImportDialog.test.tsx`, `apps/web/src/map/LocateButton.test.tsx`, `apps/web/src/map/locate.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.delete.test.tsx`, `apps/web/src/plan/ScheduleList.failure.test.tsx`, `apps/web/src/trips/DeleteTripDialog.test.tsx`, `e2e/map-board.spec.ts`, `e2e/photobook.spec.ts` |
@@ -874,13 +891,13 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-07 | Plan writes need planner or higher (visitors 403, non-members 404), reads need any member, and a spot from another trip cannot be linked. | active | 10 | — | T-10-09 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-08 | A spot is *Planned* automatically: with at least one link its `displayCategory` is `planned` and `planCount` counts the links (a home spot stays `home`), and `firstScheduledAt` is the earliest visit date and time, falling back to the entry's start. | active | 10 | — | T-10-03, T-10-05, T-10-07 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-09 | `PATCH` and `DELETE` of a plan entry accept the `updatedAt` the client last saw (`expectedUpdatedAt` or `If-Unmodified-Since`) and answer 409 with the current version when it changed; a reorder within a bucket is last-write-wins on the whole order, and requests without the value stay last-write-wins. | active | 19 | — | T-19-09 | `e2e/live.spec.ts` |
-| C-PLAN-10 | The Schedule tab (`/trips/:id/schedule`) lists the entries chronologically: buckets are collapsible groups with date range, info and their visits, an entry outside the trip's dates is flagged, and an open entry shows its visits in day groups: one group for each day that has visits (header like “Mon 13 Apr” with the day's colour dot and stop count) in date order, then *Any day* for the undated visits, with the stop number in the day's colour on each row (a single shows its visits the same way); a day header is a button that focuses the day (C-MAP-20). | active | 10 | 11, 42, 46, 64 | T-11-01, T-11-09, T-42-13, T-46-02, T-64-10 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/entry-colours.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule.spec.ts` |
+| C-PLAN-10 | The Schedule tab (`/trips/:id/schedule`) lists the entries chronologically: buckets are collapsible groups with date range, info and their visits, an entry outside the trip's dates is flagged, and an open entry shows its visits in day groups: one group for each day that has visits (header like “Mon 13 Apr” with the day's colour dot and stop count) in date order, then *Any day* for the undated visits, with the stop number in the day's colour on each row (a single shows its visits the same way); a day header is a button that focuses the day (C-MAP-20), and while the *Today* block shows (C-PLAN-25) today's header is marked *Today* in words. | active | 10 | 11, 42, 46, 64, 82 | T-11-01, T-11-09, T-42-13, T-46-02, T-64-10, T-82-03, T-82-04, T-82-05 | `apps/web/src/plan/ScheduleList.test.tsx`, `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/entry-colours.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule-today.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-11 | Planners, board admins and owners get “+ Bucket” and “+ Single” dialogs with a date (range) picker, optional times and info, and a *Colour* choice (C-PLAN-24); visitors see the schedule read-only, without those buttons, drag handles or remove buttons. | active | 11 | 64, 70 | T-11-01, T-11-07, T-64-08, T-70-01, T-70-02, T-70-03 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/plan/entry-draft.test.ts`, `e2e/responsive.spec.ts`, `e2e/schedule-dates.spec.ts`, `e2e/schedule.spec.ts`, `e2e/typed-dates.ts` |
 | C-PLAN-12 | Inside an entry “Add spot” opens a searchable spot picker, and each added visit can get a date (the picker disables days outside the bucket's range), a time and an info text. | active | 11 | — | T-11-01, T-11-08 | `apps/web/src/plan/VisitDatePicker.test.tsx`, `e2e/schedule.spec.ts` |
 | C-PLAN-13 | The picker's list ends with “Create new spot ‘<search text>’” (also when no spot exists; hidden for visitors), which opens the spot panel on the schedule page with the title prefilled and the location set by address search or by clicking the map. | active | 18 | — | T-18-11, T-18-12 | `e2e/quality.spec.ts` |
 | C-PLAN-14 | Visits without a time are reordered inside their day group by drag and drop from 640 px (the dragged row is dimmed and a drop line shows where it lands) or with the row's 44 × 44 px ⋯ menu (“Actions for <spot>”) with *Move up*, *Move down*, *Move to…* (C-PLAN-22) and the neutral *Remove from bucket*; a move that is not possible on the first or last such row is not shown, and visits with a time stay in time order. | active | 11 | 18, 42, 46 | T-11-03, T-18-06, T-11-09, T-42-13, T-46-04 | `apps/web/src/plan/MoveDialog.test.tsx`, `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/schedule-days.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-15 | After a move the row animates to its place and is highlighted for about a second (only the highlight with reduced motion), keyboard focus returns to the ⋯ button of the moved row so the same spot can be moved again, and an `aria-live="polite"` region announces the new position. | active | 18 | 42 | T-18-07, T-18-08, T-42-13 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/quality.spec.ts`, `e2e/schedule-rows.spec.ts` |
-| C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | — | T-11-04 | `e2e/schedule.spec.ts` |
+| C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | 82 | T-11-04, T-82-03 | `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/schedule-today.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-17 | The spot panel's “In plans” section lists the spot's entries with remove buttons and “+ Add to plan” (choose an entry, optional date and time); adding switches the spot's badge to *Planned* at once. | active | 11 | — | T-11-02 | `e2e/schedule.spec.ts` |
 | C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | 81 | T-11-06, T-81-04 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/move-trip.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-19 | An empty schedule shows “Nothing planned yet — create a bucket like ‘Tokyo, 12–16 Apr’”. | active | 11 | — | — | — |
@@ -889,6 +906,7 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-22 | A visit's ⋯ menu has *Move to…*, a dialog that lists every entry with each day of its range and *Any day* (the visit's current place is disabled); picking one moves the visit with `PATCH /plan/:id/spots/:linkId` (C-PLAN-05), and in the same entry only the date changes. | active | 46 | — | T-46-03, T-46-04, T-46-09 | `apps/api/src/plan/plan.test.ts`, `apps/web/src/plan/MoveDialog.test.tsx`, `e2e/schedule-days.spec.ts` |
 | C-PLAN-23 | On the Schedule tab planners, board admins and owners open a popup on a normal (not numbered) pin that adds the spot to the open entry with one button, “Add to <entry>” or “Add to <entry>, <day>”. | active | 64 | — | T-64-01, T-64-02, T-64-03, T-64-04, T-64-05, T-64-11 | `apps/web/src/plan/add-target.test.ts`, `e2e/a11y-schedule-add.spec.ts`, `e2e/schedule-add-from-map.spec.ts` |
 | C-PLAN-24 | A plan entry can have its own colour: `color` is null (automatic, the default) or 1–8, the number of a `--day-N` token, stored in `plan_entries` with a check constraint. | active | 64 | — | T-64-06, T-64-07, T-64-08, T-64-09, T-64-10, T-64-11 | `apps/api/src/db/plan-color.test.ts`, `apps/api/src/plan/plan.test.ts`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/plan/ScheduleList.test.tsx`, `apps/web/src/plan/entry-draft.test.ts`, `apps/web/src/plan/plan-days.test.ts`, `e2e/a11y-schedule-add.spec.ts`, `e2e/entry-colours.spec.ts` |
+| C-PLAN-25 | While the trip is running, the Schedule tab shows a *Today* block above the entries, on the phone and on the desktop. | active | 82 | — | T-82-01, T-82-02, T-82-03, T-82-05 | `apps/web/src/plan/TodayBlock.test.tsx`, `apps/web/src/plan/today.test.ts`, `e2e/schedule-today.spec.ts` |
 
 ### Spots
 
@@ -966,9 +984,9 @@ Source: [core/trips.md](./core/trips.md)
 | map | 22 | 22 | 0 | 0 |
 | members | 22 | 22 | 0 | 0 |
 | ops | 79 | 78 | 1 | 0 |
-| planning | 24 | 24 | 0 | 1 |
+| planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 457 | 455 | 2 | 5 |
+| **Total** | 458 | 456 | 2 | 5 |
 
 T-IDs in core rules not located (non-manual): **0**
