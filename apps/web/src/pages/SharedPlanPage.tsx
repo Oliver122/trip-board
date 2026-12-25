@@ -205,7 +205,7 @@ function Visit({ visit, context }: { visit: SharedVisit; context?: string }) {
         href={googleMapsUrl(visit)}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={t('phone.openSpotInMaps', { title: visit.title })}
+        aria-label={`${t('phone.openInMaps')}: ${visit.title}`}
         className={cn(
           hoverClass.link,
           'inline-flex min-h-11 items-center gap-2 text-sm',

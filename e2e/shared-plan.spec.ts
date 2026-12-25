@@ -116,7 +116,7 @@ test('T-85-03 a signed-out phone reads the schedule until the owner turns the li
   await expect(day.getByText('Meiji Shrine', { exact: true })).toBeVisible()
   await expect(day.getByText('Go early')).toBeVisible()
   await expect(
-    day.getByRole('link', { name: 'Open Meiji Shrine in Google Maps' }),
+    day.getByRole('link', { name: 'Open in Google Maps: Meiji Shrine' }),
   ).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\//)
   await expect(reader.getByText('Hotel Gracery')).toHaveCount(0)
   expect([...calls]).toEqual([`/api${new URL(copied).pathname}`])

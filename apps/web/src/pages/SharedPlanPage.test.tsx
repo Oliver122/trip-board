@@ -69,7 +69,7 @@ describe('SharedPlanPage', () => {
     ).toEqual(['Sun 12 Apr', 'Mon 13 Apr'])
     expect(screen.getByText('Buy a Suica card')).toBeInTheDocument()
     const link = screen.getByRole('link', {
-      name: 'Open Meiji Shrine in Google Maps',
+      name: 'Open in Google Maps: Meiji Shrine',
     })
     expect(link).toHaveAttribute(
       'href',
@@ -86,7 +86,7 @@ describe('SharedPlanPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'DE' }))
     expect(
       await screen.findByRole('link', {
-        name: 'Meiji Shrine in Google Maps öffnen',
+        name: 'In Google Maps öffnen: Meiji Shrine',
       }),
     ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('de')
