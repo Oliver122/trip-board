@@ -75,8 +75,10 @@ flowchart LR
     S67["67 Original photos and zoom"]
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
+    S74["74 Make room in the first page load again"]
     S78["78 Background jobs catch up after restarts and outages"]
     S80["80 Library updates that can actually be merged"]
+    S81["81 Move the whole trip to new dates"]
     S83["83 Vote for the spots you want to visit"]
     S86["86 Used invites no longer open closed sign-ups"]
     S88["88 A smaller requirements index and reference docs that stay true"]
@@ -238,11 +240,18 @@ flowchart LR
     S50 --> S68
     S59 --> S68
     S50 --> S69
+    S15 --> S74
+    S65 --> S74
     S08 --> S78
     S15 --> S78
     S45 --> S78
     S50 --> S80
     S65 --> S80
+    S10 --> S81
+    S11 --> S81
+    S12 --> S81
+    S19 --> S81
+    S46 --> S81
     S07 --> S83
     S09 --> S83
     S13 --> S83
@@ -328,8 +337,10 @@ flowchart LR
 | 67 | [Original photos and zoom](./67-original-photos-and-zoom.md) | integrated 2026-12-23 | C-ADMIN-30, C-APP-43, C-AUTH-19, C-IMG-02, C-IMG-03, C-IMG-04, C-IMG-08, C-IMG-09, C-IMG-10, C-IMG-13, C-IMG-16, C-IMG-18, C-IMG-20, C-IMG-21, C-IMG-24, C-IMG-25, C-IMG-27, C-IMG-28, C-IMG-29, C-IMG-31, C-IMG-32, C-IMG-33, C-IMG-34 | *Account & settings* has *Compress photos*, on by default. Switch it off for one upload, add a 24-megapixel photo to *Japan 2026* and open it in the photobook or in its spot: *Full picture* shows only the photo, and zooming with the wheel, a pinch or a double click gets sharper until single camera pixels are visible. *Download original* gives back exactly the uploaded file. A photo added from Wikimedia Commons shows in its spot but not in the photobook. |
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
+| 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
+| 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
@@ -428,6 +439,7 @@ Source: [core/app.md](./core/app.md)
 | C-APP-41 | Copying goes through `copyText` (`lib/copy-text.ts`) and `components/copy.tsx`: `navigator.clipboard` where it exists, otherwise a temporary hidden text field and `document.execCommand('copy')`, because browsers offer the clipboard only on HTTPS. | active | 55 | — | T-55-01, T-55-02, T-55-04 | `apps/web/src/lib/copy-text.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/share/bookmarklet.test.tsx`, `apps/web/src/spots/CopyAddress.test.tsx`, `e2e/production/copy.spec.ts` |
 | C-APP-42 | *Account & settings* has a card *Discord notifications* / *Discord-Benachrichtigungen* (C-APP-43) with two `Switch` rows, *Messages* / *Nachrichten* (“A DM for new comments and updates in my trips”) and *Mentions* / *Erwähnungen* (“A DM when someone writes @<own username>”), and one help line saying a Discord server must be shared with the Trip Board bot. | active | 60 | 62 | T-60-04, T-60-12, T-62-03, T-62-05 | `apps/web/src/comments/MentionField.test.tsx`, `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/discord-notifications.spec.ts`, `e2e/settings-page.spec.ts`, `e2e/trip-updates.spec.ts` |
 | C-APP-43 | *Account & settings* is one column of titled cards, at most 720 px wide: an `h1`, a profile card (avatar with initials under low data, display name, `@username`, *Log out* as in C-APP-05), then *Appearance* (language, theme), *Map and data* (low data, *List follows map*, *Compress photos* of C-IMG-34), *Discord notifications* (C-APP-42), *Storage* (meter, quota line, request status, *Request more storage*) and, from 640 px, *Google Maps* (C-APP-34). | active | 62 | 67 | T-62-03, T-62-04, T-62-05, T-62-06, T-62-07, T-67-18 | `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/compress-photos.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/settings-page.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
+| C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | — | T-74-03, T-74-04 | `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts` |
 
 ### Auth
 
@@ -743,7 +755,7 @@ Source: [core/ops.md](./core/ops.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-OPS-01 | `pnpm dev` starts the web app (Vite) and the API (Fastify) together on ports from `WEB_PORT` and `API_PORT` (defaults 5180 and 4080, no fallback to another port), and Vite proxies `/api/*` to the API so the browser uses one origin. | active | 00 | — | T-00-04 | `e2e/smoke.spec.ts` |
 | C-OPS-02 | `docker compose up -d` in the repository starts Postgres 16 and MinIO for local work, each with a healthcheck; `.env.example` lists every variable the API reads and the container passwords `POSTGRES_PASSWORD` and `MINIO_ROOT_PASSWORD` with local defaults, which a deploy refuses (C-OPS-25). | active | 00 | 50 | T-00-05, T-50-06 | `scripts/deploy-env.test.mjs` |
-| C-OPS-03 | The root scripts are `dev`, `dev:local`, `dev:e2e`, `build`, `lint` (eslint plus prettier check), `format`, `typecheck`, `test` (workspace tests plus `test:req`, which runs every `scripts/**/*.test.mjs`), `test:changed`, `test:e2e`, `test:e2e:docker`, `db:migrate`, `db:seed`, `db:check`, `db:metrics`, `check:bundle`, `textures:template`, `textures:manifest`, `req:build`, `req:check`, `req:stack`, `req:queue`, `req:integrate`, `req:agent`, `req:start`, `req:status`, `req:clean`, `req:doctor` and `push`; the README has a row for each `req:` script; every workspace package keeps a `build` script, so `pnpm -r --if-present build` cannot skip one. | active | 00 | 21, 22, 29, 35, 54, 65, 66 | T-65-09, T-66-13 | `scripts/req/command.test.mjs`, `scripts/test-changed.test.mjs` |
+| C-OPS-03 | The root scripts are `dev`, `dev:local`, `dev:e2e`, `build`, `lint` (eslint plus prettier check), `format`, `typecheck`, `test` (workspace tests plus `test:req`, which runs every `scripts/**/*.test.mjs`), `test:changed`, `test:e2e`, `test:e2e:docker`, `db:migrate`, `db:seed`, `db:check`, `db:metrics`, `check:bundle`, `textures:template`, `textures:manifest`, `req:build`, `req:check`, `req:stack`, `req:queue`, `req:integrate`, `req:agent`, `req:start`, `req:status`, `req:clean`, `req:doctor` and `push`; the README has a row for each `req:` script; every workspace package keeps a `build` script, so `pnpm -r --if-present build` cannot skip one. | active | 00 | 21, 22, 29, 35, 54, 65, 66, 74 | T-65-09, T-66-13, T-74-06 | `scripts/req/command.test.mjs`, `scripts/test-changed.test.mjs` |
 | C-OPS-04 | The API reads its configuration from the environment and validates it at startup with Zod: without `DATABASE_URL` it stops with a message naming the missing variable, and with `NODE_ENV=production` it also requires the Discord, `AUTH_SECRET`, `WEB_ORIGIN` and S3 settings. | active | 00 | — | T-00-02 | `apps/api/src/config.test.ts` |
 | C-OPS-05 | `GET /health` answers `{status: "ok", db: "ok"}` with `200`, or `db: "down"` with `503` when the database is unreachable. | active | 00 | — | T-00-01 | `apps/api/src/health.test.ts` |
 | C-OPS-06 | `packages/shared` is imported by both apps; the same Zod schemas validate the same sample in a web test and an API test. | active | 00 | — | T-00-03 | `apps/api/src/health.test.ts`, `apps/web/src/health-schema.test.ts` |
@@ -758,7 +770,7 @@ Source: [core/ops.md](./core/ops.md)
 | C-OPS-15 | Every response has an `x-request-id`, logs are structured JSON carrying that id, and an unexpected error returns `500 {error: "internal", requestId}` without internals. | active | 15 | — | T-15-08 | `apps/api/src/http/hardening.test.ts` |
 | C-OPS-16 | Every API error goes through `sendError` and has the shape `{error: <code>, fields?, ...extra}` (described by `apiErrorBodySchema`), and malformed id path parameters are `400 invalid_request` with the standard body; `apps/api/src/http/params.ts` is the only place that defines id parameters. | active | 26 | 53 | T-26-12, T-26-13, T-53-06 | `apps/api/src/http/error-shape.test.ts`, `apps/api/src/http/errors.test.ts`, `apps/api/src/http/id-params.test.ts`, `apps/api/src/http/params.test.ts` |
 | C-OPS-72 | Every `2xx` JSON reply and the live `change` event are described by a schema in `packages/shared` that lists all fields, so parsing returns the same value, and the web clients take their request body types from shared schemas. | active | 53 | — | T-53-01, T-53-05, T-53-07 | `apps/api/src/http/contract.test.ts`, `apps/web/src/live/use-trip-events.test.tsx`, `requirements/reports/53-report.md` |
-| C-OPS-17 | The first route's JavaScript stays within 250 kB gzip, with the map library and the import dialog as separate lazy chunks; `pnpm check:bundle` fails the build otherwise. | active | 15 | 21 | T-15-07, T-21-01 | `e2e/perf.spec.ts` |
+| C-OPS-17 | The first route's JavaScript stays within 250 kB gzip, with the map library, the import dialog and the board, schedule and trip settings pages as separate chunks that load on demand (C-APP-45); `pnpm check:bundle` fails the build otherwise, also when one of those pages has no file of its own or its file is part of the first load, and names it. | active | 15 | 21, 74 | T-15-07, T-21-01, T-74-01, T-74-02, T-74-03, T-74-05 | `apps/web/src/pages/page-files.test.tsx`, `e2e/perf.spec.ts`, `e2e/production/first-load.spec.ts`, `requirements/reports/74-report.md`, `scripts/check-bundle.test.mjs` |
 | C-OPS-18 | One workflow, `.github/workflows/ci.yml`, runs on every pull request (any base branch), on pushes to `main` and `dev` and on a manual `workflow_dispatch`, which runs the full pipeline without skipping; a newer push to the same pull request cancels the older run, a running push run (`main` or `dev`) is never cancelled, and of the pushes waiting behind it only the newest runs. | active | 00 | 21, 36, 50, 65 | T-21-01, T-21-20, T-36-02, T-36-05, T-50-01, T-65-04 | `requirements/reports/36-report.md`, `requirements/reports/50-report.md`, `scripts/ci-passed.test.mjs`, `scripts/ci-workflow.test.mjs`, `scripts/web-nginx.test.mjs` |
 | C-OPS-19 | `static` runs against Postgres 16 and MinIO with the CI environment and no secrets: `db:migrate`, `db:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. | active | 21 | — | T-21-01, T-21-13 | — |
 | C-OPS-20 | `build` runs `pnpm build`, fails if `texture-manifest.json` differs from what the atlas produces, and then runs `pnpm check:bundle`, which also fails when a built script imports a file by relative path that is not in the build, when there is not exactly one self-contained `maplibre-gl-worker-*.js`, or when there is any `.mjs` file. | active | 21 | 29, 50, 51 | T-21-01, T-29-19, T-51-03 | `requirements/reports/29-report.md`, `scripts/check-bundle.test.mjs` |
@@ -828,7 +840,7 @@ Source: [core/planning.md](./core/planning.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-PLAN-01 | `GET /trips/:id/plan` (any member) returns the plan entries in chronological order (start date, start time, sort order), each with its spots in order, its resolved `home` and `outsideTripDates: true` when it lies outside the trip's dates (if the trip has any), and its `color` (null or 1–8, C-PLAN-24). | active | 10 | 64 | T-10-02, T-10-10, T-64-06 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-02 | `POST /trips/:id/plan` (planner, board admin, owner) creates a bucket `{title, startDate, endDate, startTime?, endTime?, info?, color?}` or a single `{title, date, startTime?, endTime?, info?, color?}` → 201. | active | 10 | 64 | T-10-01, T-64-06 | `apps/api/src/plan/plan.test.ts` |
-| C-PLAN-03 | `PATCH /plan/:id` and `DELETE /plan/:id` (planner and up; delete → 204) change or remove an entry, and deleting an entry never deletes its spots. | active | 10 | 64 | T-10-06, T-10-07, T-64-06 | `apps/api/src/plan/plan.test.ts` |
+| C-PLAN-03 | `PATCH /plan/:id` and `DELETE /plan/:id` (planner and up; delete → 204) change or remove an entry, and deleting an entry never deletes its spots. | active | 10 | 64, 81 | T-10-06, T-10-07, T-64-06, T-81-03 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-04 | `POST /plan/:id/spots {spotId, visitDate?, visitTime?, info?}` (planner and up) links a spot into an entry → 201; the same spot may be in many entries and more than once in one bucket (for example on two days), a spot of another trip is 404, and a visit time needs a visit date. | active | 10 | — | T-10-03, T-10-04, T-10-09 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-05 | `PATCH /plan/:id/spots/:linkId` changes a visit's date, time and info, or moves it to another entry of the same trip when the body has `planEntryId` (with an optional `visitDate`): the visit becomes the last of the target's order and keeps its time and info, the time is cleared when the new `visitDate` is missing, a target of another trip or an unknown one is 404, a date outside the target's range is 400 `outside_range` (C-PLAN-06), and the move records `plan.spot_move` with `{fromEntryId, toEntryId, fromDate, toDate}`. | active | 10 | 46 | T-10-05, T-10-08, T-46-03 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-06 | A `visitDate` must lie inside the entry's range (a single's date, a bucket's start to end); otherwise the write is 400 with `fields.visitDate = "outside_range"` and the message “Visit date must be inside the plan entry range”. | active | 10 | — | T-10-06 | `apps/api/src/plan/plan.test.ts` |
@@ -843,7 +855,7 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-15 | After a move the row animates to its place and is highlighted for about a second (only the highlight with reduced motion), keyboard focus returns to the ⋯ button of the moved row so the same spot can be moved again, and an `aria-live="polite"` region announces the new position. | active | 18 | 42 | T-18-07, T-18-08, T-42-13 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/quality.spec.ts`, `e2e/schedule-rows.spec.ts` |
 | C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | — | T-11-04 | `e2e/schedule.spec.ts` |
 | C-PLAN-17 | The spot panel's “In plans” section lists the spot's entries with remove buttons and “+ Add to plan” (choose an entry, optional date and time); adding switches the spot's badge to *Planned* at once. | active | 11 | — | T-11-02 | `e2e/schedule.spec.ts` |
-| C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | — | T-11-06 | `e2e/schedule.spec.ts` |
+| C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | 81 | T-11-06, T-81-04 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/move-trip.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-19 | An empty schedule shows “Nothing planned yet — create a bucket like ‘Tokyo, 12–16 Apr’”. | active | 11 | — | — | — |
 | C-PLAN-20 | Delete in the plan entry dialog is a trash icon button (“Delete entry”) that first asks “Delete this entry?” inline above *Cancel* and *Delete*; confirming deletes the entry. | active | 31 | — | T-31-07, T-31-09, T-31-10 | `apps/web/src/comments/SpotDiscussion.test.tsx`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/spots/SpotPanel.test.tsx`, `e2e/delete-icons.spec.ts` |
 | C-PLAN-21 | The plan is also read as days, computed in the browser and never stored: `planDays(entries, {tripStart})` in `packages/shared` returns one day for each date that has a dated visit in any entry, in date order, with its automatic colour index (`(dayNumber − 1) mod 8`, where `dayNumber` counts from the trip's start date, or from the first dated visit when the trip has no dates) and its stops in day order (timed visits by time, then untimed ones by `sort_order`, ties by the entry's start), each stop with `linkId`, `entryId`, `spotId` its 1-based `stopNumber` and its colour (its entry's chosen one, else the day's automatic one); the day's own colour is a chosen one only when all its stops belong to entries with that same colour, and a chosen colour never changes any day's automatic colour; a spot visited twice on one day is two stops, and each entry's undated visits come back separately as its *any day* list. | active | 46 | 64 | T-46-01, T-64-09 | `apps/web/src/plan/plan-days.test.ts` |
@@ -903,9 +915,10 @@ Source: [core/trips.md](./core/trips.md)
 | C-TRIP-07 | The role guard `requireTripRole(min)` orders roles visitor < planner < admin < owner and is reused by every trip-scoped route: an unknown trip or a non-member is `404`, a member below the minimum is `403`. | active | 04 | 28 | T-04-07, T-28-01 | `apps/api/src/trips/roles.test.ts` |
 | C-TRIP-08 | A stored role value the API does not know is never trusted silently: `parseTripRole` returns `null` for it, and only `roleOrVisitor` falls back to `visitor`, after logging a warning. | active | 26 | — | T-26-11 | `apps/api/src/http/error-shape.test.ts`, `apps/api/src/trips/roles.test.ts` |
 | C-TRIP-09 | `activity.record(tx, {actor, trip, action, entityId, metadata})` writes an `activity_events` row inside the caller's transaction, so a failed write leaves no event. | active | 04 | — | T-04-10 | `apps/api/src/trips/trips.test.ts` |
+| C-TRIP-14 | `POST /trips/:id/shift {days, expectedUpdatedAt}` (planner, board admin or owner; visitor `403`, non-member `404`) moves the trip's start and end date, all plan entries, all dated visits and all home stay dates by `days` in one transaction; times, order, colours and undated visits stay the same. | active | 81 | — | T-81-01, T-81-02, T-81-05 | `apps/api/src/trips/shift.test.ts`, `apps/web/src/live/use-trip-events.test.tsx`, `e2e/move-trip.spec.ts` |
 | C-TRIP-10 | The My trips page (`/trips`) shows one card per trip with name, dates, a 12 px role badge with the border token centred on the title line, up to four member avatars (see [app](./app.md)), the creator, “N new comments” when there are unread ones, a link to the trip and a 44 × 44 px ⋯ menu (“Actions for <trip name>” / “Aktionen für <Reisename>”) with *Trip settings*. | active | 04 | 20, 24, 42 | T-04-08, T-20-12, T-42-07, T-42-18 | `apps/web/src/trips/MemberAvatars.test.tsx`, `e2e/account-and-cards.spec.ts`, `e2e/page-header.spec.ts`, `e2e/trips.spec.ts` |
 | C-TRIP-11 | The create-trip dialog asks for a name, a region picked from a search field and an optional date range; picking a region fills its bbox and its IANA time zone (the browser zone is the default). | active | 04 | — | T-04-08 | `e2e/trips.spec.ts` |
-| C-TRIP-12 | The trip settings page (`/trips/:id/settings`, the *Settings* tab of a trip, at most `max-w-3xl` wide) shows the trip name, role and dates; planners, board admins and owners can edit name, start and end date with inline field errors, visitors see it read-only, and a stale save opens the conflict dialog with “use mine” and “use theirs”. | active | 04 | 19, 32 | T-32-02, T-32-09 | `apps/web/src/pages/TripSettingsPage.test.tsx`, `e2e/kinds-settings.spec.ts` |
+| C-TRIP-12 | The trip settings page (`/trips/:id/settings`, the *Settings* tab of a trip, at most `max-w-3xl` wide) shows the trip name, role and dates; planners, board admins and owners can edit name, start and end date with inline field errors, visitors see it read-only, and a stale save opens the conflict dialog with “use mine” and “use theirs”. | active | 04 | 19, 32, 81 | T-32-02, T-32-09, T-81-04 | `apps/web/src/pages/TripSettingsPage.test.tsx`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/kinds-settings.spec.ts`, `e2e/move-trip.spec.ts` |
 | C-TRIP-13 | Only the owner sees *Delete trip* on the settings page; it opens a dialog that keeps the red confirm button disabled until the exact trip name is typed, then deletes the trip and returns to `/trips`. | active | 04 | 20 | T-04-09, T-20-10 | `e2e/polish.spec.ts`, `e2e/trips.spec.ts` |
 
 ## Coverage
@@ -913,7 +926,7 @@ Source: [core/trips.md](./core/trips.md)
 | Area | Rules | Active | Removed | Active without tests |
 | --- | --- | --- | --- | --- |
 | admin | 36 | 36 | 0 | 2 |
-| app | 43 | 42 | 1 | 0 |
+| app | 44 | 43 | 1 | 0 |
 | auth | 19 | 19 | 0 | 0 |
 | discussions | 30 | 30 | 0 | 0 |
 | export | 12 | 12 | 0 | 0 |
@@ -928,7 +941,7 @@ Source: [core/trips.md](./core/trips.md)
 | ops | 78 | 77 | 1 | 0 |
 | planning | 24 | 24 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
-| trips | 13 | 13 | 0 | 0 |
-| **Total** | 453 | 451 | 2 | 6 |
+| trips | 14 | 14 | 0 | 0 |
+| **Total** | 455 | 453 | 2 | 6 |
 
 T-IDs in core rules not located (non-manual): **0**
