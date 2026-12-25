@@ -982,6 +982,6 @@ Source: [core/trips.md](./core/trips.md)
 | planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 458 | 456 | 2 | 5 |
+| **Total** | 459 | 457 | 2 | 5 |
 
 T-IDs in core rules not located (non-manual): **0**
