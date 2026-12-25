@@ -1,7 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
+import { appFilesPlugin } from './app-files'
 import { joinPreviewPlugin } from './join-preview'
 
 // Same defaults as @tripboard/shared. The config is loaded by Node, which
@@ -18,6 +19,22 @@ function apiProxy(apiPort: number) {
   }
 }
 
+/**
+ * The preview runs on a port of its own, which the API refuses as a foreign
+ * origin. Requests of its own pages pass as the web origin; others stay as
+ * they are and are refused.
+ */
+function previewProxy(apiPort: number, webOrigin: string) {
+  const configure: ProxyOptions['configure'] = (proxy) => {
+    proxy.on('proxyReq', (toApi, request) => {
+      if (request.headers.origin === `http://${request.headers.host}`) {
+        toApi.setHeader('origin', webOrigin)
+      }
+    })
+  }
+  return { '/api': { ...apiProxy(apiPort)['/api'], configure } }
+}
+
 function devHosts(origin: string): string[] {
   const hosts = new Set(['localhost', '127.0.0.1'])
   try {
@@ -32,9 +49,15 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '../..', '')
   const webPort = Number(env.WEB_PORT || defaultWebPort)
   const apiPort = Number(env.API_PORT || defaultApiPort)
+  const webOrigin = env.WEB_ORIGIN || `http://127.0.0.1:${defaultWebPort}`
 
   return {
-    plugins: [joinPreviewPlugin(apiPort), react(), tailwindcss()],
+    plugins: [
+      joinPreviewPlugin(apiPort),
+      react(),
+      tailwindcss(),
+      appFilesPlugin(),
+    ],
     build: {
       modulePreload: {
         resolveDependencies(_filename, deps) {
@@ -56,14 +79,14 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: '127.0.0.1',
-      allowedHosts: devHosts(env.WEB_ORIGIN || 'http://127.0.0.1:5180'),
+      allowedHosts: devHosts(webOrigin),
       port: webPort,
       strictPort: true,
       proxy: apiProxy(apiPort),
     },
     preview: {
       host: '127.0.0.1',
-      proxy: apiProxy(apiPort),
+      proxy: previewProxy(apiPort, webOrigin),
     },
   }
 })

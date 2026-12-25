@@ -15,9 +15,11 @@ import { EmptyState, ErrorState, PanelSkeleton } from '../components/states'
 import { Button } from '../components/ui/button'
 import { deleteImage, imageSrc } from '../images/client'
 import { activeLocale } from '../i18n'
+import { keepUrls } from '../images/keep-urls'
 import { useDataSaver } from '../lib/data-saver'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
+import { reportRefetchFailed } from '../live/bus'
 import type { MapSpot } from '../map/clusters'
 import { orderBook } from '../photobook/blocks'
 import { Book } from '../photobook/Book'
@@ -30,7 +32,7 @@ import { usePlaceNames } from '../photobook/place-names'
 import { useShownPhotos } from '../photobook/shown'
 import { SpotPicker } from '../photobook/SpotPicker'
 import { formatDayShort, formatPoint, formatTime } from '../photobook/time'
-import { Toolbar } from '../photobook/Toolbar'
+import { picturesButtonId, Toolbar } from '../photobook/Toolbar'
 import { UploadDialog } from '../photobook/UploadDialog'
 import { useBookScroll } from '../photobook/use-book-scroll'
 import { usePhotoMap } from '../photobook/use-photo-map'
@@ -40,6 +42,7 @@ import { useSession } from '../session'
 import {
   useMapScene,
   useTripData,
+  type MapPicture,
   type MapScene,
   type PhotoMapMarker,
 } from '../trips/trip-context'
@@ -55,6 +58,23 @@ function useMaxPhotoHeight(): number {
     return () => window.removeEventListener('resize', onResize)
   }, [])
   return height * photoHeightShare
+}
+
+/**
+ * After the viewer: the card or stack with the last viewed photo, else *Big
+ * pictures* (R-57-12). Two frames, so the closing dialog has given the focus
+ * back and the map has drawn what changed.
+ */
+function focusPicture(id: string | null) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const target =
+        (id
+          ? document.querySelector<HTMLElement>(`[data-pictures~="${id}"]`)
+          : null) ?? document.getElementById(picturesButtonId)
+      target?.focus({ preventScroll: true })
+    }),
+  )
 }
 
 export function PhotobookPage() {
@@ -81,8 +101,13 @@ export function PhotobookPage() {
   // A photo the map flies to as soon as it is open (R-56-09).
   const [flight, setFlight] = useState<Photo | null>(null)
   const photoMap = usePhotoMap()
-  const mapRequested = useRef(photoMap.requested)
-  mapRequested.current = photoMap.requested
+  const { pictures } = photoMap
+  const mapRequested = useRef(false)
+  mapRequested.current = photoMap.view === 'map'
+  // Where *Big pictures* goes back to; after a reload that is the book (R-57-01).
+  const cameFrom = useRef<'book' | 'map'>('book')
+  // The stack the viewer goes through, null for the whole book (R-57-12).
+  const [stackIds, setStackIds] = useState<string[] | null>(null)
   const maxPhotoHeight = useMaxPhotoHeight()
   const [toast, setToastState] = useState<ToastMessage | null>(null)
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
@@ -103,7 +128,7 @@ export function PhotobookPage() {
     const controller = new AbortController()
     void listPhotos(tripId, controller.signal)
       .then((list) => {
-        setPhotos(list.photos)
+        setPhotos((current) => keepUrls(current ?? [], list.photos))
         setUploadsEnabled(list.uploadsEnabled)
         setStatus('ready')
       })
@@ -114,6 +139,7 @@ export function PhotobookPage() {
           return
         }
         if (photosRef.current === null) setStatus('error')
+        else reportRefetchFailed(error)
       })
     return () => controller.abort()
   }, [attempt, imageRevision, reload, tripId])
@@ -129,6 +155,13 @@ export function PhotobookPage() {
   const { scrollerRef, measureRef, width, currentDay, goToDay, reveal } =
     useBookScroll(dayKeys)
   const ordered = useMemo(() => orderBook(book.days), [book])
+  const viewed = useMemo(
+    () =>
+      stackIds
+        ? ordered.filter((photo) => stackIds.includes(photo.id))
+        : ordered,
+    [ordered, stackIds],
+  )
   const pickingPhoto = pickingId
     ? (list.find((photo) => photo.id === pickingId) ?? null)
     : null
@@ -181,6 +214,23 @@ export function PhotobookPage() {
       })),
     [isShown, labelOf, placed],
   )
+  const bigPictures = useMemo<MapPicture[]>(
+    () =>
+      pictures
+        ? ordered.filter(isPlaced).map((photo) => ({
+            id: photo.id,
+            lng: photo.lng,
+            lat: photo.lat,
+            src: isShown(photo.id) ? imageSrc(photo.url) : null,
+            label: labelOf(photo),
+            place: placeText(photo) ?? '',
+            width: photo.width,
+            height: photo.height,
+            bytes: photo.bytes,
+          }))
+        : [],
+    [isShown, labelOf, ordered, pictures, placeText],
+  )
   const scene = useMemo<MapScene>(
     () => ({
       spots: mapSpots,
@@ -192,9 +242,23 @@ export function PhotobookPage() {
       focus: null,
       flyTo,
       plan: null,
-      photos: { markers, highlightId, draggable: canEdit },
+      photos: pictures ? null : { markers, highlightId, draggable: canEdit },
+      pictures: pictures
+        ? { status, photos: bigPictures, unplaced: book.notPlaced.length }
+        : null,
     }),
-    [canEdit, flyTo, highlightId, mapSpots, markers, placingId],
+    [
+      bigPictures,
+      book,
+      canEdit,
+      flyTo,
+      highlightId,
+      mapSpots,
+      markers,
+      pictures,
+      placingId,
+      status,
+    ],
   )
 
   function replace(photo: Photo) {
@@ -294,9 +358,22 @@ export function PhotobookPage() {
     viewPhoto(photo.id)
   }
 
+  /** A card opens the whole book, a stack only its own photos (R-57-12). */
+  function openPictures(ids: string[]) {
+    const first = ids[0]
+    if (!first) return
+    setStackIds(ids.length > 1 ? ids : null)
+    viewPhoto(first)
+  }
+
   function closeViewer() {
     const last = list.find((photo) => photo.id === photoId)
     setPhotoId(null)
+    setStackIds(null)
+    if (pictures) {
+      focusPicture(photoId)
+      return
+    }
     if (!last) return
     showInBook(last.id, { instant: true, focus: true })
     flyIfOpen(last)
@@ -304,14 +381,30 @@ export function PhotobookPage() {
 
   function showOnMap(photo: Photo) {
     setPhotoId(null)
+    setStackIds(null)
     showInBook(photo.id, { instant: true })
     setFlight(photo)
-    photoMap.setOpen(true)
+    photoMap.setView('map')
   }
 
   function toggleMap() {
     if (photoMap.shown) setPlacingId(null)
-    photoMap.setOpen(!photoMap.shown)
+    photoMap.setView(photoMap.shown ? 'book' : 'map')
+  }
+
+  function togglePictures() {
+    setPlacingId(null)
+    if (pictures) {
+      photoMap.setView(cameFrom.current)
+      return
+    }
+    cameFrom.current = photoMap.view === 'map' ? 'map' : 'book'
+    photoMap.setView('pictures')
+  }
+
+  function retryList() {
+    setStatus('loading')
+    setAttempt((value) => value + 1)
   }
 
   useMapScene(scene, {
@@ -336,6 +429,13 @@ export function PhotobookPage() {
           void moveMarker(id, lng, lat)
         }
       : undefined,
+    onPictures: openPictures,
+    onLoadPictures: () => show(bigPictures.map((photo) => photo.id)),
+    onRetryPictures: retryList,
+    onLeavePictures: () => {
+      photoMap.setView('book')
+      focusPicture(null)
+    },
   })
 
   useEffect(() => {
@@ -380,7 +480,7 @@ export function PhotobookPage() {
   const covered =
     photoId !== null || pickingPhoto !== null || placingId !== null
   const drop = useFileDrop({
-    active: canEdit && uploadsEnabled && !covered,
+    active: canEdit && uploadsEnabled && !covered && !pictures,
     onFiles: uploads.take,
   })
   const ready = status === 'ready'
@@ -408,12 +508,14 @@ export function PhotobookPage() {
       data-testid="photobook"
       className={cn(
         'relative flex min-h-0 w-full flex-1 flex-col overflow-hidden',
+        // Only the toolbar; the map has the rest of the page (R-57-02).
+        pictures && 'flex-none',
         photoMap.shown && 'border-b border-border lg:border-r lg:border-b-0',
       )}
       {...drop.handlers}
     >
       <Toolbar
-        days={days.map((day) => ({
+        days={(pictures ? [] : days).map((day) => ({
           key: day.key,
           label: day.date
             ? formatDayShort(day.date, lang)
@@ -422,12 +524,17 @@ export function PhotobookPage() {
         currentDay={currentDay}
         onDay={goToDay}
         uploads={canEdit ? uploads : null}
+        pictures={{ open: pictures, onToggle: togglePictures }}
         map={phone ? null : { open: photoMap.shown, onToggle: toggleMap }}
       />
       <div
         ref={scrollerRef}
         data-testid="photobook-scroll"
-        className="min-h-0 flex-1 overflow-auto overscroll-contain [container-type:size] [scrollbar-gutter:stable]"
+        className={cn(
+          'min-h-0 flex-1 overflow-auto overscroll-contain [container-type:size] [scrollbar-gutter:stable]',
+          // Not reachable with Tab; `useBookScroll` keeps its place.
+          pictures && 'hidden',
+        )}
       >
         {/* At most 960 px of content; room for the floating button on a phone. */}
         <div className="mx-auto w-full max-w-[992px] px-4 pt-4 pb-32 sm:max-w-[1008px] sm:px-6 sm:pb-8">
@@ -442,10 +549,7 @@ export function PhotobookPage() {
             {status === 'error' ? (
               <ErrorState
                 message={t('photobook.loadError')}
-                retry={() => {
-                  setStatus('loading')
-                  setAttempt((value) => value + 1)
-                }}
+                retry={retryList}
               />
             ) : null}
             {ready && list.length === 0 ? (
@@ -485,7 +589,7 @@ export function PhotobookPage() {
       </div>
       {photoId !== null ? (
         <Viewer
-          photos={ordered}
+          photos={viewed}
           photoId={photoId}
           locale={lang}
           canEdit={canEdit}

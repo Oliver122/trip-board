@@ -21,6 +21,9 @@ const MIGRATION_FILES = [
   '0013_plan_entry_color.sql',
   '0014_original_photos.sql',
   '0015_blob_deletion_retries.sql',
+  '0016_spot_votes.sql',
+  '0017_image_uploads.sql',
+  '0018_trip_share_links.sql',
 ] as const
 
 export async function applyMigrations(pool: Pool): Promise<void> {

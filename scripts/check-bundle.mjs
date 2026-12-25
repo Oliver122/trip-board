@@ -117,29 +117,41 @@ if (missing.length > 0) {
   process.exit(1)
 }
 
-const mapChunk = assets.find((name) => {
-  if (!name.endsWith('.js') || workers.includes(name)) return false
-  return readFileSync(join(dist, 'assets', name), 'utf8').includes(
-    'maplibre-gl',
-  )
-})
-if (!mapChunk) {
+// The map itself and the parts of it that load on demand.
+const mapChunks = scripts.filter(
+  (name) =>
+    !workers.includes(name) &&
+    readFileSync(join(dist, 'assets', name), 'utf8').includes('maplibre-gl'),
+)
+if (mapChunks.length === 0) {
   console.error('Expected a separate chunk that loads maplibre-gl')
   process.exit(1)
 }
-if (initial.has(`assets/${mapChunk}`)) {
-  console.error(`Map chunk is preloaded on the first route: ${mapChunk}`)
+const preloaded = mapChunks.find((name) => initial.has(`assets/${name}`))
+if (preloaded) {
+  console.error(`Map chunk is preloaded on the first route: ${preloaded}`)
   process.exit(1)
 }
 
-const importChunk = assets.find((name) => name.startsWith('ImportDialog-'))
-if (!importChunk) {
-  console.error('Expected a separate chunk for the Google Maps import dialog')
-  process.exit(1)
-}
-if (initial.has(`assets/${importChunk}`)) {
-  console.error(`Import chunk is preloaded on the first route: ${importChunk}`)
-  process.exit(1)
+// Files that load on demand. One that is missing was built into another file,
+// most likely the first one (R-74-02).
+for (const [name, what] of [
+  ['ImportDialog', 'the Google Maps import dialog'],
+  ['BoardPage', 'the board'],
+  ['SchedulePage', 'the schedule'],
+  ['TripSettingsPage', 'the trip settings'],
+  ['BigPictures', 'the big pictures of the photobook'],
+]) {
+  const chunks = scripts.filter((file) => file.startsWith(`${name}-`))
+  if (chunks.length === 0) {
+    console.error(`Expected a separate chunk for ${what} (${name}-*.js)`)
+    process.exit(1)
+  }
+  const early = chunks.find((file) => initial.has(`assets/${file}`))
+  if (early) {
+    console.error(`The file of ${what} is part of the first load: ${early}`)
+    process.exit(1)
+  }
 }
 
 if (total > budget) {
@@ -149,7 +161,9 @@ if (total > budget) {
   process.exit(1)
 }
 
-const mapBytes = statSync(join(dist, 'assets', mapChunk)).size
+const sizes = mapChunks.map(
+  (name) => `${name} (${statSync(join(dist, 'assets', name)).size} bytes)`,
+)
 console.log(
-  `First-route JS ${total} bytes gzip (budget ${budget}). Map chunk ${mapChunk} (${mapBytes} bytes) is lazy.`,
+  `First-route JS ${total} bytes gzip (budget ${budget}). Lazy map chunks: ${sizes.join(', ')}.`,
 )

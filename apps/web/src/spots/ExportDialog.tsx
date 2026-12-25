@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '../components/ui/button'
 import { Modal } from '../components/ui/modal'
+import { dateInZone } from '../lib/format'
 
 type Scope = 'full' | 'view'
 type Format = 'csv' | 'pdf' | 'ics'
@@ -114,19 +115,5 @@ function exportDownloadName(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
   const name = slug.length > 0 ? slug.slice(0, 80) : 'trip'
-  let zone = timeZone
-  try {
-    Intl.DateTimeFormat('en-US', { timeZone: zone }).format(new Date())
-  } catch {
-    zone = 'UTC'
-  }
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date())
-  const pick = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? '00'
-  return `${name}-${pick('year')}-${pick('month')}-${pick('day')}.${extension}`
+  return `${name}-${dateInZone(timeZone)}.${extension}`
 }

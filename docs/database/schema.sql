@@ -137,6 +137,14 @@ CREATE TABLE trip_invites (
 
 CREATE INDEX trip_invites_trip_id_idx ON trip_invites (trip_id);
 
+-- One read-only link to the schedule per trip (step 85). No row: the link is off.
+CREATE TABLE trip_share_links (
+  trip_id     uuid        PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+  token       text        NOT NULL UNIQUE CHECK (token ~ '^[A-Za-z0-9_-]{32}$'),
+  created_by  uuid        REFERENCES users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE trip_members (
   trip_id         uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
   user_id         uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -514,6 +522,14 @@ CREATE TRIGGER images_enqueue_blob_deletion
   AFTER DELETE ON images
   FOR EACH ROW EXECUTE FUNCTION enqueue_blob_deletion();
 
+-- Files of uploads in progress, recorded before they are sent to the storage
+-- (step 87). Saving the photo removes them; rows over an hour old are moved to
+-- blob_deletions.
+CREATE TABLE image_uploads (
+  storage_key  text        PRIMARY KEY,
+  started_at   timestamptz NOT NULL DEFAULT now()
+);
+
 -- Photos without their own point (gallery uploads) and web photos go with their
 -- spot, and their blobs are queued above (steps 47 and 67).
 CREATE FUNCTION delete_pointless_spot_images() RETURNS trigger
@@ -871,6 +887,20 @@ CREATE TABLE spot_comment_reads (
   PRIMARY KEY (user_id, spot_id),
   FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE
 );
+
+-- Votes (step 83): one row per member who wants to visit a spot. It goes away
+-- with the spot and with the membership, so only current members count.
+CREATE TABLE spot_votes (
+  trip_id    uuid        NOT NULL,
+  spot_id    uuid        NOT NULL,
+  user_id    uuid        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (spot_id, user_id),
+  FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (trip_id, user_id) REFERENCES trip_members (trip_id, user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX spot_votes_member_idx ON spot_votes (trip_id, user_id);
 
 -- Trip updates (step 60): a short message to the whole trip, shown in the
 -- News panel. @username mentions are matched when the update is read.

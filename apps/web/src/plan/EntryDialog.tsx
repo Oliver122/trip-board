@@ -1,4 +1,5 @@
 import {
+  daysBetween,
   normalizePlanDraft,
   planEntryErrors,
   type PlanDraft,
@@ -9,6 +10,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FieldError } from '../components/notice'
 import { Button } from '../components/ui/button'
+import { useConfirm } from '../components/ui/confirm'
 import { Dialog } from '../spots/Dialog'
 import { ColorPicker } from './ColorPicker'
 import { clearedVisitCount } from './dates'
@@ -32,10 +34,11 @@ export function EntryDialog({
   visits: { visitDate: string | null }[]
   saving: boolean
   onClose: () => void
-  onSave: (draft: PlanDraft) => void
+  onSave: (draft: PlanDraft, moveVisits: boolean) => void
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
+  const confirm = useConfirm()
   const titleId = useId()
   const startId = useId()
   const endId = useId()
@@ -49,6 +52,7 @@ export function EntryDialog({
   const [endTime, setEndTime] = useState(initial.endTime ?? '')
   const [info, setInfo] = useState(initial.info ?? '')
   const [color, setColor] = useState<PlanDraft['color']>(initial.color)
+  const [moveVisits, setMoveVisits] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const deleteRef = useRef<HTMLDivElement>(null)
   const refocusDelete = useRef(false)
@@ -72,24 +76,70 @@ export function EntryDialog({
     info: info || null,
     color,
   })
+  const changed =
+    title !== initial.title ||
+    startDate !== initial.startDate ||
+    endDate !== (initial.endDate ?? '') ||
+    startTime !== (initial.startTime ?? '') ||
+    endTime !== (initial.endTime ?? '') ||
+    info !== (initial.info ?? '') ||
+    color !== initial.color
   const errors = planEntryErrors(draft)
+  const movedDays =
+    mode === 'edit' && !errors.startDate
+      ? daysBetween(initial.startDate, draft.startDate)
+      : 0
+  const canMoveVisits =
+    movedDays !== 0 && visits.some((visit) => visit.visitDate)
+  const moving = canMoveVisits && moveVisits
   const cleared =
     mode === 'edit' && !errors.startDate && !errors.endDate
-      ? clearedVisitCount(visits, draft.startDate, draft.endDate)
+      ? clearedVisitCount(
+          visits,
+          draft.startDate,
+          draft.endDate,
+          moving ? movedDays : 0,
+        )
       : 0
   const heading =
     mode === 'create'
       ? t(type === 'bucket' ? 'schedule.newBucket' : 'schedule.newSingle')
       : t('schedule.editEntry', { title: initial.title || t('schedule.title') })
 
+  // Every way out of the dialog but *Save* and *Delete* (R-76-04).
+  async function requestClose() {
+    if (changed) {
+      const ok = await confirm({
+        title: t('confirm.discardTitle'),
+        message: t('board.discard'),
+        confirmLabel: t('confirm.discardAction'),
+        danger: true,
+      })
+      if (!ok) return
+    }
+    onClose()
+  }
+  useClickBeside((event) => {
+    if (changed) {
+      // The click only asks; it does not also open what it landed on.
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    void requestClose()
+  })
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (saving || Object.keys(errors).length > 0) return
-    onSave(draft)
+    onSave(draft, moving)
   }
 
   return (
-    <Dialog title={heading} closeLabel={t('board.close')} onClose={onClose}>
+    <Dialog
+      title={heading}
+      closeLabel={t('board.close')}
+      onClose={() => void requestClose()}
+    >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         <div className="min-h-0 flex-1 space-y-3 overflow-auto overscroll-contain px-4 py-4">
           <label htmlFor={titleId} className="block">
@@ -108,10 +158,11 @@ export function EntryDialog({
             {t(type === 'bucket' ? 'schedule.startDate' : 'schedule.date')}
           </label>
           <FieldError message={fieldText(t, errors.startDate)}>
-            <TypedDateInput
+            <input
               id={startId}
+              type="date"
               value={startDate}
-              onChange={setStartDate}
+              onChange={(event) => setStartDate(event.target.value)}
               className={inputClass}
             />
           </FieldError>
@@ -122,10 +173,11 @@ export function EntryDialog({
                 {t('schedule.endDate')}
               </label>
               <FieldError message={fieldText(t, errors.endDate)}>
-                <TypedDateInput
+                <input
                   id={endId}
+                  type="date"
                   value={endDate}
-                  onChange={setEndDate}
+                  onChange={(event) => setEndDate(event.target.value)}
                   className={inputClass}
                 />
               </FieldError>
@@ -175,6 +227,16 @@ export function EntryDialog({
 
           <ColorPicker value={color} onChange={setColor} />
 
+          {canMoveVisits ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={moveVisits}
+                onChange={(event) => setMoveVisits(event.target.checked)}
+              />
+              {t('schedule.moveVisits')}
+            </label>
+          ) : null}
           {cleared > 0 ? (
             <p role="status" data-testid="clear-warning">
               {t('schedule.clearWarning', { count: cleared })}
@@ -230,7 +292,7 @@ export function EntryDialog({
                 <Button
                   variant="outline"
                   className="whitespace-nowrap"
-                  onClick={onClose}
+                  onClick={() => void requestClose()}
                 >
                   {t('schedule.cancel')}
                 </Button>
@@ -250,67 +312,43 @@ export function EntryDialog({
   )
 }
 
-function TypedDateInput({
-  id,
-  value,
-  onChange,
-  className,
-}: {
-  id: string
-  value: string
-  onChange: (value: string) => void
-  className: string
-}) {
-  const digits = useRef(isoToMonthDayYear(value))
-  const ref = useRef<HTMLInputElement>(null)
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
-
+/**
+ * A click beside the only open dialog. The side panel has no backdrop: the list
+ * and the map next to it stay usable, so moving the map (a drag) is no click.
+ */
+function useClickBeside(onClick: (event: MouseEvent) => void) {
+  const onClickRef = useRef(onClick)
+  onClickRef.current = onClick
   useEffect(() => {
-    const input = ref.current
-    if (!input) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.key === 'Backspace') {
-        event.preventDefault()
-        event.stopPropagation()
-        digits.current = digits.current.slice(0, -1)
-        onChangeRef.current(monthDayYearToIso(digits.current))
-        return
-      }
-      if (!/^\d$/.test(event.key)) return
-      event.preventDefault()
-      event.stopPropagation()
-      digits.current = (digits.current + event.key).slice(-8)
-      onChangeRef.current(monthDayYearToIso(digits.current))
+    let pressed: { x: number; y: number } | null = null
+    const onDown = (event: MouseEvent) => {
+      pressed = isBeside(event.target)
+        ? { x: event.clientX, y: event.clientY }
+        : null
     }
-    input.addEventListener('keydown', onKey, true)
-    return () => input.removeEventListener('keydown', onKey, true)
+    const onUp = (event: MouseEvent) => {
+      const start = pressed
+      pressed = null
+      if (!start || !isBeside(event.target)) return
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
+      if (moved <= 5) onClickRef.current(event)
+    }
+    document.addEventListener('mousedown', onDown, true)
+    document.addEventListener('click', onUp, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown, true)
+      document.removeEventListener('click', onUp, true)
+    }
   }, [])
+}
 
+/** Not in a dialog or a toast, and no second dialog is open on top. */
+function isBeside(target: EventTarget | null): boolean {
   return (
-    <input
-      ref={ref}
-      id={id}
-      type="date"
-      value={value}
-      onChange={(event) => {
-        digits.current = isoToMonthDayYear(event.target.value)
-        onChange(event.target.value)
-      }}
-      className={className}
-    />
+    target instanceof Element &&
+    !target.closest('[role="dialog"], [data-testid="toast"]') &&
+    document.querySelectorAll('[role="dialog"]').length === 1
   )
-}
-
-function isoToMonthDayYear(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  return match ? `${match[2]}${match[3]}${match[1]}` : ''
-}
-
-function monthDayYearToIso(digits: string): string {
-  if (digits.length < 8) return ''
-  return `${digits.slice(4, 8)}-${digits.slice(0, 2)}-${digits.slice(2, 4)}`
 }
 
 function fieldText(t: (key: string) => string, code?: string): string | null {

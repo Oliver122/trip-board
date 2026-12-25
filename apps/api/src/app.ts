@@ -34,6 +34,7 @@ import {
 } from './images/storage-backend.js'
 import { JoinLimiter, joinRateLimit } from './members/limit.js'
 import { registerMemberRoutes } from './members/routes.js'
+import { registerShareLinkRoutes } from './members/share-link-routes.js'
 import { registerCommentRoutes } from './comments/routes.js'
 import { createDiscordNotifier } from './notify/discord.js'
 import type { Notifier } from './notify/types.js'
@@ -64,6 +65,8 @@ type BuildAppOptions = {
   beforeAdminCommit?: () => Promise<void>
   webhookFetch?: typeof fetch
   joinLimiter?: JoinLimiter
+  /** Opens of a read-only link per IP address (R-85-04). */
+  sharedLimiter?: JoinLimiter
   limiter?: RequestLimiter
   /** Pool for the service-health counters; tests pass a failing one (R-45-06). */
   opsPool?: Pool
@@ -192,6 +195,15 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     now,
     limiter:
       options.joinLimiter ??
+      new JoinLimiter(config.NODE_ENV === 'test' ? 10_000 : joinRateLimit),
+  })
+  // Its own count: reading a shared plan never uses up attempts to join.
+  registerShareLinkRoutes(app, {
+    pool,
+    config,
+    now,
+    limiter:
+      options.sharedLimiter ??
       new JoinLimiter(config.NODE_ENV === 'test' ? 10_000 : joinRateLimit),
   })
   registerKindRoutes(app, { pool, config, now })

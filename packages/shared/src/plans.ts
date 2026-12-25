@@ -113,6 +113,8 @@ export type SpotPlan = z.infer<typeof spotPlanSchema>
 
 export const spotDetailSchema = spotSchema.extend({
   plans: z.array(spotPlanSchema),
+  /** Who voted, oldest vote first; names come from the member list (R-83-03). */
+  voterIds: z.array(z.guid()),
 })
 
 export type SpotDetail = z.infer<typeof spotDetailSchema>
@@ -309,6 +311,8 @@ export const patchPlanEntrySchema = z
     info: z.string().nullable().optional(),
     sortOrder: z.number().int().nonnegative().optional(),
     color: z.unknown().optional(),
+    /** R-81-03: dated visits keep their day of the entry when it moves. */
+    moveVisits: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.color !== undefined && !isPlanEntryColor(data.color)) {

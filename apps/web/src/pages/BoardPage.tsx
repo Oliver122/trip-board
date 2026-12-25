@@ -1,4 +1,5 @@
 import {
+  defaultSpotListQuery,
   googleMapsUrlIn,
   normalizeSpotLink,
   parseSpotListQuery,
@@ -32,8 +33,8 @@ import {
 } from 'react-router'
 import { usePhoneView } from '../components/phone/use-phone'
 import { Toast, type ToastMessage } from '../components/Toast'
-import { ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
+import { useUnsaved } from '../lib/unsaved'
 import { Button } from '../components/ui/button'
 import { activeLocale } from '../i18n'
 import { useListFollowsMap } from '../list-follows-map'
@@ -49,8 +50,8 @@ import {
   createSpot,
   deleteSpot,
   getSpot,
-  listSpots,
   reverseAddress,
+  setVote,
   updateSpot,
 } from '../spots/client'
 import {
@@ -66,7 +67,11 @@ import {
 import { placeLinkError, resolvePlaceLink } from '../spots/place-link'
 import { SpotList } from '../spots/SpotList'
 import { SpotPanel } from '../spots/SpotPanel'
+import { SpotVote } from '../spots/SpotVote'
+import { useSpotList } from '../spots/use-spot-list'
 import { onCommentsChanged } from '../comments/bus'
+import { commentEditChanged, dropCommentEdit } from '../comments/drafts'
+import { reportRefetchFailed } from '../live/bus'
 import { conflictOf, isAuth, isConflict, isInvalid } from '../api/http'
 import { getTrip } from '../trips/client'
 import { useTripKinds } from '../kinds/store'
@@ -75,7 +80,6 @@ import type { TFunction } from 'i18next'
 import { useMapScene, useTripData, type MapScene } from '../trips/trip-context'
 
 const searchDebounceMs = 250
-const noSpots: Spot[] = []
 
 type Panel = {
   mode: 'add' | 'edit' | 'view'
@@ -83,6 +87,8 @@ type Panel = {
   baseline: Draft
   spot: Spot | null
   plans: SpotPlan[]
+  /** Who voted for the spot; missing until its details are loaded. */
+  voterIds?: string[]
   focusDiscussion?: boolean
   /** A link lookup found no point: show the note until a pin is set (R-33-07). */
   unplaced?: boolean
@@ -91,21 +97,23 @@ type Panel = {
 export function BoardPage() {
   const { t, i18n } = useTranslation()
   const confirm = useConfirm()
-  const { reload } = useSession()
+  const { reload, user } = useSession()
   const { enabled: listFollowsMap } = useListFollowsMap()
   const { id } = useParams()
   const {
     trip,
     spots: allSpots,
-    total: allTotal,
+    total,
+    spotsRevision,
     entries,
     setEntries,
     setTrip,
     updateSpots,
     notices,
     dismissNotice,
-    liveError,
+    savedAt,
   } = useTripData()
+  const offline = savedAt != null
   const [params, setRawParams] = useSearchParams()
   const { phone, view, setView } = usePhoneView()
   // List filters rebuild the query string; the phone's ?view must survive it.
@@ -155,7 +163,6 @@ export function BoardPage() {
   )
   const [query, setQuery] = useState(urlQuery)
   const queryRef = useRef(query)
-  const keepList = useRef(false)
   queryRef.current = query
   const setParamsRef = useRef(setParams)
   setParamsRef.current = setParams
@@ -164,16 +171,7 @@ export function BoardPage() {
   }, [trip.id])
   const followsRef = useRef(listFollowsMap)
   followsRef.current = listFollowsMap
-  const tRef = useRef(t)
-  tRef.current = t
   const lang = activeLocale(i18n.resolvedLanguage ?? i18n.language)
-  const [filtered, setFiltered] = useState<{
-    spots: Spot[]
-    total: number
-  } | null>(null)
-  const [listStatus, setListStatus] = useState<'ready' | 'loading' | 'error'>(
-    'ready',
-  )
   const [bounds, setBounds] = useState<LngLatBounds | null>(null)
   const [searchDraft, setSearchDraft] = useState(query.q)
   const searchDraftRef = useRef(searchDraft)
@@ -184,6 +182,8 @@ export function BoardPage() {
   // Phone: the sheet is hidden while the pin is picked on the full map.
   const [picking, setPicking] = useState(false)
   const detailEpoch = useRef(0)
+  const voteEpoch = useRef(0)
+  const voting = useRef(new Set<string>())
   const [saving, setSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -207,23 +207,25 @@ export function BoardPage() {
     body: Parameters<typeof updateSpot>[1]
   } | null>(null)
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
-  const seenLiveError = useRef(0)
 
   useLayoutEffect(() => {
     setOverlay(document.getElementById('trip-map-overlay'))
   }, [])
 
   useEffect(() => {
-    if (liveError === seenLiveError.current) return
-    seenLiveError.current = liveError
-    setToast(t('board.loadError'))
-  }, [liveError, t])
-
-  useEffect(() => {
     if (notices.length === 0) return
     for (const notice of notices) {
       const aboutSpot = notice.resource === 'spot' || notice.resource === 'home'
       const open = panel?.spot?.id === notice.id
+      // Votes also change when a member leaves. They are no edit of the spot,
+      // so an unsaved draft stays and there is no banner (R-83-07). The lists
+      // were already fetched again before the notice came (R-72-01).
+      if (notice.resource === 'vote' || notice.resource === 'member') {
+        if (panel?.spot && (open || notice.resource === 'member'))
+          void refreshVotes(panel.spot.id)
+        dismissNotice(notice.token)
+        continue
+      }
       if (!aboutSpot || !open || !panel?.spot) {
         dismissNotice(notice.token)
         continue
@@ -287,14 +289,8 @@ export function BoardPage() {
     return () => window.clearTimeout(timer)
   }, [searchDraft])
 
-  const filterKey = `${query.q}\n${query.cat.join(',')}\n${query.status}\n${query.by ?? ''}\n${query.entry ?? ''}\n${query.sort}`
-  const remote = needsRemoteList(query)
-  const kindsKey = (kinds ?? [])
-    .map((kind) => `${kind.id}:${kind.name}:${kind.color}:${kind.symbol}`)
-    .join('|')
-
   useEffect(() => {
-    if (!id) return
+    if (!id || offline) return
     const controller = new AbortController()
     void listPlan(id, controller.signal)
       .then(setEntries)
@@ -303,37 +299,19 @@ export function BoardPage() {
         if (isAuth(error)) reload()
       })
     return () => controller.abort()
-  }, [id, reload, setEntries])
+  }, [id, offline, reload, setEntries])
 
-  useEffect(() => {
-    if (!id || !remote) {
-      setFiltered(null)
-      setListStatus('ready')
-      return
-    }
-    const controller = new AbortController()
-    setListStatus('loading')
-    const listQuery = queryRef.current
-    void listSpots(id, listQuery, controller.signal)
-      .then((result) => {
-        setFiltered(result)
-        setListStatus('ready')
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        if (isAuth(error)) {
-          reload()
-          return
-        }
-        setListStatus('error')
-        setToast(tRef.current('board.loadError'))
-      })
-    return () => controller.abort()
-  }, [filterKey, id, kindsKey, reload, remote])
-
-  const spots = remote ? (filtered?.spots ?? noSpots) : allSpots
-  const total = remote ? (filtered?.total ?? 0) : allTotal
   const tripId = id ?? trip.id
+  // Filters run on the server; the saved copy always shows every spot.
+  const listQuery = offline ? defaultSpotListQuery : query
+  const list = useSpotList({
+    tripId,
+    query: listQuery,
+    allSpots,
+    revision: spotsRevision,
+    onAuthError: reload,
+  })
+  const spots = list.spots
   const canEdit = trip.role !== 'visitor'
   const mapSpots = useMemo(() => toMapSpots(spots), [spots])
   const draftPin = useMemo(() => {
@@ -348,6 +326,7 @@ export function BoardPage() {
     }
   }, [kinds, panel])
   const placing = panel != null && panel.mode !== 'view'
+  useUnsaved(panel != null && !draftsEqual(panel.draft, panel.baseline))
   const scene = useMemo<MapScene>(
     () => ({
       spots: mapSpots,
@@ -362,20 +341,38 @@ export function BoardPage() {
     [draftPin, flyTo, hoverId, importFocus, mapSpots, placing, selectedId],
   )
 
-  function confirmDiscard(): Promise<boolean> {
-    return confirm({
+  // An edit nobody changed is not worth keeping once its spot is left.
+  const panelSpotId = panel?.spot?.id
+  useEffect(() => {
+    if (!panelSpotId) return
+    return () => {
+      if (!commentEditChanged(panelSpotId)) dropCommentEdit(panelSpotId)
+    }
+  }, [panelSpotId])
+
+  async function confirmDiscard(): Promise<boolean> {
+    const ok = await confirm({
       title: t('confirm.discardTitle'),
       message: t('board.discard'),
       confirmLabel: t('confirm.discardAction'),
       danger: true,
     })
+    if (ok && panelSpotId) dropCommentEdit(panelSpotId)
+    return ok
+  }
+
+  function hasUnsaved(open: Panel): boolean {
+    return (
+      !draftsEqual(open.draft, open.baseline) ||
+      commentEditChanged(open.spot?.id)
+    )
   }
 
   // Phone: leave the panel for the map and fly to the spot's pin (R-38-02).
   async function showOnMap() {
     const spot = panel?.spot
     if (!panel || !spot) return
-    if (!draftsEqual(panel.draft, panel.baseline)) {
+    if (hasUnsaved(panel)) {
       if (!(await confirmDiscard())) return
     }
     setPanel(null)
@@ -390,7 +387,7 @@ export function BoardPage() {
 
   async function requestClose() {
     if (!panel) return
-    if (!draftsEqual(panel.draft, panel.baseline)) {
+    if (hasUnsaved(panel)) {
       if (!(await confirmDiscard())) return
     }
     setPanel(null)
@@ -404,6 +401,7 @@ export function BoardPage() {
       draft: panel.draft,
       baseline: panel.baseline,
       saving,
+      commentEdited: commentEditChanged(panel.spot?.id),
     })
     if (decision === 'ignore') return false
     return decision === 'switch' || (await confirmDiscard())
@@ -610,7 +608,7 @@ export function BoardPage() {
               ),
             )
           })
-          .catch(() => undefined)
+          .catch(reportRefetchFailed)
       }),
     [],
   )
@@ -637,12 +635,82 @@ export function BoardPage() {
         ...current,
         spot: detail,
         plans: detail.plans,
+        voterIds: detail.voterIds,
         draft: draftsEqual(current.draft, current.baseline)
           ? draft
           : current.draft,
         baseline: draft,
       }
     })
+  }
+
+  /** Puts new votes on the list and the open panel; the draft stays as it is. */
+  function applyVotes(
+    spotId: string,
+    change: (spot: Spot) => Pick<Spot, 'voteCount' | 'voted'>,
+    voters: (ids: string[]) => string[],
+  ) {
+    const patch = (spot: Spot) =>
+      spot.id === spotId ? { ...spot, ...change(spot) } : spot
+    changeSpots((current) => current.map(patch))
+    setPanel((current) =>
+      current?.spot?.id === spotId
+        ? {
+            ...current,
+            spot: patch(current.spot),
+            voterIds: voters(current.voterIds ?? []),
+          }
+        : current,
+    )
+  }
+
+  function applyOwnVote(spotId: string, wanted: boolean) {
+    applyVotes(
+      spotId,
+      ({ voteCount, voted }) => ({
+        voted: wanted,
+        voteCount: voteCount + Number(wanted) - Number(voted),
+      }),
+      (ids) => {
+        const others = ids.filter((voter) => voter !== user?.id)
+        return wanted && user ? [...others, user.id] : others
+      },
+    )
+  }
+
+  async function refreshVotes(spotId: string) {
+    const epoch = ++voteEpoch.current
+    try {
+      const { voteCount, voted, voterIds } = await getSpot(spotId)
+      if (epoch !== voteEpoch.current) return
+      applyVotes(
+        spotId,
+        () => ({ voteCount, voted }),
+        () => voterIds,
+      )
+    } catch (error) {
+      if (isAuth(error)) reload()
+    }
+  }
+
+  // The vote shows at once and goes back when it could not be saved (R-83-04).
+  async function vote(spotId: string, wanted: boolean) {
+    if (voting.current.has(spotId)) return
+    voting.current.add(spotId)
+    voteEpoch.current += 1
+    applyOwnVote(spotId, wanted)
+    try {
+      await setVote(spotId, wanted)
+    } catch (error) {
+      applyOwnVote(spotId, !wanted)
+      if (isAuth(error)) reload()
+      else setToast(t('votes.saveError'))
+      return
+    } finally {
+      voting.current.delete(spotId)
+    }
+    list.refetch()
+    await refreshVotes(spotId)
   }
 
   function changeDraft(draft: Draft) {
@@ -653,16 +721,13 @@ export function BoardPage() {
 
   function changeSpots(fn: (current: Spot[]) => Spot[]) {
     updateSpots(fn)
-    setFiltered((current) => {
-      if (!current) return current
-      const next = fn(current.spots)
-      return { spots: next, total: next.length }
-    })
+    list.setResult((current) => (current ? fn(current) : current))
   }
   changeSpotsRef.current = changeSpots
 
   function onImported(imported: Spot[]) {
     changeSpots((current) => [...current, ...imported])
+    list.refetch()
     setToast(t('board.importSuccess', { count: imported.length }), 'info')
     const next = boundsForPoints(imported)
     if (next) setImportFocus({ key: `import-${Date.now()}`, bounds: next })
@@ -710,7 +775,7 @@ export function BoardPage() {
       stayTo: draft.baseCategory === 'home' ? blank(draft.stayTo) : null,
       primary: draft.baseCategory === 'home' && draft.primary,
     }
-    const snapshot = spots
+    const snapshot = list.result
     const fullSnapshot = allSpots
     const mode = panel.mode
     const existing = panel.spot
@@ -749,6 +814,7 @@ export function BoardPage() {
         const saved = await updateSpot(spotId, body, existing.updatedAt)
         changeSpots((current) => placeSaved(current, saved, spotId))
       }
+      list.refetch()
       setPanel(null)
       if (createdId && draft.photos.length > 0) {
         void sendPhotos(createdId, draft.photos)
@@ -759,7 +825,8 @@ export function BoardPage() {
         return
       }
       updateSpots(() => fullSnapshot)
-      setFiltered(remote ? { spots: snapshot, total: snapshot.length } : null)
+      list.setResult(snapshot)
+      list.refetch()
       if (isConflict(error) && existing) {
         const { current, updatedBy } = conflictOf(error, spotSchema)
         setConflict({
@@ -799,7 +866,7 @@ export function BoardPage() {
   async function remove() {
     if (!panel?.spot) return
     const spotId = panel.spot.id
-    const snapshot = spots
+    const snapshot = list.result
     const fullSnapshot = allSpots
     setSaving(true)
     setPanel(null)
@@ -807,13 +874,15 @@ export function BoardPage() {
     if (selectedId === spotId) setSelectedId(null)
     try {
       await deleteSpot(spotId)
+      list.refetch()
     } catch (error) {
       if (isAuth(error)) {
         reload()
         return
       }
       updateSpots(() => fullSnapshot)
-      setFiltered(remote ? { spots: snapshot, total: snapshot.length } : null)
+      list.setResult(snapshot)
+      list.refetch()
       setToast(t('board.deleteError'))
     } finally {
       setSaving(false)
@@ -827,6 +896,7 @@ export function BoardPage() {
     try {
       const saved = await updateSpot(spotId, conflict.body)
       changeSpots((current) => placeSaved(current, saved, spotId))
+      list.refetch()
       setConflict(null)
       setBanner(null)
       setPanel(null)
@@ -872,6 +942,7 @@ export function BoardPage() {
             ...current,
             spot: detail,
             plans: detail.plans,
+            voterIds: detail.voterIds,
             draft,
             baseline: draft,
           }
@@ -937,27 +1008,22 @@ export function BoardPage() {
       <Button
         data-testid="add-new"
         className="pointer-events-auto absolute bottom-12 left-4 z-10 shadow-panel"
-        onClick={openAdd}
+        onClick={() => {
+          void mayLeavePanel().then((ok) => {
+            if (ok) openAdd()
+          })
+        }}
       >
         <Plus aria-hidden="true" className="size-4" />
         {t('board.addNew')}
       </Button>
     ) : null
 
-  if (!remote || listStatus === 'ready') keepList.current = true
-  const blockList = remote && !filtered && !keepList.current
-
   return (
     <>
       {overlay && addButton ? createPortal(addButton, overlay) : null}
       {overlay && picker ? createPortal(picker, overlay) : null}
-      {listStatus === 'error' && blockList ? (
-        <div className="p-4">
-          <ErrorState retry={() => setListStatus('loading')} />
-        </div>
-      ) : listStatus === 'loading' && blockList ? (
-        <PanelSkeleton />
-      ) : phone && view === 'map' ? null : (
+      {phone && view === 'map' ? null : (
         <SpotList
           tripId={tripId}
           tripName={trip.name}
@@ -967,8 +1033,12 @@ export function BoardPage() {
           existingSpots={allSpots}
           canImport={canEdit}
           total={total}
+          status={list.status}
+          pending={list.pending}
+          onRetry={list.refetch}
           bounds={bounds}
-          query={query}
+          query={listQuery}
+          offline={offline}
           members={trip.members}
           entries={entries ?? []}
           searchDraft={searchDraft}
@@ -997,7 +1067,9 @@ export function BoardPage() {
           onDraft={changeDraft}
           onLinkPlace={fillFromLink}
           linkUnplaced={Boolean(panel.unplaced) && panel.draft.lat == null}
-          onShowOnMap={phone && panel.spot ? () => void showOnMap() : undefined}
+          onShowOnMap={
+            phone && panel.spot && !offline ? () => void showOnMap() : undefined
+          }
           onPickOnMap={phone ? () => setPicking(true) : undefined}
           onClose={() => void requestClose()}
           onSubmit={() => {
@@ -1015,6 +1087,7 @@ export function BoardPage() {
                 visitDate: input.visitDate,
                 visitTime: input.visitTime,
               })
+              list.refetch()
               await refreshDetail(spotId)
             } catch (error) {
               if (isAuth(error)) {
@@ -1027,11 +1100,24 @@ export function BoardPage() {
           }}
           onToast={(message) => setToast(message)}
           focusDiscussion={panel.focusDiscussion}
+          vote={
+            panel.spot && !offline ? (
+              <SpotVote
+                spot={panel.spot}
+                voterIds={panel.voterIds ?? []}
+                members={trip.members}
+                onVote={(wanted) => {
+                  if (panel.spot) void vote(panel.spot.id, wanted)
+                }}
+              />
+            ) : null
+          }
           onRemoveFromPlan={async (entryId, linkId) => {
             if (!panel.spot) return
             const spotId = panel.spot.id
             try {
               await removePlanSpot(entryId, linkId)
+              list.refetch()
               await refreshDetail(spotId)
             } catch (error) {
               if (isAuth(error)) {
@@ -1158,17 +1244,6 @@ function onlyPlaced(draft: Draft, baseline: Draft): boolean {
   )
 }
 
-function needsRemoteList(query: SpotListQuery): boolean {
-  return (
-    query.q.trim().length > 0 ||
-    query.cat.length > 0 ||
-    query.status !== 'all' ||
-    query.by != null ||
-    query.entry != null ||
-    query.sort !== 'scheduled'
-  )
-}
-
 function toMapSpots(spots: Spot[]): MapSpot[] {
   return spots.map((spot) => ({
     id: spot.id,
@@ -1267,6 +1342,8 @@ function optimistic(
     createdBy: previous?.createdBy ?? null,
     commentCount: previous?.commentCount ?? 0,
     unreadComments: previous?.unreadComments ?? 0,
+    voteCount: previous?.voteCount ?? 0,
+    voted: previous?.voted ?? false,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   }

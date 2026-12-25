@@ -26,7 +26,7 @@ Pins: circle with the kind color + the kind's white symbol (`!` must go, `?` may
 
 ## 2. Screen map
 
-Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
+Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/shared/:token` (read-only schedule, no login), `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,7 @@ flowchart LR
     Join["/join/CODE"] -->|not logged in| Login
     Join -->|valid code| Board
     Join -->|expired / revoked| Expired["Invite expired page"]
+    Shared["/shared/TOKEN<br/>read-only schedule, no login"]
     Trips --> Create["Create trip dialog"]
     Create --> Board
     Trips --> Board["Trip board<br/>map + list"]
@@ -168,6 +169,9 @@ The category chips are the trip's own spot kinds (any number can be on), followe
  ▼/▶ bucket (expand/collapse)   ● single entry
 ```
 
+- While the trip is running, a *Today* block (`--card` background) sits above the entries: heading “Today · Tue 14 Apr”, the home, the numbered stops with time and info, then *Any day*. Today's day header carries the word *Today* in an outlined pill (step 82).
+- Each visit row ends with a 44 × 44 px *Open in Google Maps* button, before the ⋯ menu (step 82).
+
 ### 3.5 Members & invite dialog
 
 ```
@@ -182,10 +186,13 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 │ │ JPN-7K3Q     expires in 6 days   [⧉]  │ │
 │ │ https://…/join/JPN-7K3Q  Visitor  [🗑] │ │
 │ └───────────────────────────────────────┘ │
+│ Read-only link                            │
+│ https://…/shared/x7Gk…                    │
+│ [⧉ Copy] [ Renew ] [ Turn off ]           │
 └───────────────────────────────────────────┘
 ```
 
-Only the owner sees role dropdowns, remove buttons and the invite section. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
+Only the owner sees role dropdowns, remove buttons, the invite section and the read-only link. Without a link that section has one button, *Create read-only link*; *Renew* and *Turn off* ask first. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
 
 ### 3.6 Export dialog
 
@@ -392,7 +399,7 @@ The quota request on the *Storage* card:
 ```
  Desktop ≥ 1024 px, map closed (default)
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ 13 Apr │ 18 Apr │ No date                         [+ Add photos]     [Map]   │ toolbar, stays
+│ 13 Apr │ 18 Apr │ No date           [+ Add photos]  [Big pictures]  [Map]   │ toolbar, stays
 ├──────────────────────────────────────────────────────────────────────────────┤
 │              ┌──────────────────────────────────────────┐                    │
 │              │               cover photo                │  pages ≤ 960 px    │
@@ -433,6 +440,33 @@ The quota request on the *Storage* card:
                                                  │ Map List Plan ⋯  │
                                                  └──────────────────┘
 ```
+
+Big pictures (`?view=pictures`, step 57): the map fills the page below the toolbar, and every placed photo is a large picture at its place.
+
+```
+ Desktop ≥ 1024 px                                                Phone < 640 px
+┌────────────────────────────────────────────────────────────┐   ┌──────────────────┐
+│                  [+ Add photos]  [Big pictures]  [Map]     │   │        [+] [▣]   │
+├────────────────────────────────────────────────────────────┤   ├──────────────────┤
+│ (3 photos without a place are not shown)  [Show all photos]│   │ (3 photos …) [⛶] │
+│   ┌───────┐                                                │   │ ┌────┐           │
+│   │ photo │                              ┌──────────⑦      │   │ │    │   ┌────⑦  │
+│   │       │                             /│  photo   │\     │   │ └────┘  /│    │\ │
+│   │       │                             \│          │/     │   │         \└────┘/ │
+│   └───────┘          ┌──────────────┐    └──────────┘      │   │                  │
+│                      │   panorama   │                  [+] │   │              [+] │
+│                      └──────────────┘                  [−] │   │   [Book]     [−] │
+│ OpenFreeMap · OpenStreetMap                            [◎] │   │              [◎] │
+└────────────────────────────────────────────────────────────┘   ├──────────────────┤
+  longer side 220 px, from 640 px 170 px                         │ Map List Plan ⋯  │
+                                                                 └──────────────────┘
+                                                                   longer side 120 px
+```
+
+- A picture is the whole photo with a 4 px white border and a shadow, centred on its place, and as big on the screen at every zoom. Photos that would overlap are one stack: the first photo on top, the edges of the next two behind it (turned by 4° and −4°) and a badge with the number.
+- A click on a card opens the viewer in the whole book, on a stack only its photos. Pictures cannot be dragged, and dragging one moves the map.
+- The map opens with everything visible and may leave the trip region; *Show all photos* goes back to that view. Spot pins and round markers are not drawn.
+- With low data, pictures are grey boxes with their size, and *Load all (size)* stands next to *Show all photos*. Without any placed photo a card says “No photos on the map yet” with *Back to the book*.
 
 Review dialog of an upload (step 67):
 
@@ -564,7 +598,7 @@ flowchart LR
     Q --> F[Filters<br/>category, status,<br/>plan entry, added by]
     F --> O{Sort}
     O -- Scheduled first --> O1[Scheduled by date/time<br/>then rest by category]
-    O -- other --> O2[Date / category / A–Z / newest]
+    O -- other --> O2[Date / category / A–Z / newest / votes]
     O1 --> L[List + pins]
     O2 --> L
 ```
@@ -705,6 +739,7 @@ Shared UI pieces live in `apps/web/src/components/`. **Rule: reuse a shared comp
 | Copy | [`components/copy.tsx`](../apps/web/src/components/copy.tsx) | Every button that copies text: `useCopy` for the state, `CopiedStatus` for screen readers, `CopyFailed` with the selected text when copying is impossible. Never `navigator.clipboard` directly (guarded; missing without HTTPS) | `useCopy(text)`, `text`, `message` |
 | Toast | [`components/Toast.tsx`](../apps/web/src/components/Toast.tsx) | Short, non-blocking result messages (saved, deleted by someone else) | `ToastMessage` (`text`, `tone`) |
 | States | [`components/states.tsx`](../apps/web/src/components/states.tsx) | Anything that fetches: `LoadingState`, `EmptyState`, `ErrorState`, and `PanelSkeleton` (the one skeleton, `aria-busy`) for panels | `label` / `title` / `retry` |
+| Error boundary | [`components/ErrorBoundary.tsx`](../apps/web/src/components/ErrorBoundary.tsx) | Catches a file that fails to load or a rendering error: `AppBoundary` around the app, `PageBoundary` around the routed page, `PartBoundary` around a part loaded on demand inside a page (map, import dialog); it asks before a reload discards a draft marked with `useUnsaved` | `path` / `fallback(retry)` |
 | Avatar group | `MemberAvatars` in [`trips/TripCard.tsx`](../apps/web/src/trips/TripCard.tsx) | Showing who is on a trip: overlapping faces with a "+N" overflow and a spoken group label | `members`, `max` |
 | Category badge | [`components/category.tsx`](../apps/web/src/components/category.tsx) | Showing a spot category: `CategoryBadge` (label), `CategoryDot`, `CategoryStrip` (list-item border) | `category`, `kinds` |
 

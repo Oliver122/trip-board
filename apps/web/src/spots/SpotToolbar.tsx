@@ -18,9 +18,12 @@ import {
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { PartBoundary } from '../components/ErrorBoundary'
+import { ErrorState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { ChipGroup } from '../components/ui/chip-group'
 import { hoverClass } from '../components/ui/hover'
+import { Modal } from '../components/ui/modal'
 import { Select } from '../components/ui/select'
 import { Switch } from '../components/ui/switch'
 import { useListFollowsMap } from '../list-follows-map'
@@ -434,22 +437,39 @@ export function SpotToolbar({
         />
       ) : null}
       {importOpen ? (
-        <Suspense fallback={null}>
-          <ImportDialog
-            tripId={tripId}
-            lang={lang}
-            existingSpots={existingSpots}
-            onClose={() => setImportOpen(false)}
-            onImported={(spots) => {
-              setImportOpen(false)
-              onImported(spots)
-            }}
-            onAuthError={() => {
-              setImportOpen(false)
-              onAuthError()
-            }}
-          />
-        </Suspense>
+        <PartBoundary
+          fallback={(retry) => (
+            <Modal
+              title={t('board.importTitle')}
+              size="sm"
+              onClose={() => setImportOpen(false)}
+            >
+              <div className="p-4">
+                <ErrorState
+                  message={t('board.importLoadError')}
+                  retry={retry}
+                />
+              </div>
+            </Modal>
+          )}
+        >
+          <Suspense fallback={null}>
+            <ImportDialog
+              tripId={tripId}
+              lang={lang}
+              existingSpots={existingSpots}
+              onClose={() => setImportOpen(false)}
+              onImported={(spots) => {
+                setImportOpen(false)
+                onImported(spots)
+              }}
+              onAuthError={() => {
+                setImportOpen(false)
+                onAuthError()
+              }}
+            />
+          </Suspense>
+        </PartBoundary>
       ) : null}
     </div>
   )

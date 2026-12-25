@@ -26,6 +26,8 @@ const base: Spot = {
   createdBy: null,
   commentCount: 0,
   unreadComments: 0,
+  voteCount: 0,
+  voted: false,
   createdAt: '2026-04-01T00:00:00.000Z',
   updatedAt: '2026-04-01T00:00:00.000Z',
 }
@@ -72,5 +74,26 @@ describe('SpotCard', () => {
       'en',
     )
     expect(screen.getByText('Home · Azabudai')).toBeInTheDocument()
+  })
+
+  it('T-83-06 shows a heart with a spoken count, filled for the own vote, and none at 0', async () => {
+    await i18n.changeLanguage('en')
+    renderCard(base, 'en')
+    expect(screen.queryByTestId('vote-mark')).toBeNull()
+    cleanup()
+    renderCard({ ...base, voteCount: 3 }, 'en')
+    const mark = screen.getByRole('img', { name: '3 want to go' })
+    expect(mark).toHaveTextContent('3')
+    expect(mark.querySelector('svg')).toHaveAttribute('fill', 'none')
+    cleanup()
+    renderCard({ ...base, voteCount: 1, voted: true }, 'en')
+    expect(
+      screen.getByRole('img', { name: '1 wants to go' }).querySelector('svg'),
+    ).toHaveAttribute('fill', 'currentColor')
+    cleanup()
+    await i18n.changeLanguage('de')
+    renderCard({ ...base, voteCount: 3 }, 'de')
+    expect(screen.getByRole('img', { name: '3 wollen hin' })).toBeVisible()
+    await i18n.changeLanguage('en')
   })
 })

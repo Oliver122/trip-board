@@ -248,6 +248,30 @@ export const tripInvites = pgTable(
   ],
 )
 
+/** The read-only link to a trip's schedule (R-85-01); no row is off. */
+export const tripShareLinks = pgTable(
+  'trip_share_links',
+  {
+    tripId: uuid('trip_id')
+      .primaryKey()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('trip_share_links_token_key').on(table.token),
+    check(
+      'trip_share_links_token_check',
+      sql`${table.token} ~ '^[A-Za-z0-9_-]{32}$'`,
+    ),
+  ],
+)
+
 export const tripMembers = pgTable(
   'trip_members',
   {
@@ -717,6 +741,30 @@ export const spotCommentReads = pgTable(
   ],
 )
 
+export const spotVotes = pgTable(
+  'spot_votes',
+  {
+    tripId: uuid('trip_id').notNull(),
+    spotId: uuid('spot_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spotId, table.userId] }),
+    foreignKey({
+      columns: [table.tripId, table.spotId],
+      foreignColumns: [spots.tripId, spots.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tripId, table.userId],
+      foreignColumns: [tripMembers.tripId, tripMembers.userId],
+    }).onDelete('cascade'),
+    index('spot_votes_member_idx').on(table.tripId, table.userId),
+  ],
+)
+
 export const blobDeletions = pgTable('blob_deletions', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   storageKey: text('storage_key').notNull(),
@@ -726,6 +774,13 @@ export const blobDeletions = pgTable('blob_deletions', {
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
   nextTryAt: timestamp('next_try_at', { withTimezone: true, mode: 'date' })
+    .notNull()
+    .defaultNow(),
+})
+
+export const imageUploads = pgTable('image_uploads', {
+  storageKey: text('storage_key').primaryKey(),
+  startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' })
     .notNull()
     .defaultNow(),
 })

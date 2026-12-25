@@ -40,7 +40,8 @@
       "specs": [
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
-        "e2e/trip-updates.spec.ts"
+        "e2e/trip-updates.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts"
       ]
     },
     {
@@ -63,7 +64,8 @@
         "e2e/phone-map.spec.ts",
         "e2e/phone-more-sheet.spec.ts",
         "e2e/phone-spot-panel.spec.ts",
-        "e2e/a11y-phone.spec.ts"
+        "e2e/a11y-phone.spec.ts",
+        "e2e/failed-loads.spec.ts"
       ],
       "note": "Shared UI: the header, shell, dialogs, phone tab bar"
     },
@@ -87,7 +89,11 @@
     },
     {
       "paths": ["apps/web/src/import/**"],
-      "specs": ["e2e/import.spec.ts", "e2e/export.spec.ts"]
+      "specs": [
+        "e2e/import.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/failed-loads.spec.ts"
+      ]
     },
     {
       "paths": ["apps/web/src/kinds/**"],
@@ -121,6 +127,7 @@
     {
       "paths": ["apps/web/src/list/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/spots.spec.ts",
         "e2e/quality.spec.ts",
         "e2e/scroll.spec.ts",
@@ -132,7 +139,13 @@
     },
     {
       "paths": ["apps/web/src/live/**"],
-      "specs": ["e2e/live.spec.ts", "e2e/trip-updates.spec.ts"]
+      "specs": [
+        "e2e/live.spec.ts",
+        "e2e/trip-updates.spec.ts",
+        "e2e/filtered-list.spec.ts",
+        "e2e/votes.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
     },
     {
       "paths": ["apps/web/src/locales/**"],
@@ -163,19 +176,33 @@
         "e2e/a11y-low-data.spec.ts",
         "e2e/pwa.spec.ts",
         "e2e/photobook.spec.ts",
+        "e2e/photobook-pictures.spec.ts",
+        "e2e/a11y-photobook-pictures.spec.ts",
         "e2e/responsive.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
-        "e2e/a11y-schedule-add.spec.ts"
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/failed-loads.spec.ts"
       ]
     },
     {
       "paths": ["apps/web/src/members/**"],
-      "specs": ["e2e/members.spec.ts", "e2e/members-dialog.spec.ts"]
+      "specs": [
+        "e2e/members.spec.ts",
+        "e2e/members-dialog.spec.ts",
+        "e2e/shared-plan.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/offline/**", "apps/web/app-files.ts"],
+      "specs": ["e2e/pwa.spec.ts"],
+      "note": "The start without a connection, on the production build"
     },
     {
       "paths": ["apps/web/src/pages/**"],
       "specs": [
+        "e2e/filtered-list.spec.ts",
+        "e2e/page-files.spec.ts",
         "e2e/home.spec.ts",
         "e2e/shell.spec.ts",
         "e2e/page-header.spec.ts",
@@ -191,10 +218,13 @@
         "e2e/schedule.spec.ts",
         "e2e/schedule-days.spec.ts",
         "e2e/schedule-rows.spec.ts",
+        "e2e/schedule-today.spec.ts",
         "e2e/photobook.spec.ts",
         "e2e/photobook-book.spec.ts",
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
+        "e2e/photobook-pictures.spec.ts",
+        "e2e/a11y-photobook-pictures.spec.ts",
         "e2e/a11y-photobook.spec.ts",
         "e2e/phone.spec.ts",
         "e2e/phone-list.spec.ts",
@@ -208,8 +238,12 @@
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
         "e2e/photo-full-picture.spec.ts",
+        "e2e/live.spec.ts",
         "e2e/spot-viewer.spec.ts",
-        "e2e/a11y-photo-viewer.spec.ts"
+        "e2e/a11y-photo-viewer.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts",
+        "e2e/move-trip.spec.ts",
+        "e2e/shared-plan.spec.ts"
       ],
       "note": "Route pages"
     },
@@ -220,6 +254,8 @@
         "e2e/photobook-book.spec.ts",
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
+        "e2e/photobook-pictures.spec.ts",
+        "e2e/a11y-photobook-pictures.spec.ts",
         "e2e/a11y-photobook.spec.ts",
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
@@ -234,6 +270,9 @@
         "e2e/schedule.spec.ts",
         "e2e/schedule-days.spec.ts",
         "e2e/schedule-rows.spec.ts",
+        "e2e/schedule-today.spec.ts",
+        "e2e/schedule-dates.spec.ts",
+        "e2e/responsive.spec.ts",
         "e2e/home.spec.ts",
         "e2e/live.spec.ts",
         "e2e/quality.spec.ts",
@@ -241,7 +280,10 @@
         "e2e/scroll.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
-        "e2e/a11y-schedule-add.spec.ts"
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts",
+        "e2e/move-trip.spec.ts",
+        "e2e/shared-plan.spec.ts"
       ]
     },
     {
@@ -255,6 +297,8 @@
     {
       "paths": ["apps/web/src/spots/**"],
       "specs": [
+        "e2e/filtered-list.spec.ts",
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
@@ -271,12 +315,14 @@
         "e2e/a11y-places.spec.ts",
         "e2e/responsive.spec.ts",
         "e2e/import.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts"
       ]
     },
     {
       "paths": ["apps/web/src/trips/**"],
       "specs": [
+        "e2e/filtered-list.spec.ts",
         "e2e/members.spec.ts",
         "e2e/trip-updates.spec.ts",
         "e2e/settings.spec.ts",
@@ -284,7 +330,8 @@
         "e2e/export.spec.ts",
         "e2e/home.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
-        "e2e/entry-colours.spec.ts"
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
@@ -368,6 +415,8 @@
         "e2e/file-size-limit.spec.ts",
         "e2e/photobook-upload.spec.ts",
         "e2e/photobook-viewer.spec.ts",
+        "e2e/photobook-pictures.spec.ts",
+        "e2e/a11y-photobook-pictures.spec.ts",
         "e2e/a11y-photobook.spec.ts",
         "e2e/compress-photos.spec.ts",
         "e2e/photo-zoom.spec.ts",
@@ -398,7 +447,8 @@
       "specs": [
         "e2e/members.spec.ts",
         "e2e/members-dialog.spec.ts",
-        "e2e/trip-updates.spec.ts"
+        "e2e/trip-updates.spec.ts",
+        "e2e/shared-plan.spec.ts"
       ]
     },
     {
@@ -428,12 +478,14 @@
         "e2e/quality.spec.ts",
         "e2e/live.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
-        "e2e/entry-colours.spec.ts"
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
       "paths": ["apps/api/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
@@ -453,7 +505,8 @@
         "e2e/trip-updates.spec.ts",
         "e2e/settings.spec.ts",
         "e2e/export.spec.ts",
-        "e2e/home.spec.ts"
+        "e2e/home.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {

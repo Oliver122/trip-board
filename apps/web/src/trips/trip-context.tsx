@@ -99,6 +99,24 @@ export type PhotoMapScene = {
   draggable: boolean
 }
 
+/** One placed photo as a large picture on the map (R-57-04). */
+export type MapPicture = PhotoMapMarker & {
+  /** Its place alone, for the name of a stack. */
+  place: string
+  width: number
+  height: number
+  bytes: number
+}
+
+/** What the big pictures mode shows; absent outside it (R-57-01). */
+export type PictureScene = {
+  status: 'loading' | 'ready' | 'error'
+  /** The placed photos in book order. */
+  photos: MapPicture[]
+  /** How many photos have no place (R-57-11). */
+  unplaced: number
+}
+
 /** Pins and camera hints the active page paints onto the shared map. */
 export type MapScene = {
   spots: MapSpot[]
@@ -113,6 +131,8 @@ export type MapScene = {
   plan?: PlanMapScene | null
   /** Only the Photobook tab sets this (R-47-07). */
   photos?: PhotoMapScene | null
+  /** Only the Photobook tab's big pictures mode sets this (R-57-03). */
+  pictures?: PictureScene | null
 }
 
 type MapHandlers = {
@@ -132,12 +152,22 @@ type MapHandlers = {
   onPhoto?: (id: string) => void
   /** A planner dropped a dragged photo marker (R-47-09). */
   onPhotoMove?: (id: string, lng: number, lat: number) => void
+  /** A card (one id) or a stack (all of its ids) was opened (R-57-12). */
+  onPictures?: (ids: string[]) => void
+  /** *Load all* on the map of the big pictures (R-57-13). */
+  onLoadPictures?: () => void
+  /** *Try again* after the photos could not be loaded (R-57-11). */
+  onRetryPictures?: () => void
+  /** *Back to the book* (R-57-11). */
+  onLeavePictures?: () => void
 }
 
 type TripState = {
   trip: Trip
   spots: Spot[]
   total: number
+  /** Goes up when a fetched list replaces the spots, not on local changes. */
+  spotsRevision: number
   entries: PlanEntry[] | null
   selectedEntryId: string | null
 }
@@ -145,6 +175,8 @@ type TripState = {
 export type LiveNotice = LiveChange & { actorName: string; token: number }
 
 type TripContextValue = TripState & {
+  /** Set while the trip is the copy saved on this device: when (R-84-04). */
+  savedAt: number | null
   setTrip: (trip: Trip) => void
   replaceSpots: (spots: Spot[], total: number) => void
   updateSpots: (fn: (spots: Spot[]) => Spot[]) => void
@@ -157,7 +189,9 @@ type TripContextValue = TripState & {
   notices: LiveNotice[]
   dismissNotice: (token: number) => void
   accessLost: boolean
-  liveError: number
+  /** The connection is lost and polling fails too (R-71-05). */
+  liveError: boolean
+  dismissLiveError: () => void
 }
 
 const TripContext = createContext<TripContextValue | null>(null)
@@ -171,25 +205,31 @@ export function TripProvider({
   trip,
   spots,
   total,
+  entries = null,
+  savedAt = null,
   children,
 }: {
   trip: Trip
   spots: Spot[]
   total: number
+  /** The plan and the time of a saved copy; absent for a trip just loaded. */
+  entries?: PlanEntry[] | null
+  savedAt?: number | null
   children: ReactNode
 }) {
   const [state, setState] = useState<TripState>({
     trip,
     spots,
     total,
-    entries: null,
+    spotsRevision: 0,
+    entries,
     selectedEntryId: null,
   })
   const [scene, setSceneState] = useState<MapScene | null>(null)
   const [imageRevision, setImageRevision] = useState(0)
   const [notices, setNotices] = useState<LiveNotice[]>([])
   const [accessLost, setAccessLost] = useState(false)
-  const [liveError, setLiveError] = useState(0)
+  const [liveError, setLiveError] = useState(false)
   const handlersRef = useRef<MapHandlers>(idleHandlers)
   const noticeToken = useRef(0)
   const membersRef = useRef(trip.members)
@@ -203,6 +243,7 @@ export function TripProvider({
       ...current,
       spots: keepNewer(current.spots, next),
       total: nextTotal,
+      spotsRevision: current.spotsRevision + 1,
     }))
   }, [])
   const updateSpots = useCallback((fn: (spots: Spot[]) => Spot[]) => {
@@ -223,6 +264,8 @@ export function TripProvider({
   const dismissNotice = useCallback((token: number) => {
     setNotices((current) => current.filter((notice) => notice.token !== token))
   }, [])
+
+  const dismissLiveError = useCallback(() => setLiveError(false), [])
 
   // The writer of a kind change gets no live event for it (own client id), so
   // re-list the spots whenever the trip's kinds change after the first load.
@@ -248,12 +291,12 @@ export function TripProvider({
     }
   }, [kindsKey, replaceSpots, trip.id])
 
-  useTripEvents(trip.id, {
+  const events = {
     replaceSpots,
     setEntries,
     setTrip,
     bumpImages: () => setImageRevision((value) => value + 1),
-    onNotices: (changes) => {
+    onNotices: (changes: LiveChange[]) => {
       const named = changes.map((change) => ({
         ...change,
         actorName:
@@ -265,12 +308,15 @@ export function TripProvider({
       setNotices((current) => [...current, ...named])
     },
     onLostAccess: () => setAccessLost(true),
-    onPollError: () => setLiveError((value) => value + 1),
-  })
+    onPollError: () => setLiveError(true),
+    onRecovered: () => setLiveError(false),
+  }
+  useTripEvents(trip.id, events, savedAt == null)
 
   const value = useMemo<TripContextValue>(
     () => ({
       ...state,
+      savedAt,
       setTrip,
       replaceSpots,
       updateSpots,
@@ -284,9 +330,11 @@ export function TripProvider({
       dismissNotice,
       accessLost,
       liveError,
+      dismissLiveError,
     }),
     [
       state,
+      savedAt,
       setTrip,
       replaceSpots,
       updateSpots,
@@ -299,6 +347,7 @@ export function TripProvider({
       dismissNotice,
       accessLost,
       liveError,
+      dismissLiveError,
     ],
   )
 

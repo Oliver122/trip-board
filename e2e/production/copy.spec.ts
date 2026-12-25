@@ -49,7 +49,7 @@ test('T-55-04 copy buttons work on a page that is not a secure context', async (
       response.request().method() === 'POST' &&
       response.url().endsWith('/invites'),
   )
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   const { code } = (await (await created).json()) as { code: string }
   // Not simply the first card: the database may hold older invites.
   const card = dialog.getByTestId('invite-card').filter({ hasText: code })

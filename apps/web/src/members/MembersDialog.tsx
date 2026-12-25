@@ -6,17 +6,18 @@ import type {
   TripRole,
 } from '@tripboard/shared'
 import { Copy, Ellipsis, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { CopiedStatus, CopyFailed, useCopy } from '../components/copy'
+import { PartBoundary } from '../components/ErrorBoundary'
 import { ErrorNotice } from '../components/notice'
 import { ErrorState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { Menu, MenuItem } from '../components/ui/menu'
 import { Select } from '../components/ui/select'
 import { useDataSaver } from '../lib/data-saver'
-import { onMembersRefresh } from '../live/bus'
+import { onMembersRefresh, reportRefetchFailed } from '../live/bus'
 import { useSession } from '../session'
 import { isAuth } from '../api/http'
 import { getTrip } from '../trips/client'
@@ -34,6 +35,14 @@ import {
   transferOwnership,
   updateMemberRole,
 } from './client'
+import { ReadOnlyLinkFrame } from './ReadOnlyLinkFrame'
+
+// Only the owner sees it, so it is not part of the first load (C-OPS-17).
+const ReadOnlyLinkSection = lazy(() =>
+  import('./ReadOnlyLinkSection').then((m) => ({
+    default: m.ReadOnlyLinkSection,
+  })),
+)
 
 export function MembersDialog({
   tripId,
@@ -62,10 +71,14 @@ export function MembersDialog({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
+  // A live refetch keeps the dialog as it is, also an open confirmation.
+  const loaded = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
-    setStatus('loading')
-    setError('')
+    if (!loaded.current) {
+      setStatus('loading')
+      setError('')
+    }
     void (async () => {
       try {
         const trip = await getTrip(tripId, controller.signal)
@@ -79,6 +92,7 @@ export function MembersDialog({
         setRole(nextRole)
         setMembers(nextMembers)
         setInvites(nextInvites)
+        loaded.current = true
         setStatus('ready')
       } catch (caught) {
         if (controller.signal.aborted) return
@@ -87,7 +101,8 @@ export function MembersDialog({
           onCloseRef.current()
           return
         }
-        setStatus('error')
+        if (loaded.current) reportRefetchFailed(caught)
+        else setStatus('error')
       }
     })()
     return () => controller.abort()
@@ -358,6 +373,34 @@ export function MembersDialog({
                 </ul>
               )}
             </section>
+          ) : null}
+          {role === 'owner' ? (
+            <PartBoundary
+              fallback={(retry) => (
+                <ReadOnlyLinkFrame>
+                  <ErrorState
+                    message={t('shareLink.loadError')}
+                    retry={retry}
+                  />
+                </ReadOnlyLinkFrame>
+              )}
+            >
+              <Suspense
+                fallback={
+                  <ReadOnlyLinkFrame>
+                    <LoadingState />
+                  </ReadOnlyLinkFrame>
+                }
+              >
+                <ReadOnlyLinkSection
+                  tripId={tripId}
+                  onSignedOut={() => {
+                    reload()
+                    onClose()
+                  }}
+                />
+              </Suspense>
+            </PartBoundary>
           ) : null}
           {role === 'owner' ? (
             <section

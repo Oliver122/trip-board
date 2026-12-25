@@ -16,6 +16,7 @@ import { requireTripRole } from '../trips/roles.js'
 import type { ProcessedUpload } from './process.js'
 import { signImagePath, type SignedFile } from './sign.js'
 import type { ObjectStorage } from './storage.js'
+import { endUpload, openUploads, recordUpload } from './uploads.js'
 
 type ImageRecord = {
   id: string
@@ -143,7 +144,7 @@ export async function planSpotAccess(
 }
 
 export async function hasSourceImage(
-  db: Pool,
+  db: Pool | PoolClient,
   spotId: string,
   sourceUrl: string,
 ): Promise<boolean> {
@@ -347,54 +348,74 @@ export async function storeImage(
     ? `${base}-original.${originalExtensions[original.mime]}`
     : null
   const zoomKey = zoom ? `${base}-zoom.jpg` : null
-  const totalBytes =
-    display.data.length +
-    (original?.data.length ?? 0) +
-    (zoom?.data.length ?? 0)
-  // Every key a put was started for; all are removed when the upload fails.
-  const written: string[] = []
-  const put = async (name: string, body: Buffer, type: string) => {
-    written.push(name)
-    await storage.put(name, body, type)
+  const blobs = [
+    { key, body: display.data, type: 'image/webp' },
+    ...(original && originalKey
+      ? [{ key: originalKey, body: original.data, type: original.mime }]
+      : []),
+    ...(zoom && zoomKey
+      ? [{ key: zoomKey, body: zoom.data, type: 'image/jpeg' }]
+      : []),
+  ]
+  const keys = blobs.map((blob) => blob.key)
+  const totalBytes = blobs.reduce((sum, blob) => sum + blob.body.length, 0)
+  const photo = 'photo' in target ? target.photo : null
+  const hasPoint = photo?.lat !== undefined && photo.lng !== undefined
+
+  // Everything that can refuse the upload; answers the spot it belongs to.
+  const check = async (
+    db: Pool | PoolClient,
+  ): Promise<{ id: string; title: string } | null> => {
+    const quota = await readQuota(db, input.userId)
+    if (!quota) throw new NotFound()
+    const allowed =
+      quota.usedImages + 1 <= quota.maxImages &&
+      quota.usedBytes + totalBytes <= quota.maxBytes
+    if (!allowed) throw new QuotaExceeded(quota)
+
+    // The same Commons file twice on one spot (R-34-09).
+    if (
+      spot &&
+      input.source?.kind === 'commons' &&
+      input.source.url &&
+      (await hasSourceImage(db, spot.id, input.source.url))
+    ) {
+      throw new AlreadyAdded()
+    }
+
+    // A photobook photo links to the named spot, else the nearest one
+    // within 150 m of its point (R-47-02).
+    if (photo?.spotId) {
+      const named = await spotOfTrip(db, tripId, photo.spotId)
+      if (!named) throw new NotFound()
+      return named
+    }
+    return photo && hasPoint
+      ? nearestSpot(db, tripId, photo.lat!, photo.lng!)
+      : spot
   }
+
+  const started: string[] = []
+  const stored: string[] = []
   try {
+    // R-87-01, R-87-02: checked without a lock, then sent while no connection
+    // is held, then checked again under the lock that serialises the uploads.
+    await check(pool)
+    await recordUpload(pool, keys, input.now)
+    for (const blob of blobs) {
+      started.push(blob.key)
+      await storage.put(blob.key, blob.body, blob.type)
+      stored.push(blob.key)
+    }
     const image = await withTransaction(pool, async (tx) => {
       await tx.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [
         input.userId,
       ])
-      const quota = await readQuota(tx, input.userId)
-      if (!quota) return { missing: true as const }
-      const allowed =
-        quota.usedImages + 1 <= quota.maxImages &&
-        quota.usedBytes + totalBytes <= quota.maxBytes
-      if (!allowed) throw new QuotaExceeded(quota)
-
-      // The same Commons file twice on one spot (R-34-09).
-      if (spot && input.source?.kind === 'commons' && input.source.url) {
-        const same = await tx.query(
-          'SELECT 1 FROM images WHERE spot_id = $1 AND source_url = $2',
-          [spot.id, input.source.url],
-        )
-        if ((same.rowCount ?? 0) > 0) throw new AlreadyAdded()
+      const linked = await check(tx)
+      // Too slow: the files are already queued for deletion (R-87-04).
+      if ((await endUpload(tx, keys)) !== keys.length) {
+        throw new Error('upload took too long')
       }
-
-      // A photobook photo links to the named spot, else the nearest one
-      // within 150 m of its point (R-47-02).
-      const photo = 'photo' in target ? target.photo : null
-      const hasPoint = photo?.lat !== undefined && photo.lng !== undefined
-      let linked: { id: string; title: string } | null = spot
-      if (photo?.spotId) {
-        linked = await spotOfTrip(tx, tripId, photo.spotId)
-        if (!linked) throw new NotFound()
-      } else if (photo && hasPoint) {
-        linked = await nearestSpot(tx, tripId, photo.lat!, photo.lng!)
-      }
-
-      await put(key, display.data, 'image/webp')
-      if (original && originalKey) {
-        await put(originalKey, original.data, original.mime)
-      }
-      if (zoom && zoomKey) await put(zoomKey, zoom.data, 'image/jpeg')
       if (input.beforeInsert) await input.beforeInsert()
 
       const inserted = await tx.query<ImageRow>(
@@ -455,21 +476,19 @@ export async function storeImage(
         },
       })
       return {
-        missing: false as const,
         row,
         photo: photo
           ? await readPhoto(tx, row.id, input.userId, input.secret, input.now)
           : null,
       }
     })
-    if (image.missing) return { ok: false, status: 404 }
     return {
       ok: true,
       image: toImage(image.row, input.userId, input.secret, input.now),
       ...(image.photo ? { photo: image.photo } : {}),
     }
   } catch (error) {
-    await discard(pool, storage, written)
+    await discard(pool, storage, { keys, started, stored })
     if (error instanceof QuotaExceeded) {
       return { ok: false, status: 413, quota: error.quota }
     }
@@ -481,21 +500,29 @@ export async function storeImage(
   }
 }
 
-/** Removes the files of a failed upload; what fails now is queued (R-67-03). */
+/**
+ * Removes the files of a failed upload (R-67-03). A file keeps its record, so
+ * the blobs job deletes it later (R-87-04), when removing it fails or when its
+ * transfer failed and may still arrive. Without a record the photo was saved
+ * after all (only the reply to the commit was lost) and its files stay.
+ */
 async function discard(
   pool: Pool,
   storage: ObjectStorage,
-  keys: string[],
+  upload: { keys: string[]; started: string[]; stored: string[] },
 ): Promise<void> {
-  for (const key of keys) {
-    await storage
-      .delete(key)
-      .catch(() =>
-        pool
-          .query('INSERT INTO blob_deletions (storage_key) VALUES ($1)', [key])
-          .catch(() => undefined),
-      )
+  const open = await openUploads(pool, upload.keys).catch(() => [])
+  const done: string[] = []
+  for (const key of open) {
+    const removed =
+      !upload.started.includes(key) ||
+      (await storage.delete(key).then(
+        () => upload.stored.includes(key),
+        () => false,
+      ))
+    if (removed) done.push(key)
   }
+  if (done.length > 0) await endUpload(pool, done).catch(() => undefined)
 }
 
 /** The trip's photos, gallery photos included, web photos not (R-67-08). */

@@ -68,6 +68,15 @@ UPDATE trip_members SET role = 'planner' WHERE user_id = '00000000-0000-0000-000
 UPDATE trip_members SET role = 'owner'   WHERE user_id = '00000000-0000-0000-0000-000000000001';
 SET CONSTRAINTS ALL IMMEDIATE;
 
+-- Read-only link (step 85): one per trip, an unguessable token.
+INSERT INTO trip_share_links (trip_id, token, created_by) VALUES
+  ('10000000-0000-0000-0000-000000000001', repeat('a', 32), '00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_share_links (trip_id, token) VALUES
+  ('10000000-0000-0000-0000-000000000001', repeat('b', 32))$$, 'second share link for a trip rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE trip_share_links SET token = 'short'$$, 'short share token rejected');
+
 -- Invites -----------------------------------------------------------------
 INSERT INTO trip_invites (trip_id, code, created_by)
 VALUES ('10000000-0000-0000-0000-000000000001', 'JPN-7K3Q', '00000000-0000-0000-0000-000000000001');
@@ -359,6 +368,14 @@ DELETE FROM images WHERE storage_key = 'trips/1/o.webp';
 SELECT pg_temp.expect(
   (SELECT count(*) = 3 FROM blob_deletions WHERE storage_key LIKE 'trips/1/o%'),
   'deleting a photo queues all its files');
+-- Uploads in progress (step 87, T-87-04)
+INSERT INTO image_uploads (storage_key) VALUES ('trips/1/upload.webp');
+SELECT pg_temp.expect(
+  (SELECT started_at = now() FROM image_uploads WHERE storage_key = 'trips/1/upload.webp'),
+  'an upload in progress is recorded with its start');
+SELECT pg_temp.expect_error($$
+  INSERT INTO image_uploads (storage_key) VALUES ('trips/1/upload.webp')$$,
+  'a file is recorded as an upload only once');
 INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height, lat, lng, from_web) VALUES
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003',
    'trips/1/web.webp', 1, 1, 1, 35.0, 135.7, true);
@@ -499,6 +516,35 @@ DELETE FROM users WHERE id = '00000000-0000-0000-0000-000000000004';
 SELECT pg_temp.expect(
   NOT EXISTS (SELECT 1 FROM spot_comment_reads WHERE user_id = '00000000-0000-0000-0000-000000000004'),
   'deleting a user deletes their read rows');
+
+-- Votes (step 83, T-83-02) -----------------------------------------------
+INSERT INTO trip_members (trip_id, user_id, role) VALUES
+  ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'visitor');
+INSERT INTO spots (id, trip_id, title, lat, lng, base_category) VALUES
+  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000009', 'Wanted', 0, 0, 'home');
+INSERT INTO spot_votes (trip_id, spot_id, user_id) VALUES
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000001'),
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000002')$$, 'second vote of a member for one spot rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000003')$$, 'vote of a non-member rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000001')$$, 'vote for a spot of another trip rejected');
+
+DELETE FROM trip_members
+ WHERE trip_id = '10000000-0000-0000-0000-000000000009' AND user_id = '00000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect(
+  (SELECT array_agg(user_id) = ARRAY['00000000-0000-0000-0000-000000000001'::uuid] FROM spot_votes),
+  'leaving the trip removes that member''s votes only');
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000083';
+SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM spot_votes), 'deleting the spot deletes its votes');
 
 -- Kind catalog and limits (step 29) ---------------------------------------
 SELECT pg_temp.expect_error($$
@@ -679,6 +725,7 @@ DELETE FROM trips WHERE id = '10000000-0000-0000-0000-000000000001';
 SELECT pg_temp.expect(
   NOT EXISTS (SELECT 1 FROM spots WHERE trip_id = '10000000-0000-0000-0000-000000000001')
   AND NOT EXISTS (SELECT 1 FROM trip_members WHERE trip_id = '10000000-0000-0000-0000-000000000001')
+  AND NOT EXISTS (SELECT 1 FROM trip_share_links)
   AND (SELECT count(*) = 5 FROM blob_deletions)
   AND NOT EXISTS (SELECT 1 FROM kind_limit_requests WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
   'deleting trip cascades and queues all blobs');

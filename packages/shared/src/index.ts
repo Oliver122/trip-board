@@ -265,10 +265,19 @@ export type {
 export {
   colorIndexFor,
   dayColorCount,
+  daysBetween,
   entryColorIndex,
   planDays,
+  shiftDate,
 } from './plan-days.js'
 export type { PlanDay, PlanDays, PlanStop } from './plan-days.js'
+export { sharedPlanSchema, shareLinkSchema } from './share-link.js'
+export type {
+  SharedEntry,
+  SharedPlan,
+  SharedVisit,
+  ShareLink,
+} from './share-link.js'
 export {
   activeFilterCount,
   defaultSpotListQuery,
@@ -352,7 +361,9 @@ export * from './places.js'
 export {
   bboxSchema,
   createTripSchema,
+  maxShiftDays,
   patchTripSchema,
+  shiftTripSchema,
   tripListSchema,
   tripRoleSchema,
   tripRoles,

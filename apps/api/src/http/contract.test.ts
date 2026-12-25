@@ -48,6 +48,8 @@ import {
   quotaRequestListSchema,
   quotaRequestSchema,
   quotaSchema,
+  sharedPlanSchema,
+  shareLinkSchema,
   spotDetailSchema,
   spotImportReplySchema,
   spotKindSchema,
@@ -104,6 +106,7 @@ const contract: Entry[] = [
   { route: 'POST /trips', reply: s(tripSchema) },
   { route: 'GET /trips/:id', reply: s(tripSchema) },
   { route: 'PATCH /trips/:id', reply: s(tripSchema) },
+  { route: 'POST /trips/:id/shift', reply: s(tripSchema) },
   { route: 'DELETE /trips/:id', reply: 'empty' },
   { route: 'GET /trips/:id/members', reply: s(memberListSchema) },
   { route: 'PATCH /trips/:id/members/:userId', reply: s(memberSchema) },
@@ -115,6 +118,10 @@ const contract: Entry[] = [
   { route: 'DELETE /invites/:id', reply: 'empty' },
   { route: 'GET /join/:code', reply: s(joinPreviewSchema) },
   { route: 'POST /join/:code', reply: s(joinResultSchema) },
+  { route: 'GET /trips/:id/share-link', reply: s(shareLinkSchema) },
+  { route: 'POST /trips/:id/share-link', reply: s(shareLinkSchema) },
+  { route: 'DELETE /trips/:id/share-link', reply: 'empty' },
+  { route: 'GET /shared/:token', reply: s(sharedPlanSchema) },
   { route: 'GET /trips/:id/kinds', reply: s(kindListSchema) },
   { route: 'POST /trips/:id/kinds', reply: s(spotKindSchema) },
   { route: 'PUT /trips/:id/kinds/order', reply: s(kindListSchema) },
@@ -134,6 +141,8 @@ const contract: Entry[] = [
   { route: 'GET /spots/:id', reply: s(spotDetailSchema) },
   { route: 'PATCH /spots/:id', reply: s(spotSchema) },
   { route: 'DELETE /spots/:id', reply: 'empty' },
+  { route: 'PUT /spots/:id/vote', reply: 'empty' },
+  { route: 'DELETE /spots/:id/vote', reply: 'empty' },
   { route: 'GET /spots/:id/comments', reply: s(commentListSchema) },
   { route: 'POST /spots/:id/comments', reply: s(commentSchema) },
   { route: 'PATCH /comments/:id', reply: s(commentSchema) },
@@ -454,6 +463,9 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     await ok('PATCH /trips/:id', 'PATCH', `/trips/${tripId}`, owner, {
       name: 'Japan again',
     })
+    await ok('POST /trips/:id/shift', 'POST', `/trips/${tripId}/shift`, owner, {
+      days: 7,
+    })
 
     // Invites and members
     const invite = await ok(
@@ -632,7 +644,23 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       { spotId: importedId },
       201,
     )
+    await ok(
+      'PUT /spots/:id/vote',
+      'PUT',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /spots/:id', 'GET', `/spots/${spotId}`, owner)
+    await ok(
+      'DELETE /spots/:id/vote',
+      'DELETE',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /trips/:id/plan', 'GET', `/trips/${tripId}/plan`, owner)
     await ok('PATCH /plan/:id', 'PATCH', `/plan/${entryId}`, owner, {
       title: 'Temples and markets',
@@ -659,6 +687,31 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
           ?.spots.map((x) => x.id)
           .reverse(),
       },
+    )
+
+    // Read-only link
+    const share = await ok(
+      'POST /trips/:id/share-link',
+      'POST',
+      `/trips/${tripId}/share-link`,
+      owner,
+      undefined,
+      201,
+    )
+    await ok(
+      'GET /trips/:id/share-link',
+      'GET',
+      `/trips/${tripId}/share-link`,
+      owner,
+    )
+    await ok('GET /shared/:token', 'GET', `/shared/${share.token}`)
+    await ok(
+      'DELETE /trips/:id/share-link',
+      'DELETE',
+      `/trips/${tripId}/share-link`,
+      owner,
+      undefined,
+      204,
     )
 
     // Comments and news
