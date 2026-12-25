@@ -132,14 +132,24 @@ if (initial.has(`assets/${mapChunk}`)) {
   process.exit(1)
 }
 
-const importChunk = assets.find((name) => name.startsWith('ImportDialog-'))
-if (!importChunk) {
-  console.error('Expected a separate chunk for the Google Maps import dialog')
-  process.exit(1)
-}
-if (initial.has(`assets/${importChunk}`)) {
-  console.error(`Import chunk is preloaded on the first route: ${importChunk}`)
-  process.exit(1)
+// Files that load on demand. One that is missing was built into another file,
+// most likely the first one (R-74-02).
+for (const [name, what] of [
+  ['ImportDialog', 'the Google Maps import dialog'],
+  ['BoardPage', 'the board'],
+  ['SchedulePage', 'the schedule'],
+  ['TripSettingsPage', 'the trip settings'],
+]) {
+  const chunks = scripts.filter((file) => file.startsWith(`${name}-`))
+  if (chunks.length === 0) {
+    console.error(`Expected a separate chunk for ${what} (${name}-*.js)`)
+    process.exit(1)
+  }
+  const early = chunks.find((file) => initial.has(`assets/${file}`))
+  if (early) {
+    console.error(`The file of ${what} is part of the first load: ${early}`)
+    process.exit(1)
+  }
 }
 
 if (total > budget) {
