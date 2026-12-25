@@ -120,6 +120,11 @@ function TripWorkspace() {
   const heldScope = useRef<ViewportScope>(routeScope ?? 'board')
   if (routeScope) heldScope.current = routeScope
   const scope = heldScope.current
+  // The first view fits the spots (R-42-07), so the map opens once the board or
+  // the schedule, whose file may still be loading (R-74-04), has given them.
+  // From then on it stays.
+  const mapOpen = useRef(false)
+  if (scene || !routeScope || photobook) mapOpen.current = true
   const land = mapLandColor(dark ? 'dark' : 'light')
   const frame = scene?.focus ?? null
 
@@ -152,45 +157,48 @@ function TripWorkspace() {
         style={{ backgroundColor: land }}
         aria-hidden={settings || mapHidden ? true : undefined}
       >
-        <MapView
-          key={trip.id}
-          bbox={trip.region.bbox}
-          spots={scene?.spots ?? []}
-          selectedId={scene?.selectedId ?? null}
-          hoverId={scene?.hoverId ?? null}
-          placing={scene?.placing ?? false}
-          draft={scene?.draft ?? null}
-          highlightIds={scene?.highlightIds ?? []}
-          focus={frame}
-          onSelect={(id) => handlersRef.current.onSelect(id)}
-          onHover={(id) => handlersRef.current.onHover(id)}
-          onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
-          onContextPlace={(lng, lat) =>
-            handlersRef.current.onContextPlace?.(lng, lat) ?? false
-          }
-          onDraftMove={(lng, lat) =>
-            handlersRef.current.onDraftMove?.(lng, lat)
-          }
-          onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
-          viewportScope={scope}
-          viewportStorageKey={viewportStorageKey('board', trip.id)}
-          flyTo={scene?.flyTo ?? null}
-          plan={scene?.plan ?? null}
-          onPlanStop={(linkId, date) =>
-            handlersRef.current.onPlanStop?.(linkId, date)
-          }
-          onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
-          onAddToPlan={(spotId) =>
-            handlersRef.current.onAddToPlan?.(spotId) ?? Promise.resolve(false)
-          }
-          photos={scene?.photos ?? null}
-          onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
-          onPhotoMove={(id, lng, lat) =>
-            handlersRef.current.onPhotoMove?.(id, lng, lat)
-          }
-          hidden={settings != null || mapHidden}
-          onCancelLoad={() => setView('list', { replace: true })}
-        />
+        {mapOpen.current ? (
+          <MapView
+            key={trip.id}
+            bbox={trip.region.bbox}
+            spots={scene?.spots ?? []}
+            selectedId={scene?.selectedId ?? null}
+            hoverId={scene?.hoverId ?? null}
+            placing={scene?.placing ?? false}
+            draft={scene?.draft ?? null}
+            highlightIds={scene?.highlightIds ?? []}
+            focus={frame}
+            onSelect={(id) => handlersRef.current.onSelect(id)}
+            onHover={(id) => handlersRef.current.onHover(id)}
+            onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
+            onContextPlace={(lng, lat) =>
+              handlersRef.current.onContextPlace?.(lng, lat) ?? false
+            }
+            onDraftMove={(lng, lat) =>
+              handlersRef.current.onDraftMove?.(lng, lat)
+            }
+            onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
+            viewportScope={scope}
+            viewportStorageKey={viewportStorageKey('board', trip.id)}
+            flyTo={scene?.flyTo ?? null}
+            plan={scene?.plan ?? null}
+            onPlanStop={(linkId, date) =>
+              handlersRef.current.onPlanStop?.(linkId, date)
+            }
+            onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
+            onAddToPlan={(spotId) =>
+              handlersRef.current.onAddToPlan?.(spotId) ??
+              Promise.resolve(false)
+            }
+            photos={scene?.photos ?? null}
+            onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
+            onPhotoMove={(id, lng, lat) =>
+              handlersRef.current.onPhotoMove?.(id, lng, lat)
+            }
+            hidden={settings != null || mapHidden}
+            onCancelLoad={() => setView('list', { replace: true })}
+          />
+        ) : null}
         <div
           id="trip-map-overlay"
           className="pointer-events-none absolute inset-0 z-10"

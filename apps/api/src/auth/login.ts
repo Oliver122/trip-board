@@ -157,7 +157,8 @@ async function signupAllowed(
     `
     SELECT 1
     FROM trip_invites
-    WHERE code = $1 AND revoked_at IS NULL AND expires_at > $2
+    WHERE code = $1 AND used_at IS NULL AND revoked_at IS NULL
+      AND expires_at > $2
     LIMIT 1
     `,
     [code, now],

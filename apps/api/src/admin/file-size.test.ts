@@ -33,7 +33,7 @@ describe('T-43-04 admin file size limit', () => {
   })
 
   beforeEach(async () => {
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM admin_audit_log;
       DELETE FROM sessions;
       DELETE FROM users;

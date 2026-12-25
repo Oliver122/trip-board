@@ -113,7 +113,22 @@
       "invalid_date": "Enter a real date.",
       "required": "Choose a region."
     },
-    "actionsFor": "Actions for {{name}}"
+    "actionsFor": "Actions for {{name}}",
+    "move": {
+      "open": "Move trip…",
+      "title": "Move trip",
+      "start": "New start date",
+      "range": "New dates: {{range}}",
+      "entries_one": "{{count}} entry moves",
+      "entries_other": "{{count}} entries move",
+      "visits_one": "{{count}} dated visit moves",
+      "visits_other": "{{count}} dated visits move",
+      "stays_one": "{{count}} stay moves",
+      "stays_other": "{{count}} stays move",
+      "submit": "Move trip",
+      "changed": "The trip was changed meanwhile. Check the new dates.",
+      "error": "Could not move the trip."
+    }
   },
   "board": {
     "title": "Board",
@@ -302,6 +317,7 @@
     "down": "Down",
     "remove": "Remove",
     "drag": "Drag to reorder {{spot}}",
+    "moveVisits": "Move visits along",
     "clearWarning_one": "{{count}} visit date will be cleared",
     "clearWarning_other": "{{count}} visit dates will be cleared",
     "loadError": "Could not load the schedule.",
@@ -678,6 +694,11 @@
           "blobs": "Orphaned images",
           "metrics": "Daily metrics"
         },
+        "deletions": {
+          "waiting": "Photo files waiting for deletion: {{number}}",
+          "oldest": "Oldest queued: {{when}}",
+          "problem": "Problem: older than 24 hours"
+        },
         "dm": {
           "chart": "Discord DMs per day",
           "empty": "No Discord DMs in this period.",
@@ -708,6 +729,7 @@
         "trip": {
           "create": "{{actor}} created {{trip}}",
           "update": "{{actor}} updated {{trip}}",
+          "shift": "{{actor}} moved {{trip}} by {{days}} day(s)",
           "delete": "{{actor}} deleted {{trip}}",
           "transfer": "{{actor}} transferred {{trip}}"
         },

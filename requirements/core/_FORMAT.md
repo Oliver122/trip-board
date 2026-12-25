@@ -56,6 +56,8 @@ Under `**Depends on:**` in each step file:
 
 `**Status:**` is `planned` (default when missing) or `integrated YYYY-MM-DD`.
 
+Optional, after `**Status:**`: `**Fixes:** I-04, I-05`, the issues of `docs/SYSTEM_OVERVIEW.md` the step solves. Each must exist, and in an integrated step its _Issue_ cell starts with `fixed in step NN` (the step's own number).
+
 New steps (from 31) have, after `## Requirements`:
 
 ```
