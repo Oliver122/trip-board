@@ -69,6 +69,33 @@ test('T-60-14 api gets DISCORD_BOT_TOKEN, optional, and web does not', () => {
   assert.doesNotMatch(services.web, /DISCORD_BOT_TOKEN/)
 })
 
+// R-79-01: the API never sees the owner's password.
+test('T-79-02 only migrate logs in as the owner of the database', () => {
+  const url = (svc) => services[svc].match(/^ {6}DATABASE_URL: (.*)$/m)?.[1]
+  assert.match(url('api'), /^postgres:\/\/tripboard_api:\$\{API_DB_PASSWORD:\?/)
+  assert.match(
+    url('migrate'),
+    /^postgres:\/\/tripboard:\$\{POSTGRES_PASSWORD:\?/,
+  )
+  assert.doesNotMatch(services.api, /POSTGRES_PASSWORD/)
+  assert.doesNotMatch(services.web, /_PASSWORD/)
+  assert.match(
+    services.migrate,
+    /^ {6}API_DB_PASSWORD: \$\{API_DB_PASSWORD:\?/m,
+  )
+})
+
+// R-79-04. The stores name no network, so they stay on `default`: a renamed
+// one would cut the running api off while `migrate` runs.
+test('T-79-02 web shares a network with api only', () => {
+  assert.match(text, /^networks:\n {2}front:\n {2}default:\n$/m)
+  assert.equal(key('web', 'networks')[1].trim(), '[front]')
+  assert.equal(key('api', 'networks')[1].trim(), '[front, default]')
+  for (const n of ['migrate', 'postgres', 'minio']) {
+    assert.equal(key(n, 'networks'), null, n)
+  }
+})
+
 test('T-55-06 the api trusts exactly one proxy hop', () => {
   assert.match(services.api, /^ {6}TRUST_PROXY_HOPS: '1'$/m)
 })

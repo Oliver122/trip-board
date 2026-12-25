@@ -119,7 +119,7 @@ describe.skipIf(!hasDb)('T-34-12 migration 0006 web photos', () => {
     // checks.sql wants an empty database, not the rows seeded above.
     const fresh = await createTestDatabase()
     try {
-      await expect(runChecks(fresh.url)).resolves.toBeUndefined()
+      await expect(runChecks(fresh.ownerUrl)).resolves.toBeUndefined()
     } finally {
       await fresh.pool.end()
       await fresh.drop()

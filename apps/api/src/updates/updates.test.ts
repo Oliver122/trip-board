@@ -191,7 +191,7 @@ describe('trip updates', () => {
   it('T-60-08 stores neither the update nor the event when one insert fails', async () => {
     const cookie = await login(ids.aiko)
     for (const table of ['activity_events', 'trip_updates']) {
-      await db.pool.query(`
+      await db.owner.query(`
         CREATE FUNCTION refuse_insert() RETURNS trigger LANGUAGE plpgsql
           AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
         CREATE TRIGGER refuse BEFORE INSERT ON ${table}
@@ -201,7 +201,7 @@ describe('trip updates', () => {
         const response = await send('POST', url, cookie, { body: 'a' })
         expect(response.statusCode).toBe(500)
       } finally {
-        await db.pool.query(
+        await db.owner.query(
           `DROP TRIGGER refuse ON ${table}; DROP FUNCTION refuse_insert();`,
         )
       }

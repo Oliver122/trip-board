@@ -330,7 +330,7 @@ describe('trips', () => {
       name: 'x'.repeat(5000),
     })
     expect(failed.statusCode).toBe(400)
-    await db.pool.query(
+    await db.owner.query(
       `CREATE FUNCTION fail_trip_member() RETURNS trigger LANGUAGE plpgsql AS
          $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
        CREATE TRIGGER fail_trip_member BEFORE INSERT ON trip_members
@@ -340,7 +340,7 @@ describe('trips', () => {
       const broken = await postTrip(owner.cookie, japan)
       expect(broken.statusCode).toBe(500)
     } finally {
-      await db.pool.query(
+      await db.owner.query(
         'DROP TRIGGER fail_trip_member ON trip_members; DROP FUNCTION fail_trip_member()',
       )
     }

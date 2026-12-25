@@ -263,7 +263,7 @@ Restore last night's backup on your computer and look at it. Do this after the s
    rclone_run copy old:$BACKUP_S3_BUCKET/trips new:<bucket>/trips --s3-no-check-bucket --progress
    ```
 
-5. Re-run the deploy job. It applies newer migrations, if there are any, and starts the app.
+5. Re-run the deploy job. It applies newer migrations, gives the API's database login its rights again (a restore does not bring them, and without them the API cannot read anything), and starts the app.
 6. Set up the backup on the new server: parts 5 and 6.
 
 **Check:** `/api/health` answers `{"status":"ok","db":"ok"}`, and trips, comments and photos are there.
