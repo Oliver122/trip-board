@@ -92,7 +92,7 @@ const element = (cards: string[]) => (
       <Search />
       {/* What the map draws, for the way of the focus. */}
       {cards.map((id) => (
-        <button key={id} data-pictures={id} aria-label={id} />
+        <div key={id} data-pictures={id} data-testid={id} tabIndex={-1} />
       ))}
     </MemoryRouter>
   </ConfirmProvider>
@@ -179,9 +179,7 @@ describe('T-57-06 the viewer of the big pictures', () => {
     fireEvent.click(screen.getByTestId('viewer-next'))
     shows('b')
     fireEvent.keyDown(document.body, { key: 'Escape' })
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'b' })).toHaveFocus(),
-    )
+    await waitFor(() => expect(screen.getByTestId('b')).toHaveFocus())
     expect(screen.getByTestId('search')).toHaveTextContent('?view=pictures')
   })
 })
