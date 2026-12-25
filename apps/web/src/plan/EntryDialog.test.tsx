@@ -94,6 +94,74 @@ describe('entry dialog colour', () => {
   })
 })
 
+describe('entry dialog dates', () => {
+  beforeEach(async () => {
+    cleanup()
+    await i18n.changeLanguage('en')
+  })
+
+  function renderBucket(onSave: (draft: PlanDraft) => void = () => undefined) {
+    render(
+      <EntryDialog
+        mode="create"
+        type="bucket"
+        initial={{
+          type: 'bucket',
+          title: 'Osaka',
+          startDate: '2026-04-12',
+          endDate: '2026-04-16',
+          startTime: null,
+          endTime: null,
+          info: null,
+          color: null,
+        }}
+        visits={[]}
+        saving={false}
+        onClose={() => undefined}
+        onSave={onSave}
+      />,
+    )
+    return [
+      screen.getByLabelText('Start date'),
+      screen.getByLabelText('End date'),
+    ]
+  }
+
+  it('T-70-01 leaves digits, arrows and Backspace to the browser', () => {
+    for (const input of renderBucket()) {
+      for (const key of ['0', '5', '9', 'Backspace', 'ArrowUp', 'ArrowRight']) {
+        // fireEvent returns false when a handler called preventDefault
+        expect(fireEvent.keyDown(input, { key })).toBe(true)
+      }
+    }
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-04-12')
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-04-16')
+  })
+
+  it('T-70-01 saves the date the browser reports, unchanged', () => {
+    const saved: PlanDraft[] = []
+    const [start, end] = renderBucket((draft) => saved.push(draft))
+    fireEvent.change(start!, { target: { value: '2026-04-05' } })
+    fireEvent.change(end!, { target: { value: '2026-04-14' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(saved.map((draft) => [draft.startDate, draft.endDate])).toEqual([
+      ['2026-04-05', '2026-04-14'],
+    ])
+  })
+
+  it('T-70-01 an incomplete date shows the error on the same field and disables Save', () => {
+    const [start] = renderBucket()
+    start!.focus()
+    // browsers report a half-typed date as an empty value
+    fireEvent.change(start!, { target: { value: '' } })
+    expect(screen.getByText('Enter a real date.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    // the same element stays, or the parts typed so far would be lost
+    expect(screen.getByLabelText('Start date')).toBe(start)
+    expect(start).toHaveFocus()
+  })
+})
+
 describe('entry dialog visits', () => {
   beforeEach(async () => {
     cleanup()
