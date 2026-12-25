@@ -14,6 +14,7 @@ import {
   reportCapacityWarnings,
   reportStuckDeletions,
 } from '../admin/webhook.js'
+import { queueStaleUploads } from '../images/uploads.js'
 import { drainBlobDeletions } from '../images/worker.js'
 import type { ObjectStorage } from '../images/storage.js'
 import { readJobRuns, recordJobEnd, recordJobStart } from './runs.js'
@@ -120,6 +121,7 @@ export function housekeepingJobs(deps: HousekeepingDeps): HousekeepingJobs {
     blobs: {
       intervalMs: 60_000,
       task: async () => {
+        await queueStaleUploads(pool, now())
         await drainBlobDeletions(pool, storage, now())
         if (webhook?.url) {
           await reportStuckDeletions(pool, {
