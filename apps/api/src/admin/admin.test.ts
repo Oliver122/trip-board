@@ -74,7 +74,7 @@ describe('admin users and quotas', () => {
   beforeEach(async () => {
     now = new Date('2026-06-01T00:00:00.000Z')
     failCommit = false
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM quota_requests;
       DELETE FROM admin_audit_log;
       DELETE FROM plan_entry_spots;

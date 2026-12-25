@@ -42,7 +42,7 @@ describe('kind catalog, limits and requests', () => {
 
   beforeEach(async () => {
     failCommit = false
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM kind_limit_requests;
       DELETE FROM admin_audit_log;
       DELETE FROM trip_members;
