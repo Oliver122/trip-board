@@ -217,7 +217,7 @@ test('T-57-03 Big pictures fills the page with the same map, survives a reload, 
 for (const [name, size] of Object.entries({ desktop, tablet, phone })) {
   test(`T-57-04 every photo is completely visible after opening, none overlap, and close ones split when zoomed in (${name})`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     test.setTimeout(120_000)
     await page.setViewportSize(size)
     await login(page, tom)
@@ -225,7 +225,10 @@ for (const [name, size] of Object.entries({ desktop, tablet, phone })) {
     await routePhotos(page, allShots)
     await page.goto(picturesUrl)
     await waitForPictures(page, placedShots.length)
-    await page.screenshot({ path: `test-results/57/all-${name}.png` })
+    await testInfo.attach(`all-${name}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await expect(pictureOf(page, shots.outside.id)).toHaveCount(1)
 
     const area = await boxOf(mapArea(page))
@@ -255,7 +258,10 @@ for (const [name, size] of Object.entries({ desktop, tablet, phone })) {
     for (const { id } of shots.close) {
       await expect(pictureOf(page, id)).toHaveAttribute('data-pictures', id)
     }
-    await page.screenshot({ path: `test-results/57/split-${name}.png` })
+    await testInfo.attach(`split-${name}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await jumpTo(page, shibuya.lng, shibuya.lat, 20)
     await expect(page.getByTestId('picture-count')).toHaveText('5')
 

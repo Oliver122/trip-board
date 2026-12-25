@@ -13,15 +13,16 @@ import {
 for (const scheme of ['light', 'dark'] as const) {
   test(`T-57-10 axe finds no serious issues on the big pictures, their empty state and in low data (${scheme})`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     await login(page, tom)
     await setLocale(page, 'en')
     const check = async (state: string) => {
-      await page.screenshot({
-        path: `test-results/57/a11y-${state}-${scheme}.png`,
+      await testInfo.attach(`${state}-${scheme}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
       })
       await expectNoSeriousViolations(page, `${state} ${scheme}`)
     }
