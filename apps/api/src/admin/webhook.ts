@@ -1,4 +1,6 @@
+import { deletionProblemMs } from '@tripboard/shared'
 import type { Pool } from 'pg'
+import { readWaitingDeletions } from '../images/worker.js'
 import { capacityWarning } from './capacity.js'
 
 type WebhookOptions = {
@@ -100,6 +102,28 @@ export async function reportCapacityWarnings(
     options.url,
     `${label} is at ${pct}% (${warning.level}).`,
     fetchImpl,
+  )
+  await markSent(pool, kind, day)
+  return 1
+}
+
+/** Posts when a photo file waits more than 24 hours for its deletion, once per UTC day (R-78-05). */
+export async function reportStuckDeletions(
+  pool: Pool,
+  options: WebhookOptions,
+): Promise<number> {
+  if (!options.url) return 0
+  const { count, oldestAt } = await readWaitingDeletions(pool)
+  if (!oldestAt) return 0
+  const ageMs = options.now.getTime() - oldestAt.getTime()
+  if (ageMs <= deletionProblemMs) return 0
+  const kind = 'blob_deletions'
+  const day = utcDay(options.now)
+  if (await alreadySent(pool, kind, day)) return 0
+  await postDiscord(
+    options.url,
+    `Photo files waiting for deletion: ${count}. The oldest has waited ${Math.floor(ageMs / 3_600_000)} hours.`,
+    options.fetchImpl ?? fetch,
   )
   await markSent(pool, kind, day)
   return 1
