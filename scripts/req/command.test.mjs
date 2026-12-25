@@ -60,6 +60,26 @@ test('T-35-04 README flow of a change mentions stacked PRs', () => {
 
 const commands = Object.fromEntries(skillNames.map((n) => [n, skillText(n)]))
 
+test('T-88-02 req-new reads the step graph and the steps table, not the whole index', () => {
+  const text = skillText('req-new')
+  const reads = text.split('\n').filter((l) => /^1\. Read /.test(l))
+  assert.equal(reads.length, 1)
+  assert.match(
+    reads[0],
+    /only the parts \*Step graph\* and \*Steps\* of `requirements\/INDEX\.md`/,
+  )
+  assert.match(reads[0], /core files\*\* .* to learn current behavior/)
+  assert.ok(!text.includes('`requirements/INDEX.md` (step graph)'))
+  // The command of the skill cuts the index right after these two parts.
+  assert.ok(reads[0].includes("sed '/^## Core rules/,$d'"))
+  const parts = read('requirements/INDEX.md').match(/^## .*$/gm)
+  assert.deepEqual(parts.slice(0, 3), [
+    '## Step graph',
+    '## Steps',
+    '## Core rules',
+  ])
+})
+
 test('T-65-10 the skill files use origin/dev as the base, never origin/main', () => {
   for (const [name, text] of Object.entries(commands))
     assert.ok(!text.includes('origin/main'), `${name} uses origin/main`)

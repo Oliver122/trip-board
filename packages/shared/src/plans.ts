@@ -309,6 +309,8 @@ export const patchPlanEntrySchema = z
     info: z.string().nullable().optional(),
     sortOrder: z.number().int().nonnegative().optional(),
     color: z.unknown().optional(),
+    /** R-81-03: dated visits keep their day of the entry when it moves. */
+    moveVisits: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.color !== undefined && !isPlanEntryColor(data.color)) {

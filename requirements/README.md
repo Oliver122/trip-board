@@ -36,7 +36,7 @@ Step header, under the title:
 **Core:** C-KIND-04, C-KIND-12
 **Status:** planned
 ```
-`**Status:**` is `planned` or `integrated YYYY-MM-DD`.
+`**Status:**` is `planned` or `integrated YYYY-MM-DD`. A step that solves issues of [`docs/SYSTEM_OVERVIEW.md`](../docs/SYSTEM_OVERVIEW.md) names them in one more line, `**Fixes:** I-04, I-05`; when it is integrated, each of these issues starts with `fixed in step NN` (`pnpm req:check` compares them).
 
 Example `## Core changes` table (after Requirements, before the DoD). `From` lists the `R-` rows that cause the change; a rule that is not touched by a requirement (pure test hardening) is marked `(no core change)` in its R-row instead:
 ```

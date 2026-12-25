@@ -26,6 +26,7 @@ const good = {
   DISCORD_CLIENT_SECRET: 'sekret-discord-8f3a',
   AUTH_SECRET: 'sekret-auth-91cc',
   POSTGRES_PASSWORD: 'pg-sekret_1.2~3',
+  API_DB_PASSWORD: 'api-sekret_4.5~6',
   MINIO_ROOT_PASSWORD: 'minio-sekret-77de',
   GHCR_READ_TOKEN: 'ghp_sekretToken0123',
 }
@@ -99,17 +100,49 @@ for (const key of ['POSTGRES_PASSWORD', 'MINIO_ROOT_PASSWORD']) {
   })
 }
 
-test('T-50-06 exits 1 when POSTGRES_PASSWORD has a character that breaks a URL', () => {
-  for (const bad of ['a/b', 'a@b', 'a:b', 'a b', 'a#b', 'a%40', 'a?b', "a'b"]) {
-    const r = run({ ...connection, ...good, POSTGRES_PASSWORD: bad })
-    assert.equal(r.status, 1, bad)
-    assert.match(r.stderr, /POSTGRES_PASSWORD/)
-  }
+for (const key of ['POSTGRES_PASSWORD', 'API_DB_PASSWORD']) {
+  test(`T-50-06 T-79-03 exits 1 when ${key} has a character that breaks a URL`, () => {
+    for (const bad of [
+      'a/b',
+      'a@b',
+      'a:b',
+      'a b',
+      'a#b',
+      'a%40',
+      'a?b',
+      "a'b",
+    ]) {
+      const r = run({ ...connection, ...good, [key]: bad })
+      assert.equal(r.status, 1, bad)
+      assert.match(r.stderr, new RegExp(`\\b${key}\\b`))
+    }
+  })
+}
+
+test('T-79-03 a missing API_DB_PASSWORD is named, no value is printed and nothing is written', () => {
+  const env = { ...connection, ...good, API_DB_PASSWORD: ' ' }
+  const r = run(env)
+  assert.equal(r.status, 1)
+  assert.match(
+    r.stderr,
+    /Missing required production settings: API_DB_PASSWORD$/m,
+  )
+  for (const value of allValues(env)) assert.ok(!output(r).includes(value))
+  assert.throws(() => statSync(join(work, 'server.env')))
+  assert.throws(() => statSync(join(work, 'deploy_key')))
+})
+
+test('T-79-03 the API may not get the password of the owner', () => {
+  const same = good.POSTGRES_PASSWORD
+  const r = run({ ...connection, ...good, API_DB_PASSWORD: same })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /API_DB_PASSWORD must differ from POSTGRES_PASSWORD/)
+  assert.ok(!output(r).includes(same))
 })
 
 test('T-50-06 exits 1 naming the key when a value contains a newline', () => {
   for (const key of [...Object.keys(good), 'ADMIN_DISCORD_IDS']) {
-    if (key === 'POSTGRES_PASSWORD') continue
+    if (/^(POSTGRES|API_DB)_PASSWORD$/.test(key)) continue
     const r = run({ ...connection, ...good, [key]: 'one\nCOMPOSE_FILE=/x' })
     assert.equal(r.status, 1, key)
     assert.match(r.stderr, new RegExp(`\\b${key}\\b`))

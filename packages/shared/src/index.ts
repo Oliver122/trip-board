@@ -265,8 +265,10 @@ export type {
 export {
   colorIndexFor,
   dayColorCount,
+  daysBetween,
   entryColorIndex,
   planDays,
+  shiftDate,
 } from './plan-days.js'
 export type { PlanDay, PlanDays, PlanStop } from './plan-days.js'
 export {
@@ -352,7 +354,9 @@ export * from './places.js'
 export {
   bboxSchema,
   createTripSchema,
+  maxShiftDays,
   patchTripSchema,
+  shiftTripSchema,
   tripListSchema,
   tripRoleSchema,
   tripRoles,
@@ -403,6 +407,7 @@ export {
   adminKindLimitSchema,
   adminMetricsSchema,
   adminOpsSchema,
+  deletionProblemMs,
   adminStatsSchema,
   adminStorageBackendSchema,
   adminStorageSchema,

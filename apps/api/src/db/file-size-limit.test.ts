@@ -92,7 +92,7 @@ describe.skipIf(!hasDb)('T-43-01 migration 0007 file size limit', () => {
   it('passes docs/database/checks.sql', async () => {
     const fresh = await createTestDatabase()
     try {
-      await expect(runChecks(fresh.url)).resolves.toBeUndefined()
+      await expect(runChecks(fresh.ownerUrl)).resolves.toBeUndefined()
     } finally {
       await fresh.pool.end()
       await fresh.drop()

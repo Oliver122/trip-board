@@ -18,8 +18,25 @@ const needsReq = (p) =>
     p.startsWith(d),
   )
 
-// The unit-level commands for the changed paths, as [command, ...args].
+// R-74-05: what can change the size of the first page load.
+const needsBuild = (p) =>
+  p.startsWith('apps/web/') ||
+  p.startsWith('packages/shared/') ||
+  p === 'pnpm-lock.yaml'
+
+// The local commands for the changed paths, as [command, ...args].
 export function commandsFor({ paths, base }) {
+  const commands = testsFor({ paths, base })
+  if (paths.some(needsBuild)) {
+    commands.push(
+      ['pnpm', '--filter', '@tripboard/web', 'build'],
+      ['pnpm', 'check:bundle'],
+    )
+  }
+  return commands
+}
+
+function testsFor({ paths, base }) {
   if (paths.some(runsAll)) return [['pnpm', 'test']]
   const commands = []
   for (const [dir, pkg] of [

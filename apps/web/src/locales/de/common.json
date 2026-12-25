@@ -113,7 +113,22 @@
       "invalid_date": "Gib ein echtes Datum ein.",
       "required": "Wähle eine Region."
     },
-    "actionsFor": "Aktionen für {{name}}"
+    "actionsFor": "Aktionen für {{name}}",
+    "move": {
+      "open": "Reise verschieben…",
+      "title": "Reise verschieben",
+      "start": "Neues Startdatum",
+      "range": "Neuer Zeitraum: {{range}}",
+      "entries_one": "{{count}} Eintrag wird verschoben",
+      "entries_other": "{{count}} Einträge werden verschoben",
+      "visits_one": "{{count}} Besuch mit Datum wird verschoben",
+      "visits_other": "{{count}} Besuche mit Datum werden verschoben",
+      "stays_one": "{{count}} Aufenthalt wird verschoben",
+      "stays_other": "{{count}} Aufenthalte werden verschoben",
+      "submit": "Reise verschieben",
+      "changed": "Die Reise wurde inzwischen geändert. Prüfe die neuen Daten.",
+      "error": "Die Reise konnte nicht verschoben werden."
+    }
   },
   "board": {
     "title": "Karte",
@@ -302,6 +317,7 @@
     "down": "Runter",
     "remove": "Entfernen",
     "drag": "{{spot}} ziehen, um die Reihenfolge zu ändern",
+    "moveVisits": "Besuche mitverschieben",
     "clearWarning_one": "{{count}} Besuchsdatum wird gelöscht",
     "clearWarning_other": "{{count}} Besuchsdaten werden gelöscht",
     "loadError": "Der Zeitplan konnte nicht geladen werden.",
@@ -678,6 +694,11 @@
           "blobs": "Verwaiste Bilder",
           "metrics": "Tagesmetriken"
         },
+        "deletions": {
+          "waiting": "Fotodateien, die auf das Löschen warten: {{number}}",
+          "oldest": "Älteste eingereiht: {{when}}",
+          "problem": "Problem: älter als 24 Stunden"
+        },
         "dm": {
           "chart": "Discord-DMs pro Tag",
           "empty": "Keine Discord-DMs in diesem Zeitraum.",
@@ -708,6 +729,7 @@
         "trip": {
           "create": "{{actor}} hat {{trip}} erstellt",
           "update": "{{actor}} hat {{trip}} aktualisiert",
+          "shift": "{{actor}} hat {{trip}} um {{days}} Tag(e) verschoben",
           "delete": "{{actor}} hat {{trip}} gelöscht",
           "transfer": "{{actor}} hat {{trip}} übertragen"
         },

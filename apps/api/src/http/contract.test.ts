@@ -104,6 +104,7 @@ const contract: Entry[] = [
   { route: 'POST /trips', reply: s(tripSchema) },
   { route: 'GET /trips/:id', reply: s(tripSchema) },
   { route: 'PATCH /trips/:id', reply: s(tripSchema) },
+  { route: 'POST /trips/:id/shift', reply: s(tripSchema) },
   { route: 'DELETE /trips/:id', reply: 'empty' },
   { route: 'GET /trips/:id/members', reply: s(memberListSchema) },
   { route: 'PATCH /trips/:id/members/:userId', reply: s(memberSchema) },
@@ -453,6 +454,9 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     await ok('GET /trips/:id', 'GET', `/trips/${tripId}`, owner)
     await ok('PATCH /trips/:id', 'PATCH', `/trips/${tripId}`, owner, {
       name: 'Japan again',
+    })
+    await ok('POST /trips/:id/shift', 'POST', `/trips/${tripId}/shift`, owner, {
+      days: 7,
     })
 
     // Invites and members

@@ -41,7 +41,7 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   })
 
   beforeEach(async () => {
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM ops_counters;
       DELETE FROM job_runs;
       DELETE FROM admin_audit_log;
@@ -147,12 +147,14 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   it('T-45-11 answers 200 with result error when the job fails', async () => {
     const admin = await login('100000000000000412')
     // The blobs task reads blob_deletions first, so a missing table rejects it.
-    await db.pool.query('ALTER TABLE blob_deletions RENAME TO blob_deletions_x')
+    await db.owner.query(
+      'ALTER TABLE blob_deletions RENAME TO blob_deletions_x',
+    )
     let response: LightMyRequestResponse
     try {
       response = await post('/admin/ops/jobs/blobs/run', admin.cookie)
     } finally {
-      await db.pool.query(
+      await db.owner.query(
         'ALTER TABLE blob_deletions_x RENAME TO blob_deletions',
       )
     }
@@ -171,6 +173,22 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
       `SELECT 1 FROM admin_audit_log WHERE action = 'ops.job_run'`,
     )
     expect(audit.rowCount).toBe(1)
+  })
+
+  it('T-78-03 returns how many files wait for deletion and the oldest', async () => {
+    const admin = await login('100000000000000431')
+    const none = await get('/admin/ops', admin.cookie)
+    expect(none.json().waitingDeletions).toEqual({ count: 0, oldestAt: null })
+    await db.pool.query(`
+      INSERT INTO blob_deletions (storage_key, attempts, enqueued_at) VALUES
+        ('a', 12, '2026-06-13T09:00:00Z'),
+        ('b', 0, '2026-06-15T11:59:00Z')
+    `)
+    const some = await get('/admin/ops', admin.cookie)
+    expect(some.json().waitingDeletions).toEqual({
+      count: 2,
+      oldestAt: '2026-06-13T09:00:00.000Z',
+    })
   })
 
   it('T-59-07 carries photo reads and served bytes on each day', async () => {
