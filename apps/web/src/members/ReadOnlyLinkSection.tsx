@@ -13,6 +13,7 @@ import {
   sharedPlanUrl,
   writeShareLink,
 } from './client'
+import { ReadOnlyLinkFrame } from './ReadOnlyLinkFrame'
 
 /** The owner's read-only link to the schedule (R-85-06). */
 export function ReadOnlyLinkSection({
@@ -83,15 +84,7 @@ export function ReadOnlyLinkSection({
   }
 
   return (
-    <section
-      aria-labelledby="share-link-title"
-      data-testid="share-link"
-      className="space-y-3 border-t border-border pt-4"
-    >
-      <h3 id="share-link-title" className="font-semibold">
-        {t('shareLink.section')}
-      </h3>
-      <p className="text-sm text-muted">{t('shareLink.intro')}</p>
+    <ReadOnlyLinkFrame>
       {failed ? <ErrorNotice>{t('shareLink.saveError')}</ErrorNotice> : null}
       {status === 'loading' ? <LoadingState /> : null}
       {status === 'error' ? (
@@ -132,7 +125,7 @@ export function ReadOnlyLinkSection({
           </div>
         </>
       ) : null}
-    </section>
+    </ReadOnlyLinkFrame>
   )
 }
 

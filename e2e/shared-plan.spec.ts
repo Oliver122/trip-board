@@ -144,6 +144,56 @@ test('T-85-03 a signed-out phone reads the schedule until the owner turns the li
   await guest.close()
 })
 
+/** Holds every request to `url` until the returned function is called. */
+async function hold(page: Page, url: RegExp) {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    await released
+    // React's dev mode cancels the first request of an effect.
+    await route.continue().catch(() => undefined)
+  })
+  return release
+}
+
+for (const link of ['no link', 'a link'] as const) {
+  test(`T-85-03 the dialog keeps still while the read-only link section loads (${link})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    const tripId = await tripWithPlan(page)
+    if (link === 'a link') {
+      await api(page, 'POST', `/api/trips/${tripId}/share-link`)
+    }
+    const releaseFile = await hold(page, /\/ReadOnlyLinkSection\.tsx/)
+    const releaseLink = await hold(page, /\/api\/trips\/[^/]+\/share-link$/)
+    await page.goto(`/trips/${tripId}`)
+    await page.getByRole('button', { name: 'Members' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Members' })
+    const invite = dialog.getByRole('button', { name: 'Create', exact: true })
+    const section = dialog.getByTestId('share-link')
+
+    await expect(section.getByRole('status')).toHaveText('Loading…')
+    await expect(invite).toBeVisible()
+    const before = await invite.boundingBox()
+    expect(before).not.toBeNull()
+
+    const asked = page.waitForRequest(/\/share-link$/)
+    releaseFile()
+    await asked
+    await expect(section.getByRole('status')).toHaveText('Loading…')
+    expect(await invite.boundingBox()).toEqual(before)
+
+    releaseLink()
+    await expect(
+      section.getByRole('button', {
+        name: link === 'a link' ? 'Turn off' : 'Create read-only link',
+      }),
+    ).toBeVisible()
+    expect(await invite.boundingBox()).toEqual(before)
+  })
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`T-85-04 the shared page and the dialog section have no serious issues (${theme})`, async ({
     page,

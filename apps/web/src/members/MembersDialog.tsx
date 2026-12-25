@@ -35,6 +35,7 @@ import {
   transferOwnership,
   updateMemberRole,
 } from './client'
+import { ReadOnlyLinkFrame } from './ReadOnlyLinkFrame'
 
 // Only the owner sees it, so it is not part of the first load (C-OPS-17).
 const ReadOnlyLinkSection = lazy(() =>
@@ -376,10 +377,21 @@ export function MembersDialog({
           {role === 'owner' ? (
             <PartBoundary
               fallback={(retry) => (
-                <ErrorState message={t('shareLink.loadError')} retry={retry} />
+                <ReadOnlyLinkFrame>
+                  <ErrorState
+                    message={t('shareLink.loadError')}
+                    retry={retry}
+                  />
+                </ReadOnlyLinkFrame>
               )}
             >
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <ReadOnlyLinkFrame>
+                    <LoadingState />
+                  </ReadOnlyLinkFrame>
+                }
+              >
                 <ReadOnlyLinkSection
                   tripId={tripId}
                   onSignedOut={() => {
