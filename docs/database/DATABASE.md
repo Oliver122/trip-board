@@ -347,7 +347,7 @@ When a user last got a *Messages* DM for a thread (step 60): primary key `(user_
 - `from_web` (step 67): added by URL, from Commons or as a `data:` image. Such a photo has no original and no zoom file (`images_from_web_files_check`), always belongs to a spot (`images_from_web_spot_check`) and is left out of the photobook. Older rows with `source_url`, `credit` or `license` were marked by the migration; one that had already lost its spot stayed `false`.
 - `total_bytes` (generated) is `bytes + original_bytes + zoom_bytes`; the quota, the admin storage numbers and `metrics_daily.image_bytes_total` use it. A photo counts as one image.
 - `uploaded_by` is the quota owner. If a user is deleted it becomes null (image stays on the trip).
-- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key`, `original_key` and `zoom_key` into `blob_deletions`. A failed upload deletes the files it had stored.
+- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key`, `original_key` and `zoom_key` into `blob_deletions`. A failed upload deletes the files it had stored; what it cannot delete stays in `image_uploads`.
 - `source_url` (≤ 2000), `credit` (≤ 300) and `license` (≤ 100) are null for uploaded files. A photo added from a URL stores the final URL after redirects in `source_url`; a Wikimedia Commons photo stores the file's description page there, the artist in `credit` and the license short name in `license` (step 34). The same description page is added at most once per spot by the API.
 - **Photobook (step 47).** `spot_id` is nullable: a photo can belong to the trip only (`images_trip_id_fkey` → `trips` `ON DELETE CASCADE`, so deleting a trip removes its photos and queues their blobs). `lat` / `lng` are the photo's own point (both null or both set, −90..90 / −180..180, `images_point_check`), `taken_at` is a `timestamp` **without** time zone: the camera's wall-clock time at the place, read as text (`to_char`) so it is never shifted. `place_source` is `exif` (point read in the browser) or `manual` (placed by hand), `caption` ≤ 500 characters. All are null for gallery uploads. The API links a photo with a point to the nearest spot of the trip within 150 m (`spot_id`), unless the client names a spot.
 - Deleting a spot: the trigger `spots_delete_pointless_images` deletes the spot's images with `lat IS NULL` and its web photos (their blobs are queued as above); own photos with their own point stay in the photobook and only lose the link (`ON DELETE SET NULL (spot_id)`).
@@ -355,6 +355,9 @@ When a user last got a *Messages* DM for a thread (step 60): primary key `(user_
 
 ### blob_deletions
 Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts`, store `last_error` and move `next_try_at` (step 78) to 1, 2, 4, 8 … minutes later, at most 6 hours, without an end. Rows are taken once `next_try_at` has passed, in that order. The *Service health* panel shows how many files wait and the oldest; one older than 24 hours is marked as a problem and posted to the admin webhook once per UTC day.
+
+### image_uploads
+The files of uploads in progress (step 87). The API adds one row per file before it sends the first one, and removes the rows in the transaction that saves the photo, so no database lock or connection is held during the transfer. A row that stays belongs to an interrupted upload or a failed clean-up: after one hour the `blobs` job moves it to `blob_deletions`. An upload whose rows are already moved is not saved.
 
 ### geocode_cache
 Cached Nominatim responses keyed by normalised query (`search:<locale>:<lowercased q>` or `reverse:<lat 4dp>,<lng 4dp>`). Entries expire after 30 days.
@@ -549,7 +552,7 @@ The timers start again with every process, so one minute after a start each job 
 | `geocode` | daily | delete `geocode_cache` entries older than 30 days |
 | `commons` | daily | delete `commons_cache` entries older than 7 days |
 | `activity` | daily | delete `activity_events` older than 180 days |
-| `blobs` | every minute | drain `blob_deletions` (see above), then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, at most one message per UTC day about a file that waits more than 24 hours |
+| `blobs` | every minute | move `image_uploads` rows older than one hour to `blob_deletions`, drain it (see above), then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, at most one message per UTC day about a file that waits more than 24 hours |
 | `metrics` | daily at 00:05 UTC | `snapshot_daily_metrics` for yesterday, then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, the capacity warnings to the webhook (at most one per resource and UTC day, kept in `webhook_notices`) |
 
 The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies and photos sent.
@@ -579,3 +582,4 @@ After the migrations `migrate` gives the API's login its rights again when `API_
 | `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
 | `0015_blob_deletion_retries.sql` | `blob_deletions.next_try_at`: retries without an end; every queued row is due at once |
 | `0016_spot_votes.sql` | `spot_votes`: which members want to visit a spot |
+| `0017_image_uploads.sql` | `image_uploads`: the files of uploads in progress, so an interrupted upload leaves no unknown file |

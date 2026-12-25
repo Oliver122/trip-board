@@ -7,6 +7,7 @@ import {
 } from '@tripboard/shared'
 import { Fragment, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ErrorState, PanelSkeleton } from '../components/states'
 import { Button } from '../components/ui/button'
 import { Switch } from '../components/ui/switch'
 import { activeLocale } from '../i18n'
@@ -17,6 +18,7 @@ import type { LngLatBounds } from '../map/bounds'
 import { SpotCard } from '../list/SpotCard'
 import { listEmptyKind, orderPrimaryHomes, spotsInView } from './model'
 import { SpotToolbar } from './SpotToolbar'
+import type { SpotListLoad } from './use-spot-list'
 
 export function SpotList({
   tripId,
@@ -27,6 +29,9 @@ export function SpotList({
   existingSpots,
   canImport,
   total,
+  status = 'ready',
+  pending = false,
+  onRetry,
   bounds,
   query,
   members,
@@ -48,7 +53,12 @@ export function SpotList({
   spots: Spot[]
   existingSpots: Spot[]
   canImport: boolean
+  /** All spots of the trip, whatever the filters match. */
   total: number
+  status?: SpotListLoad
+  /** Opened from a filtered link: there is no list to show yet. */
+  pending?: boolean
+  onRetry?: () => void
   bounds: LngLatBounds | null
   query: SpotListQuery
   members: { id: string; name: string }[]
@@ -69,7 +79,9 @@ export function SpotList({
   const phone = useMediaQuery(phoneQuery)
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const shown = orderPrimaryHomes(spotsInView(spots, bounds, query.visible))
-  const empty = listEmptyKind(total, spots.length, shown.length)
+  const empty = pending
+    ? 'none'
+    : listEmptyKind(total, spots.length, shown.length)
   const filtered = spotFiltersActive(query)
   const dividerAt =
     query.sort === 'scheduled'
@@ -97,9 +109,11 @@ export function SpotList({
       <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
         <h1 className="text-base font-semibold">{t('board.thingsToDo')}</h1>
         <span data-testid="spot-count" className="text-muted">
-          {filtered
-            ? t('board.countFiltered', { shown: shown.length, total })
-            : t('board.count', { count: shown.length })}
+          {pending
+            ? null
+            : filtered
+              ? t('board.countFiltered', { shown: shown.length, total })
+              : t('board.count', { count: shown.length })}
         </span>
       </div>
       {offline ? null : (
@@ -120,8 +134,15 @@ export function SpotList({
           onAuthError={onAuthError}
         />
       )}
+      {status === 'error' ? (
+        <div className="border-b border-border p-4">
+          <ErrorState message={t('board.loadError')} retry={onRetry} />
+        </div>
+      ) : null}
+      {pending && status === 'loading' ? <PanelSkeleton /> : null}
       <ul
         data-testid="spot-list-items"
+        aria-busy={status === 'loading'}
         className={cn(
           // Keeps room for the list when an open filter panel fills the column.
           'm-0 min-h-24 flex-1 list-none overflow-auto overscroll-contain p-0',

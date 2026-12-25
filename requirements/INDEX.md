@@ -76,6 +76,7 @@ flowchart LR
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
     S70["70 Typing a date in the schedule dialog gives the right date"]
+    S72["72 The filtered board list stays current and correct"]
     S73["73 A page part that fails to load no longer blanks the app"]
     S74["74 Make room in the first page load again"]
     S75["75 Trip settings no longer overwrite someone else's change"]
@@ -88,6 +89,7 @@ flowchart LR
     S83["83 Vote for the spots you want to visit"]
     S84["84 Read the plan without a connection"]
     S86["86 Used invites no longer open closed sign-ups"]
+    S87["87 Photo uploads do not block the uploader's other actions"]
     S88["88 A smaller requirements index and reference docs that stay true"]
     S00 --> S01
     S01 --> S02
@@ -249,6 +251,9 @@ flowchart LR
     S50 --> S69
     S11 --> S70
     S64 --> S70
+    S09 --> S72
+    S19 --> S72
+    S38 --> S72
     S26 --> S73
     S50 --> S73
     S51 --> S73
@@ -289,6 +294,11 @@ flowchart LR
     S38 --> S84
     S58 --> S84
     S28 --> S86
+    S08 --> S87
+    S34 --> S87
+    S47 --> S87
+    S59 --> S87
+    S67 --> S87
     S30 --> S88
     S37 --> S88
     S66 --> S88
@@ -368,6 +378,7 @@ flowchart LR
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
 | 70 | [Typing a date in the schedule dialog gives the right date](./70-typed-dates-in-the-schedule.md) | integrated 2026-12-23 | C-PLAN-11 | On a browser that shows dates as TT.MM.JJJJ, open *+ Bucket*, type 05042026 into *Start date*: the field shows 05.04.2026 and the saved bucket starts on 5 April. |
+| 72 | [The filtered board list stays current and correct](./72-filtered-board-stays-current.md) | integrated 2026-12-23 | C-LIST-07, C-LIST-15, C-LIVE-14 | Sort the board by A–Z, let another member add a spot: it appears in the right place in list and map within about a second. |
 | 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
 | 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 75 | [Trip settings no longer overwrite someone else's change](./75-trip-settings-conflicts.md) | integrated 2026-12-23 | C-TRIP-12 | Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears. |
@@ -380,6 +391,7 @@ flowchart LR
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 84 | [Read the plan without a connection](./84-offline-plan.md) | integrated 2026-12-25 | C-APP-33, C-APP-45, C-APP-46 | Open a trip on the phone, turn on flight mode, close and reopen the app: the schedule with addresses is there, marked with the time it was saved. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
+| 87 | [Photo uploads do not block the uploader's other actions](./87-upload-without-long-lock.md) | integrated 2026-12-23 | C-IMG-03, C-IMG-04 | With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
 
 ## Core rules
@@ -478,7 +490,7 @@ Source: [core/app.md](./core/app.md)
 | C-APP-43 | *Account & settings* is one column of titled cards, at most 720 px wide: an `h1`, a profile card (avatar with initials under low data, display name, `@username`, *Log out* as in C-APP-05), then *Appearance* (language, theme), *Map and data* (low data, *List follows map*, *Compress photos* of C-IMG-34), *Discord notifications* (C-APP-42), *Storage* (meter, quota line, request status, *Request more storage*) and, from 640 px, *Google Maps* (C-APP-34). | active | 62 | 67 | T-62-03, T-62-04, T-62-05, T-62-06, T-62-07, T-67-18 | `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/compress-photos.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/settings-page.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
 | C-APP-44 | A build file that cannot be loaded, or a rendering error, shows a message with a way forward and the rest of the app keeps working. | active | 73 | — | T-73-01, T-73-02, T-73-03, T-73-04 | `apps/web/src/components/ErrorBoundary.test.tsx`, `e2e/failed-loads.spec.ts`, `e2e/production/failed-loads.spec.ts` |
 | C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | 84 | T-74-03, T-74-04, T-84-02 | `apps/web/src/app-files.test.ts`, `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts`, `e2e/pwa.spec.ts` |
-| C-APP-46 | A trip opened before on this device can be read without a connection. | active | 84 | — | T-84-01, T-84-02, T-84-03, T-84-04 | `apps/web/src/app-files.test.ts`, `apps/web/src/offline/offline.test.tsx`, `apps/web/src/offline/store.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/pwa.spec.ts` |
+| C-APP-46 | A trip opened before on this device can be read without a connection. | active | 84 | — | T-84-01, T-84-02, T-84-03, T-84-04 | `apps/web/src/app-files.test.ts`, `apps/web/src/offline/offline.test.tsx`, `apps/web/src/offline/store.test.ts`, `apps/web/src/pages/BoardPage.filtered.test.tsx`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/pwa.spec.ts` |
 
 ### Auth
 
@@ -586,8 +598,8 @@ Source: [core/images.md](./core/images.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-IMG-01 | `POST /spots/:id/images` (planner, board admin, owner) takes one multipart file per request; a visitor gets 403 and a non-member 404. | active | 08 | 34, 43 | T-08-02, T-08-10, T-34-01, T-34-02, T-43-02 | `apps/api/src/images/file-size.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/web-images.test.ts` |
 | C-IMG-02 | An accepted image is auto-rotated, stripped of EXIF and GPS metadata, resized to at most 2048 px on the longest side (never enlarged) and encoded as WebP quality 80; the row stores the resulting `bytes`, `width` and `height`. | active | 08 | 44, 63, 67 | T-08-01, T-44-07, T-63-04, T-63-05, T-67-01, T-67-05, T-67-17 | `apps/api/src/images/decode.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/queue.test.ts`, `requirements/reports/67-report.md`, `scripts/image-memory.sh` |
-| C-IMG-03 | The quota is checked on the bytes of all files of a photo: an upload needs `used_images + 1 ≤ max_images` and `used_bytes + new ≤ max_bytes`, where a photo counts as one image and its bytes are those of the 2048 px WebP, the original and the zoom file together (`images.total_bytes`, also used by `user_quota_usage`, the admin numbers and `metrics_daily`), and the limits are the uploader's override or the platform default (100 images and 2 GiB), read inside a transaction that holds `SELECT … FOR UPDATE` on the user row so parallel uploads cannot both take the last slot. | active | 08 | 67 | T-08-03, T-08-04, T-08-05, T-67-02, T-67-04 | `apps/api/src/db/file-size-limit.test.ts`, `apps/api/src/db/original-photos.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/test-storage.test.ts` |
-| C-IMG-04 | The WebP is stored as `trips/<tripId>/spots/<spotId>/<uuid>.webp` (photobook uploads under `trips/<tripId>/photos/`), with an original and a zoom file next to it when kept, and the database row is written only after every file was stored; if storing any file or the database write fails, every file already stored for that upload is deleted again and no row stays. | active | 08 | 67 | T-08-06, T-67-03 | `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts` |
+| C-IMG-03 | The quota is checked on the bytes of all files of a photo: an upload needs `used_images + 1 ≤ max_images` and `used_bytes + new ≤ max_bytes`, where a photo counts as one image and its bytes are those of the 2048 px WebP, the original and the zoom file together (`images.total_bytes`, also used by `user_quota_usage`, the admin numbers and `metrics_daily`), and the limits are the uploader's override or the platform default (100 images and 2 GiB). | active | 08 | 67, 87 | T-08-03, T-08-04, T-08-05, T-67-02, T-67-04, T-87-01, T-87-02 | `apps/api/src/db/file-size-limit.test.ts`, `apps/api/src/db/original-photos.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/test-storage.test.ts`, `apps/api/src/images/uploads.test.ts` |
+| C-IMG-04 | The WebP is stored as `trips/<tripId>/spots/<spotId>/<uuid>.webp` (photobook uploads under `trips/<tripId>/photos/`), with an original and a zoom file next to it when kept, and the database row is written only after every file was stored; if storing any file or the database write fails, every file already stored for that upload is deleted again and no row stays. | active | 08 | 67, 87 | T-08-06, T-67-03, T-87-02, T-87-03, T-87-04 | `apps/api/src/db/schema.test.ts`, `apps/api/src/images/images.test.ts`, `apps/api/src/images/originals.test.ts`, `apps/api/src/images/uploads.test.ts` |
 | C-IMG-05 | At most 30 uploads per user per minute are accepted; the 31st within a minute is 429 `rate_limited`. | active | 08 | 44 | T-08-09, T-44-03 | `apps/api/src/http/limit.test.ts`, `apps/api/src/images/images.test.ts` |
 | C-IMG-06 | When `app_settings.uploads_enabled` is false every upload is 503 `uploads_paused` (“Uploads are paused”) and nothing is stored; uploads work again once it is switched back on. | active | 08 | — | T-08-13 | `apps/api/src/images/images.test.ts` |
 | C-IMG-07 | `GET /me/quota` returns the caller's `{usedImages, maxImages, usedBytes, maxBytes, maxFileBytes}` with the effective limits. | active | 08 | 43 | T-08-01, T-43-05 | `apps/api/src/images/file-size.test.ts`, `apps/api/src/images/images.test.ts` |
@@ -689,7 +701,7 @@ Source: [core/list.md](./core/list.md)
 | C-LIST-04 | `cat` takes comma-separated tokens: a kind id, `planned` or `home`; a spot matches if either of its kinds equals a kind token (or it is planned, or it is a home spot), and several tokens match as “any of”. | active | 09 | 28 | T-28-16, T-09-02 | `apps/api/src/spots/spots.test.ts`, `e2e/kinds.spec.ts` |
 | C-LIST-05 | `sort` is `scheduled` (default), `datetime`, `category`, `az`, `newest` or `votes`. | active | 09 | 12, 28, 83 | T-09-03, T-09-04, T-28-16, T-83-03 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `e2e/kinds.spec.ts` |
 | C-LIST-06 | Export applies exactly this filter and sort service (shared `listSpots`), so an export with `cat=…` contains the same spots in the same order as the list. | active | 14 | — | T-14-04 | `apps/api/src/export/export.test.ts` |
-| C-LIST-07 | The toolbar has search, filter, sort and export buttons; typing in search is debounced by 250 ms and filters list and pins together. | active | 09 | — | T-09-06 | `e2e/search.spec.ts` |
+| C-LIST-07 | The toolbar has search, filter, sort and export buttons; typing in search is debounced by 250 ms and filters list and pins together. | active | 09 | 72 | T-09-06, T-72-01, T-72-02, T-72-03, T-72-04 | `apps/web/src/pages/BoardPage.filtered.test.tsx`, `e2e/cleanup.spec.ts`, `e2e/filtered-list.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-08 | The filter popover has a category section with one chip per kind in kind order with its spot count, then *Planned* and *Home*, plus “All” and “Clear” and a search field once there are more than 8 chips; below it come status (all, scheduled, not scheduled), added by (member), plan entry (any or one entry) and the “Only visible on map” toggle. | active | 09 | 11, 29 | T-09-06, T-11-05, T-29-13 | `apps/web/src/spots/model.test.ts`, `e2e/chips.spec.ts`, `e2e/schedule.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-09 | Sort offers Scheduled first (default), date and time, category, A–Z, newest and *Most wanted* / *Meistgewünscht* (votes); the choice lives in the URL. | active | 09 | 83 | T-09-04, T-83-04 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 | C-LIST-10 | The view lives in the URL query (`?q=&cat=&status=&by=&entry=&sort=&visible=`), so a shared link reproduces the same chips and results; parsing is forgiving and drops invalid or unknown values, and default values are not written. | active | 09 | 11, 28 | T-09-05, T-09-07 | `apps/api/src/spots/query.test.ts`, `e2e/search.spec.ts` |
@@ -697,7 +709,7 @@ Source: [core/list.md](./core/list.md)
 | C-LIST-12 | By default the list shows every spot that matches search and filters, independent of zoom and pan. | active | 07 | 18, 42 | T-18-04, T-18-05, T-42-10 | `apps/api/src/spots/query.test.ts`, `e2e/phone-list.spec.ts`, `e2e/quality.spec.ts` |
 | C-LIST-13 | A list card shows a kind-colored strip, the title, a second line that starts with the kind's name in words (“Planned” / “Geplant”, “Home” / “Unterkunft” for those) followed by ` · ` and the short address or else the first scheduled date (with its time only when it has one, formatted as on the schedule), and a mark in one icon style for kinds, planned and home; a spot with votes also shows a heart with the count and a spoken label such as “3 want to go” / “3 wollen hin”, filled when the person voted for it, and nothing at 0; hovering a card highlights its pin and the other way round, and clicking either selects the spot, opens the panel and scrolls the card into view. | active | 07 | 18, 42, 83 | T-07-05, T-42-08, T-83-06 | `apps/web/src/list/SpotCard.test.tsx`, `e2e/spots.spec.ts`, `e2e/votes.spec.ts` |
 | C-LIST-14 | The default order shows scheduled spots first, then a divider “Not scheduled yet”, then the rest; the divider is a 12 px section label in the muted foreground token with a rule across the column, at least 4.5 : 1 contrast in both themes. | active | 09 | 42 | T-09-08, T-42-10 | `e2e/phone-list.spec.ts`, `e2e/search.spec.ts` |
-| C-LIST-15 | A count shows “n spots”, or “n of m spots” while filters are active. | active | 07 | 09, 18 | T-07-10, T-09-09 | `apps/web/src/spots/SpotList.test.tsx`, `e2e/search.spec.ts` |
+| C-LIST-15 | A count shows “n spots”, or “n of m spots” while filters are active, where m is always the number of all spots of the trip. | active | 07 | 09, 18, 72 | T-07-10, T-09-09, T-72-02, T-72-03 | `apps/web/src/pages/BoardPage.filtered.test.tsx`, `apps/web/src/spots/SpotList.test.tsx`, `e2e/cleanup.spec.ts`, `e2e/filtered-list.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-16 | Below 640 px the list is the *List* tab of the phone's bottom bar (C-APP-25): the toolbar and the cards full-screen with no map; at 640–1023 px the list column is narrower. | active | 15 | 38 | T-15-01, T-15-02, T-38-02 | `e2e/phone.spec.ts`, `e2e/responsive.spec.ts` |
 
 ### Live
@@ -719,7 +731,7 @@ Source: [core/live.md](./core/live.md)
 | C-LIVE-11 | The README documents the route, the reverse-proxy settings (no buffering, read timeout of at least 10 minutes) and the polling fallback. | active | 19 | — | — | — |
 | C-LIVE-12 | `useTripEvents(tripId)` opens one `EventSource` per open trip tab (board and schedule share it) and closes it on leave. | active | 19 | — | T-19-08 | `e2e/live.spec.ts` |
 | C-LIVE-13 | Every write sends an `X-Client-Id` header (random per tab) and the tab ignores events with its own client id, because it already shows its own change. | active | 19 | — | T-19-07 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts` |
-| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28 | T-19-07, T-19-08, T-19-09, T-28-15 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
+| C-LIVE-14 | Incoming events are batched (about 300 ms) into refetches of only the affected data (spot list, plan, members or trip, kinds, comment threads, images), and the map position, open dialogs, scroll and selection are kept. | active | 19 | 24, 28, 72 | T-19-07, T-19-08, T-19-09, T-28-15, T-72-01 | `apps/web/src/api/write.test.ts`, `apps/web/src/live/events.test.ts`, `e2e/filtered-list.spec.ts`, `e2e/kinds-admin.spec.ts`, `e2e/live.spec.ts` |
 | C-LIVE-15 | A spot whose panel is open with unsaved changes keeps the user's draft and shows a banner "Aiko changed this spot — reload their version / keep editing", while a panel without unsaved changes just updates. | active | 19 | — | T-19-10 | `e2e/live.spec.ts` |
 | C-LIVE-16 | A spot or entry deleted by someone else closes its open panel or dialog with an info toast "Deleted by Aiko". | active | 19 | — | T-19-11 | `e2e/live.spec.ts` |
 | C-LIVE-17 | If the stream fails 3 times in a row the client falls back to polling every 15 s and shows an error toast only if polling fails too. | active | 19 | — | T-19-12 | `e2e/live.spec.ts` |
