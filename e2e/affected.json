@@ -40,7 +40,8 @@
       "specs": [
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
-        "e2e/trip-updates.spec.ts"
+        "e2e/trip-updates.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts"
       ]
     },
     {
@@ -240,6 +241,7 @@
         "e2e/live.spec.ts",
         "e2e/spot-viewer.spec.ts",
         "e2e/a11y-photo-viewer.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts",
         "e2e/move-trip.spec.ts",
         "e2e/shared-plan.spec.ts"
       ],
@@ -279,6 +281,7 @@
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
         "e2e/a11y-schedule-add.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts",
         "e2e/move-trip.spec.ts",
         "e2e/shared-plan.spec.ts"
       ]
@@ -312,7 +315,8 @@
         "e2e/a11y-places.spec.ts",
         "e2e/responsive.spec.ts",
         "e2e/import.spec.ts",
-        "e2e/compress-photos.spec.ts"
+        "e2e/compress-photos.spec.ts",
+        "e2e/keep-unsaved-text.spec.ts"
       ]
     },
     {

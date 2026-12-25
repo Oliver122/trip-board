@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FieldError } from '../components/notice'
 import { Button } from '../components/ui/button'
+import { useConfirm } from '../components/ui/confirm'
 import { Dialog } from '../spots/Dialog'
 import { ColorPicker } from './ColorPicker'
 import { clearedVisitCount } from './dates'
@@ -37,6 +38,7 @@ export function EntryDialog({
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
+  const confirm = useConfirm()
   const titleId = useId()
   const startId = useId()
   const endId = useId()
@@ -74,6 +76,14 @@ export function EntryDialog({
     info: info || null,
     color,
   })
+  const changed =
+    title !== initial.title ||
+    startDate !== initial.startDate ||
+    endDate !== (initial.endDate ?? '') ||
+    startTime !== (initial.startTime ?? '') ||
+    endTime !== (initial.endTime ?? '') ||
+    info !== (initial.info ?? '') ||
+    color !== initial.color
   const errors = planEntryErrors(draft)
   const movedDays =
     mode === 'edit' && !errors.startDate
@@ -96,6 +106,28 @@ export function EntryDialog({
       ? t(type === 'bucket' ? 'schedule.newBucket' : 'schedule.newSingle')
       : t('schedule.editEntry', { title: initial.title || t('schedule.title') })
 
+  // Every way out of the dialog but *Save* and *Delete* (R-76-04).
+  async function requestClose() {
+    if (changed) {
+      const ok = await confirm({
+        title: t('confirm.discardTitle'),
+        message: t('board.discard'),
+        confirmLabel: t('confirm.discardAction'),
+        danger: true,
+      })
+      if (!ok) return
+    }
+    onClose()
+  }
+  useClickBeside((event) => {
+    if (changed) {
+      // The click only asks; it does not also open what it landed on.
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    void requestClose()
+  })
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (saving || Object.keys(errors).length > 0) return
@@ -103,7 +135,11 @@ export function EntryDialog({
   }
 
   return (
-    <Dialog title={heading} closeLabel={t('board.close')} onClose={onClose}>
+    <Dialog
+      title={heading}
+      closeLabel={t('board.close')}
+      onClose={() => void requestClose()}
+    >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         <div className="min-h-0 flex-1 space-y-3 overflow-auto overscroll-contain px-4 py-4">
           <label htmlFor={titleId} className="block">
@@ -256,7 +292,7 @@ export function EntryDialog({
                 <Button
                   variant="outline"
                   className="whitespace-nowrap"
-                  onClick={onClose}
+                  onClick={() => void requestClose()}
                 >
                   {t('schedule.cancel')}
                 </Button>
@@ -273,6 +309,45 @@ export function EntryDialog({
         </div>
       </form>
     </Dialog>
+  )
+}
+
+/**
+ * A click beside the only open dialog. The side panel has no backdrop: the list
+ * and the map next to it stay usable, so moving the map (a drag) is no click.
+ */
+function useClickBeside(onClick: (event: MouseEvent) => void) {
+  const onClickRef = useRef(onClick)
+  onClickRef.current = onClick
+  useEffect(() => {
+    let pressed: { x: number; y: number } | null = null
+    const onDown = (event: MouseEvent) => {
+      pressed = isBeside(event.target)
+        ? { x: event.clientX, y: event.clientY }
+        : null
+    }
+    const onUp = (event: MouseEvent) => {
+      const start = pressed
+      pressed = null
+      if (!start || !isBeside(event.target)) return
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
+      if (moved <= 5) onClickRef.current(event)
+    }
+    document.addEventListener('mousedown', onDown, true)
+    document.addEventListener('click', onUp, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown, true)
+      document.removeEventListener('click', onUp, true)
+    }
+  }, [])
+}
+
+/** Not in a dialog or a toast, and no second dialog is open on top. */
+function isBeside(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !target.closest('[role="dialog"], [data-testid="toast"]') &&
+    document.querySelectorAll('[role="dialog"]').length === 1
   )
 }
 

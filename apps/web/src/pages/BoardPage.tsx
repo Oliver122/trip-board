@@ -70,6 +70,7 @@ import { SpotPanel } from '../spots/SpotPanel'
 import { SpotVote } from '../spots/SpotVote'
 import { useSpotList } from '../spots/use-spot-list'
 import { onCommentsChanged } from '../comments/bus'
+import { commentEditChanged, dropCommentEdit } from '../comments/drafts'
 import { reportRefetchFailed } from '../live/bus'
 import { conflictOf, isAuth, isConflict, isInvalid } from '../api/http'
 import { getTrip } from '../trips/client'
@@ -340,20 +341,38 @@ export function BoardPage() {
     [draftPin, flyTo, hoverId, importFocus, mapSpots, placing, selectedId],
   )
 
-  function confirmDiscard(): Promise<boolean> {
-    return confirm({
+  // An edit nobody changed is not worth keeping once its spot is left.
+  const panelSpotId = panel?.spot?.id
+  useEffect(() => {
+    if (!panelSpotId) return
+    return () => {
+      if (!commentEditChanged(panelSpotId)) dropCommentEdit(panelSpotId)
+    }
+  }, [panelSpotId])
+
+  async function confirmDiscard(): Promise<boolean> {
+    const ok = await confirm({
       title: t('confirm.discardTitle'),
       message: t('board.discard'),
       confirmLabel: t('confirm.discardAction'),
       danger: true,
     })
+    if (ok && panelSpotId) dropCommentEdit(panelSpotId)
+    return ok
+  }
+
+  function hasUnsaved(open: Panel): boolean {
+    return (
+      !draftsEqual(open.draft, open.baseline) ||
+      commentEditChanged(open.spot?.id)
+    )
   }
 
   // Phone: leave the panel for the map and fly to the spot's pin (R-38-02).
   async function showOnMap() {
     const spot = panel?.spot
     if (!panel || !spot) return
-    if (!draftsEqual(panel.draft, panel.baseline)) {
+    if (hasUnsaved(panel)) {
       if (!(await confirmDiscard())) return
     }
     setPanel(null)
@@ -368,7 +387,7 @@ export function BoardPage() {
 
   async function requestClose() {
     if (!panel) return
-    if (!draftsEqual(panel.draft, panel.baseline)) {
+    if (hasUnsaved(panel)) {
       if (!(await confirmDiscard())) return
     }
     setPanel(null)
@@ -382,6 +401,7 @@ export function BoardPage() {
       draft: panel.draft,
       baseline: panel.baseline,
       saving,
+      commentEdited: commentEditChanged(panel.spot?.id),
     })
     if (decision === 'ignore') return false
     return decision === 'switch' || (await confirmDiscard())
@@ -988,7 +1008,11 @@ export function BoardPage() {
       <Button
         data-testid="add-new"
         className="pointer-events-auto absolute bottom-12 left-4 z-10 shadow-panel"
-        onClick={openAdd}
+        onClick={() => {
+          void mayLeavePanel().then((ok) => {
+            if (ok) openAdd()
+          })
+        }}
       >
         <Plus aria-hidden="true" className="size-4" />
         {t('board.addNew')}
