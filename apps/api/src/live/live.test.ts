@@ -1,3 +1,5 @@
+import { request } from 'node:http'
+import pg from 'pg'
 import { activity } from '../activity/record.js'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
@@ -256,6 +258,60 @@ describe('live events', () => {
     expect(blind.statusCode).toBe(200)
     expect(blind.json().title).toBe('Sven edit')
   })
+
+  it('T-71-05 a client that leaves during the access check keeps no stream', async () => {
+    const owner = await login('100000000000000171')
+    const tripId = await createTrip(owner.cookie)
+    // Its own connection: the waiting checks fill the pool.
+    const locker = new pg.Client({ connectionString: db.url })
+    await locker.connect()
+    try {
+      // The access check reads trip_members, so it waits for this lock.
+      await locker.query('BEGIN')
+      await locker.query('LOCK TABLE trip_members IN ACCESS EXCLUSIVE MODE')
+      const before = await connections()
+      const clients = Array.from({ length: 5 }, () => {
+        const client = request(`${base}/trips/${tripId}/events`, {
+          agent: false,
+          headers: { cookie: owner.cookie },
+        })
+        client.on('error', () => undefined)
+        client.end()
+        return client
+      })
+      await expect.poll(connections).toBe(before + 5)
+      await expect.poll(() => waitingChecks(locker)).toBeGreaterThan(0)
+      for (const client of clients) client.destroy()
+      await expect.poll(connections).toBe(before)
+    } finally {
+      await locker.end()
+    }
+
+    const stream = await fetch(`${base}/trips/${tripId}/events`, {
+      headers: { cookie: owner.cookie },
+    })
+    expect(stream.status).toBe(200)
+    expect(app.tripHub.openCount()).toBe(1)
+    await stream.body?.cancel()
+    await expect.poll(() => app.tripHub.openCount()).toBe(0)
+  })
+
+  function connections() {
+    return new Promise<number>((resolve, reject) => {
+      app.server.getConnections((error, count) =>
+        error ? reject(error) : resolve(count),
+      )
+    })
+  }
+
+  async function waitingChecks(client: pg.Client) {
+    const result = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'
+         AND query LIKE '%LEFT JOIN trip_members%'`,
+    )
+    return result.rows[0]!.count
+  }
 
   async function login(discordId: string) {
     const response = await app.inject({
