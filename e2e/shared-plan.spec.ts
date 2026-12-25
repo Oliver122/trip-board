@@ -95,6 +95,11 @@ test('T-85-03 a signed-out phone reads the schedule until the owner turns the li
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   expect(copied).toMatch(/\/shared\/[A-Za-z0-9_-]{32}$/)
   await shot(page, 'read-only-link-1280')
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect(dialog.getByTestId('share-link-url')).toBeVisible()
+  await shot(page, 'read-only-link-768')
+  await expectNoSeriousViolations(page, 'dialog at 768 px')
+  await page.setViewportSize({ width: 1280, height: 800 })
 
   const guest = await browser.newContext({ locale: 'en-US', viewport: phone })
   const reader = await guest.newPage()
