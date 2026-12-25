@@ -27,7 +27,7 @@ jobs:
       image: ${{ steps.plan.outputs.image }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v7
@@ -53,7 +53,7 @@ jobs:
     outputs:
       verified: ${{ steps.verify.outputs.verified }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -91,7 +91,7 @@ jobs:
       AUTH_SECRET: ci-auth-secret-value
       REQUIRE_DB: '1'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -101,7 +101,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - run: pnpm db:migrate
       - run: pnpm db:check
       - run: pnpm lint
@@ -154,7 +154,7 @@ jobs:
       S3_ACCESS_KEY: tripboard
       S3_SECRET_KEY: tripboard-secret
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -241,7 +241,7 @@ jobs:
       AUTH_SECRET: ci-auth-secret-value
       REQUIRE_DB: '1'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -317,7 +317,7 @@ jobs:
     needs: [plan, pr-verified, e2e]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -360,7 +360,7 @@ jobs:
       # Pull requests build the merge commit; nothing is pushed from there.
       IMAGE_TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Hash the Compose file and take the date
         id: compose
@@ -491,7 +491,7 @@ jobs:
     needs: [plan, pr-verified, static, image, build, e2e, e2e-report]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Require every check to succeed
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -547,7 +547,7 @@ jobs:
       S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Write the server .env
         run: bash scripts/write-deploy-env.sh
       - name: Deploy

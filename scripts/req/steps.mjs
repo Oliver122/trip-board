@@ -51,7 +51,7 @@ const gh = (exec, cwd, args) => {
 export const openPrs = (exec, cwd) =>
   gh(exec, cwd, [
     ...['--state', 'open', '--json'],
-    'number,title,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,statusCheckRollup',
+    'number,title,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,statusCheckRollup,author,createdAt',
   ])
 
 // Merged pull requests, without checks.
@@ -73,6 +73,19 @@ export function ciOf(pr) {
   if (state === 'SUCCESS') return 'green'
   return !state || state === 'PENDING' ? 'pending' : 'red'
 }
+
+// Dependabot's open pull requests, which no step owns and the merge queue
+// leaves out (step 80): a person merges them.
+export const updatesOf = (open, now) =>
+  open
+    .filter((pr) => pr.author?.login === 'app/dependabot')
+    .sort((a, b) => a.number - b.number)
+    .map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      days: Math.floor((now - Date.parse(pr.createdAt)) / 86_400_000),
+      ci: ciOf(pr),
+    }))
 
 // The changes git sees in a folder: tracked files that differ, and untracked
 // files that are not ignored. Throws when git cannot say.

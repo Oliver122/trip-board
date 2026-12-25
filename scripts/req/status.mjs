@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Shows every open step and task and what needs the user (step 66). Changes
-// nothing, not even with `git fetch`: it shows what the last fetch left.
+// Shows every open step and task and what needs the user (step 66), and the
+// open Dependabot pull requests (step 80). Changes nothing, not even with
+// `git fetch`: it shows what the last fetch left.
 //
 //   pnpm req:status           -> a table, rows that need you first
 //   pnpm req:status --json    -> the same data as JSON
@@ -22,6 +23,7 @@ import {
   table,
   titleOf,
   unpushed,
+  updatesOf,
 } from './steps.mjs'
 import { stepOf, terminalsIn, worktrees } from './worktrees.mjs'
 
@@ -41,6 +43,7 @@ export function collect({
   exec = run,
   env = process.env,
   home = os.homedir(),
+  now = Date.now(),
 }) {
   const wts = worktrees(cwd, exec)
   const main = wts[0].dir
@@ -123,6 +126,7 @@ export function collect({
     rows,
     candidate: state?.candidate ?? null,
     notices: strayNotices(state, open, rows),
+    updates: open && updatesOf(open, now),
     cleanable,
     notes,
   }
@@ -172,7 +176,8 @@ function strayNotices(state, open, rows) {
 
 const show = (v) => v ?? '-'
 
-export function text({ rows, candidate, notices, cleanable, notes }) {
+export function text(data) {
+  const { rows, candidate, notices, updates, cleanable, notes } = data
   const out = []
   if (rows.length === 0) out.push('No open steps or tasks.')
   else
@@ -201,6 +206,14 @@ export function text({ rows, candidate, notices, cleanable, notes }) {
     )
   for (const n of notices)
     out.push(`Notice (${String(n.at).slice(0, 10)}): ${n.title}`)
+  if (updates?.length > 0)
+    out.push(
+      '',
+      table(
+        ['DEPENDABOT', 'TITLE', 'DAYS', 'CI'],
+        updates.map((u) => [`#${u.number}`, u.title, u.days, u.ci]),
+      ),
+    )
   if (cleanable !== null)
     out.push('', `${cleanable} merged worktrees can go: pnpm req:clean`)
   for (const note of notes) out.push(`? ${note}`)
