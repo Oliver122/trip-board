@@ -189,6 +189,11 @@
       "specs": ["e2e/members.spec.ts", "e2e/members-dialog.spec.ts"]
     },
     {
+      "paths": ["apps/web/src/offline/**", "apps/web/app-files.ts"],
+      "specs": ["e2e/pwa.spec.ts"],
+      "note": "The start without a connection, on the production build"
+    },
+    {
       "paths": ["apps/web/src/pages/**"],
       "specs": [
         "e2e/filtered-list.spec.ts",

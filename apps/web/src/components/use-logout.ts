@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isAuth, request } from '../api/http'
+import { forgetAll } from '../offline/saved'
 import type { ToastMessage } from './Toast'
 
 /**
@@ -22,6 +23,7 @@ export function useLogout() {
         return
       }
     }
+    await forgetAll()
     window.location.assign('/login')
   }
 
