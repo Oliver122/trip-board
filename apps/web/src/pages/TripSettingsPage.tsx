@@ -2,6 +2,7 @@ import { tripSchema, type Trip } from '@tripboard/shared'
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -21,6 +22,7 @@ import { phoneQuery, useMediaQuery } from '../lib/media'
 import { KindsSection } from '../kinds/KindsSection'
 import { updateTrip } from '../trips/client'
 import { DeleteTripDialog } from '../trips/DeleteTripDialog'
+import { MoveTripDialog } from '../trips/MoveTripDialog'
 import { fieldMessage } from '../trips/fields'
 import { dateRange, roleName } from '../trips/TripCard'
 import { useTripData } from '../trips/trip-context'
@@ -32,6 +34,8 @@ export function TripSettingsPage() {
   const navigate = useNavigate()
   const { trip, setTrip } = useTripData()
   const [confirming, setConfirming] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const closeMove = useCallback(() => setMoving(false), [])
   const closeDelete = useCallback(() => setConfirming(false), [])
   const showKinds = trip.role === 'admin' || trip.role === 'owner'
   useKindsAnchor(showKinds)
@@ -56,6 +60,7 @@ export function TripSettingsPage() {
         onUpdated={setTrip}
         onUnauthorized={reload}
         onDelete={() => setConfirming(true)}
+        onMove={() => setMoving(true)}
         kinds={
           showKinds ? (
             phone ? (
@@ -68,6 +73,9 @@ export function TripSettingsPage() {
           ) : null
         }
       />
+      {moving && trip.startDate ? (
+        <MoveTripDialog onClose={closeMove} onUnauthorized={reload} />
+      ) : null}
       <DeleteTripDialog
         trip={confirming ? trip : null}
         onClose={closeDelete}
@@ -123,6 +131,7 @@ function SettingsForm({
   onUpdated,
   onUnauthorized,
   onDelete,
+  onMove,
   kinds,
 }: {
   phone: boolean
@@ -130,6 +139,7 @@ function SettingsForm({
   onUpdated: (trip: Trip) => void
   onUnauthorized: () => void
   onDelete: () => void
+  onMove: () => void
   kinds: ReactNode
 }) {
   const { t, i18n } = useTranslation()
@@ -154,6 +164,17 @@ function SettingsForm({
     setEnd(trip.endDate ?? '')
     // A live trip refresh must not wipe a settings form that is already open.
   }, [trip.id])
+
+  // A moved trip (R-81-05) takes the dates nobody edited along, so a later
+  // Save does not put the old ones back.
+  const saved = useRef({ start: trip.startDate ?? '', end: trip.endDate ?? '' })
+  useEffect(() => {
+    const before = saved.current
+    const next = { start: trip.startDate ?? '', end: trip.endDate ?? '' }
+    saved.current = next
+    setStart((value) => (value === before.start ? next.start : value))
+    setEnd((value) => (value === before.end ? next.end : value))
+  }, [trip.startDate, trip.endDate])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -287,6 +308,11 @@ function SettingsForm({
             {t('trips.save')}
           </Button>
         </form>
+      ) : null}
+      {canEdit && trip.startDate ? (
+        <Button variant="outline" className="mt-4" onClick={onMove}>
+          {t('trips.move.open')}
+        </Button>
       ) : null}
       {conflict ? (
         <ConflictDialog

@@ -18,7 +18,7 @@ describe.skipIf(!hasDb)('migrated schema', () => {
     migrated = await createTestDatabase()
     reference = await createTestDatabase({ migrate: false })
     await runPsqlFile(
-      reference.url,
+      reference.ownerUrl,
       join(repoRoot, 'docs', 'database', 'schema.sql'),
     )
   }, 60_000)
@@ -32,15 +32,19 @@ describe.skipIf(!hasDb)('migrated schema', () => {
 
   // T-01-02
   it('matches docs/database/schema.sql', async () => {
-    const migratedDump = normalizeSchemaDump(await dumpSchema(migrated.url))
-    const referenceDump = normalizeSchemaDump(await dumpSchema(reference.url))
+    const migratedDump = normalizeSchemaDump(
+      await dumpSchema(migrated.ownerUrl),
+    )
+    const referenceDump = normalizeSchemaDump(
+      await dumpSchema(reference.ownerUrl),
+    )
     expect(firstDiff(migratedDump, referenceDump)).toBeNull()
     expect(migratedDump).toBe(referenceDump)
   })
 
   // T-01-01; checks.sql also holds the T-24-01 (spot_comments constraints), T-24-18 (spot_comment_reads cascade and trip match), T-60-19 (notify columns, trip_updates, notification_sends cascades) and T-87-04 (image_uploads) checks
   it('passes checks.sql', async () => {
-    await expect(runChecks(migrated.url)).resolves.toBeUndefined()
+    await expect(runChecks(migrated.ownerUrl)).resolves.toBeUndefined()
     expect(expectedCheckCount).toBe(119)
   })
 

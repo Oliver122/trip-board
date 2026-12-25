@@ -141,7 +141,7 @@ chmod 0644 "$stage/compose.yaml"
 # .env is read by `docker compose --env-file`, which also takes COMPOSE_FILE, DOCKER_HOST and
 # similar keys. Only these keys are allowed, each as one line with a plainly quoted value.
 allowed=" WEB_ORIGIN DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET AUTH_SECRET POSTGRES_PASSWORD
- MINIO_ROOT_PASSWORD GHCR_READ_TOKEN ADMIN_DISCORD_IDS ADMIN_DISCORD_WEBHOOK_URL
+ API_DB_PASSWORD MINIO_ROOT_PASSWORD GHCR_READ_TOKEN ADMIN_DISCORD_IDS ADMIN_DISCORD_WEBHOOK_URL
  NOMINATIM_BASE_URL NOMINATIM_USER_AGENT COMMONS_BASE_URL
  S3_ENDPOINT S3_BUCKET S3_REGION S3_ACCESS_KEY S3_SECRET_KEY DISCORD_BOT_TOKEN "
 allowed=${allowed//$'\n'/}
@@ -149,6 +149,7 @@ single="^([A-Z0-9_]+)='[^']*'$"
 double='^([A-Z0-9_]+)="([^"\\$]|\\.)*"$'
 plain='^([A-Z0-9_]+)=[A-Za-z0-9_./:@%+,~-]*$'
 token=
+has_api_password=0
 step=check-env
 while IFS= read -r line || [[ -n $line ]]; do
   if [[ -z $line || $line == \#* ]]; then
@@ -162,6 +163,9 @@ while IFS= read -r line || [[ -n $line ]]; do
   if [[ $allowed != *" $key "* ]]; then
     refuse "key '$(safe "$key")' is not allowed in .env."
   fi
+  if [[ $key == API_DB_PASSWORD && ! $line =~ ^API_DB_PASSWORD=(\'\'|\"\")?$ ]]; then
+    has_api_password=1
+  fi
   if [[ $key == GHCR_READ_TOKEN ]]; then
     token=${line#*=}
     case $token in
@@ -172,6 +176,10 @@ while IFS= read -r line || [[ -n $line ]]; do
 done <"$stage/.env"
 if [[ -z $token ]]; then
   refuse "GHCR_READ_TOKEN is missing in .env."
+fi
+# R-79-05: only a compose.yaml that uses it needs it, so an older commit can still be deployed.
+if [[ $has_api_password == 0 ]] && grep -q API_DB_PASSWORD "$stage/compose.yaml"; then
+  refuse "API_DB_PASSWORD is missing in .env."
 fi
 
 printf 'IMAGE_TAG=%s\n' "$sha" >"$stage/IMAGE_TAG"

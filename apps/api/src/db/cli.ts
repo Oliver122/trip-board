@@ -2,6 +2,7 @@ import { config as loadDotenv } from 'dotenv'
 import { resolve } from 'node:path'
 import { loadConfig } from '../config.js'
 import { createPool } from '../db.js'
+import { apiRole, setUpApiRole } from './api-role.js'
 import { expectedCheckCount, runChecks } from './checks.js'
 import { applyMigrations } from './migrate.js'
 import { createTestDatabase } from './test-db.js'
@@ -20,6 +21,13 @@ try {
   if (command === 'migrate') {
     await applyMigrations(pool)
     console.log('Migrations applied.')
+    // R-79-02: set by deploy/compose.yaml. Without it (local development) the
+    // API keeps the owner's login.
+    const password = process.env.API_DB_PASSWORD
+    if (password) {
+      await setUpApiRole(pool, password)
+      console.log(`Rights of ${apiRole} set.`)
+    }
   } else if (command === 'seed') {
     await applyMigrations(pool)
     await seedDatabase(pool, { storage: createS3Storage(config) })
@@ -30,7 +38,7 @@ try {
   } else if (command === 'check') {
     const scratch = await createTestDatabase()
     try {
-      await runChecks(scratch.url)
+      await runChecks(scratch.ownerUrl)
       console.log(`${expectedCheckCount} schema checks passed.`)
     } finally {
       await scratch.drop()

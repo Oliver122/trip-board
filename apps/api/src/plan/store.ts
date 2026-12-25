@@ -1,4 +1,5 @@
 import {
+  daysBetween,
   planEntryErrors,
   planEntrySchema,
   planEntryUpdateSchema,
@@ -23,6 +24,7 @@ import { latestEditor, stampAgrees, type Editor } from '../live/conflict.js'
 import { withTransaction } from '../db/transaction.js'
 import { isCheckViolation } from '../http/validate.js'
 import { requireTripRole } from '../trips/roles.js'
+import { datedVisits, putShiftedVisits } from './shift-visits.js'
 
 type Queryable = Pool | PoolClient
 
@@ -228,6 +230,10 @@ export async function updatePlanEntry(
         )
         cleared = counted.rows[0]?.n ?? 0
       }
+      // R-81-03: the visits follow the start date
+      const days = daysBetween(current.start_date, merged.draft.startDate)
+      const moving =
+        patch.moveVisits && days !== 0 ? await datedVisits(tx, { entryId }) : []
       await tx.query(
         `
         UPDATE plan_entries
@@ -255,6 +261,7 @@ export async function updatePlanEntry(
           merged.draft.color,
         ],
       )
+      if (moving.length > 0) cleared = await putShiftedVisits(tx, moving, days)
       await activity.record(tx, {
         actor: userId,
         trip: locked.tripId,

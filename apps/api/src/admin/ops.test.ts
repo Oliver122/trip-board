@@ -41,7 +41,7 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   })
 
   beforeEach(async () => {
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM ops_counters;
       DELETE FROM job_runs;
       DELETE FROM admin_audit_log;
@@ -147,12 +147,14 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   it('T-45-11 answers 200 with result error when the job fails', async () => {
     const admin = await login('100000000000000412')
     // The blobs task reads blob_deletions first, so a missing table rejects it.
-    await db.pool.query('ALTER TABLE blob_deletions RENAME TO blob_deletions_x')
+    await db.owner.query(
+      'ALTER TABLE blob_deletions RENAME TO blob_deletions_x',
+    )
     let response: LightMyRequestResponse
     try {
       response = await post('/admin/ops/jobs/blobs/run', admin.cookie)
     } finally {
-      await db.pool.query(
+      await db.owner.query(
         'ALTER TABLE blob_deletions_x RENAME TO blob_deletions',
       )
     }

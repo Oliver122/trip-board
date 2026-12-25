@@ -304,7 +304,7 @@ describe('spot kinds', () => {
     ).toBe(404)
 
     // A failing move rolls everything back: the kind and its links stay.
-    await db.pool.query(`
+    await db.owner.query(`
       CREATE FUNCTION fail_move() RETURNS trigger LANGUAGE plpgsql AS
         $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
       CREATE TRIGGER fail_move BEFORE INSERT ON spot_kind_links
@@ -314,7 +314,7 @@ describe('spot kinds', () => {
       const failed = await deleteKind(admin.cookie, tripId, food.id, maybe.id)
       expect(failed.statusCode).toBe(500)
     } finally {
-      await db.pool.query(
+      await db.owner.query(
         'DROP TRIGGER fail_move ON spot_kind_links; DROP FUNCTION fail_move()',
       )
     }
