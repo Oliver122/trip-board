@@ -1,5 +1,6 @@
 # R-50-02: monthly updates for base images, the Compose file, actions and npm,
-# one pull request per area, into dev (R-65-07).
+# into dev (R-65-07). One pull request per area; npm has two, so that a major
+# version never holds up the small updates (R-80-01).
 version: 2
 updates:
   - package-ecosystem: docker
@@ -37,5 +38,15 @@ updates:
     schedule:
       interval: monthly
     groups:
-      npm:
+      npm-small:
         patterns: ['*']
+        update-types: ['minor', 'patch']
+      npm-major:
+        patterns: ['*']
+        update-types: ['major']
+    ignore:
+      # typescript-eslint does not support TypeScript 7, so lint cannot run
+      # with it. Remove this exception when the peer dependency `typescript`
+      # of typescript-eslint allows version 7 (R-80-02).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
