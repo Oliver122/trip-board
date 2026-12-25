@@ -1,4 +1,4 @@
-import { outsideVisitMessage } from '@tripboard/shared'
+import { outsideVisitMessage, type PlanEntryUpdate } from '@tripboard/shared'
 import type { LightMyRequestResponse } from 'fastify'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -415,6 +415,106 @@ describe('plan', () => {
     expect(events.rows).toEqual([
       { action: 'plan.update', plan: 'Tokyo 12–16 Apr' },
     ])
+  })
+
+  it('T-81-03 moves dated visits with the entry only with moveVisits', async () => {
+    const owner = await login('100000000000001052')
+    const tripId = await createTrip(owner.cookie)
+    const spotId = await createSpot(owner.cookie, tripId, tokyo)
+    const bucket = await entryId(
+      postEntry(owner.cookie, tripId, {
+        type: 'bucket',
+        title: 'Tokyo',
+        startDate: '2026-04-12',
+        endDate: '2026-04-16',
+      }),
+    )
+    for (const visit of [
+      { visitDate: '2026-04-13', visitTime: '09:30' },
+      { visitDate: '2026-04-16' },
+      {},
+    ]) {
+      const link = await postLink(owner.cookie, bucket, { spotId, ...visit })
+      expect(link.statusCode).toBe(201)
+    }
+    const move = async (payload: object) => {
+      const response = await patchEntry(owner.cookie, bucket, payload)
+      expect(response.statusCode).toBe(200)
+      const entry = response.json() as PlanEntryUpdate
+      return {
+        cleared: entry.clearedVisitDates,
+        visits: entry.spots.map((visit) => [visit.visitDate, visit.visitTime]),
+      }
+    }
+
+    const invalid = await patchEntry(owner.cookie, bucket, {
+      startDate: '2026-04-13',
+      moveVisits: 'yes',
+    })
+    expect(invalid.statusCode).toBe(400)
+    expect(invalid.json().fields).toEqual({ moveVisits: 'invalid' })
+
+    expect(
+      await move({
+        startDate: '2026-04-19',
+        endDate: '2026-04-23',
+        moveVisits: true,
+      }),
+    ).toEqual({
+      cleared: 0,
+      visits: [
+        ['2026-04-20', '09:30'],
+        ['2026-04-23', null],
+        [null, null],
+      ],
+    })
+    // One day earlier and shorter: the last visit would be on the 22nd.
+    expect(
+      await move({
+        startDate: '2026-04-18',
+        endDate: '2026-04-20',
+        moveVisits: true,
+      }),
+    ).toEqual({
+      cleared: 1,
+      visits: [
+        ['2026-04-19', '09:30'],
+        [null, null],
+        [null, null],
+      ],
+    })
+    expect(
+      await move({ startDate: '2026-04-25', endDate: '2026-04-29' }),
+    ).toEqual({
+      cleared: 1,
+      visits: [
+        [null, null],
+        [null, null],
+        [null, null],
+      ],
+    })
+
+    const single = await entryId(
+      postEntry(owner.cookie, tripId, {
+        type: 'single',
+        title: 'Dinner',
+        date: '2026-04-14',
+      }),
+    )
+    await postLink(owner.cookie, single, {
+      spotId,
+      visitDate: '2026-04-14',
+      visitTime: '19:00',
+    })
+    const moved = await patchEntry(owner.cookie, single, {
+      date: '2026-04-21',
+      moveVisits: true,
+    })
+    expect(moved.json()).toMatchObject({
+      startDate: '2026-04-21',
+      clearedVisitDates: 0,
+      spots: [{ visitDate: '2026-04-21', visitTime: '19:00' }],
+    })
   })
 
   it('T-64-06 stores, patches and validates the entry colour', async () => {

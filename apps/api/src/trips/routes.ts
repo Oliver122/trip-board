@@ -1,6 +1,7 @@
 import {
   createTripSchema,
   patchTripSchema,
+  shiftTripSchema,
   tripListSchema,
 } from '@tripboard/shared'
 import type { FastifyInstance, FastifyReply } from 'fastify'
@@ -10,6 +11,7 @@ import type { AppConfig } from '../config.js'
 import { readExpected } from '../live/conflict.js'
 import { invalidExpected } from '../live/routes.js'
 import { requireTripRole } from './roles.js'
+import { shiftTrip } from './shift.js'
 import {
   createTrip,
   deleteTrip,
@@ -103,6 +105,29 @@ export function registerTripRoutes(
       user.id,
       params.id,
       input,
+      expected.at,
+    )
+    if (!result.ok) return tripFailure(reply, result)
+    return result.trip
+  })
+
+  app.post('/trips/:id/shift', async (request, reply) => {
+    const user = await requireUser(request, reply, pool, now(), secure)
+    if (!user) return
+    if (!originAllowed(request, config)) {
+      return sendError(reply, 403, 'forbidden_origin')
+    }
+    const params = parseParams(idParams, request.params, reply)
+    if (!params) return
+    const input = parseBody(shiftTripSchema, request.body, reply, knownMessages)
+    if (!input) return
+    const expected = readExpected(request)
+    if (!expected.ok) return invalidExpected(reply)
+    const result = await shiftTrip(
+      pool,
+      user.id,
+      params.id,
+      input.days,
       expected.at,
     )
     if (!result.ok) return tripFailure(reply, result)

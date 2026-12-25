@@ -93,3 +93,81 @@ describe('entry dialog colour', () => {
     expect(saved.map((draft) => draft.color)).toEqual([6, null])
   })
 })
+
+describe('entry dialog visits', () => {
+  beforeEach(async () => {
+    cleanup()
+    await i18n.changeLanguage('en')
+  })
+
+  const saved: [string, boolean][] = []
+
+  function renderBucket(visits: { visitDate: string | null }[]) {
+    saved.length = 0
+    render(
+      <EntryDialog
+        mode="edit"
+        type="bucket"
+        initial={{
+          type: 'bucket',
+          title: 'Tokyo',
+          startDate: '2026-04-12',
+          endDate: '2026-04-16',
+          startTime: null,
+          endTime: null,
+          info: null,
+          color: null,
+        }}
+        visits={visits}
+        saving={false}
+        onClose={() => undefined}
+        onSave={(draft, moveVisits) =>
+          saved.push([draft.startDate, moveVisits])
+        }
+      />,
+    )
+  }
+  const setDate = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const box = () =>
+    screen.queryByRole('checkbox', { name: 'Move visits along' })
+  const save = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  it('T-81-04 moves visits along by default and warns only for the rest', () => {
+    renderBucket([
+      { visitDate: '2026-04-12' },
+      { visitDate: '2026-04-16' },
+      { visitDate: null },
+    ])
+    expect(box()).toBeNull()
+    setDate('End date', '2026-04-22')
+    expect(box()).toBeNull()
+
+    setDate('Start date', '2026-04-19')
+    expect(box()).toBeChecked()
+    expect(screen.getByTestId('clear-warning')).toHaveTextContent(
+      '1 visit date will be cleared',
+    )
+    setDate('End date', '2026-04-23')
+    expect(screen.queryByTestId('clear-warning')).toBeNull()
+    save()
+    fireEvent.click(box()!)
+    expect(screen.getByTestId('clear-warning')).toHaveTextContent(
+      '2 visit dates will be cleared',
+    )
+    save()
+    expect(saved).toEqual([
+      ['2026-04-19', true],
+      ['2026-04-19', false],
+    ])
+  })
+
+  it('T-81-04 offers nothing without a dated visit', () => {
+    renderBucket([{ visitDate: null }])
+    setDate('Start date', '2026-04-13')
+    expect(box()).toBeNull()
+    save()
+    expect(saved).toEqual([['2026-04-13', false]])
+  })
+})
