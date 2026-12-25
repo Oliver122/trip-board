@@ -45,6 +45,7 @@ const secrets = {
   DISCORD_CLIENT_SECRET: 'sekret-discord-8f3a',
   AUTH_SECRET: 'sekret-auth-91cc',
   POSTGRES_PASSWORD: 'sekret-pg-12ab',
+  API_DB_PASSWORD: 'sekret-api-34cd',
   MINIO_ROOT_PASSWORD: 'sekret-minio-77de',
   GHCR_READ_TOKEN: 'ghp_sekretToken0123',
 }
