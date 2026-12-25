@@ -21,7 +21,11 @@
 | T-77-05 | manual | manual/ci | **Open:** import into Google, Apple and Outlook calendars |
 
 ## Failures
-None.
+None on the laptop. The first CI run of pull request #88 (run 51712014033) failed in one existing browser test:
+
+- T-15-06 (`e2e/responsive.spec.ts`): `expect(pdfPlainText(pdf)).toContain('<img src=x onerror=alert(1)>')`. The test decoded the PDF's bytes itself and only knew the old Helvetica encoding. It now reads the text with `unpdf`, as the API tests do; the assertion is unchanged. CI has to prove it in the next run.
+
+The same run passed T-77-03: 500-spot PDF 200 in 0.42 s, api not restarted, memory peak 200 MB of 384 MB.
 
 ## Global DoD (G-1..G-10)
 - G-1: CI (the run of the pull request)
