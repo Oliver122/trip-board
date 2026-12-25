@@ -1,4 +1,5 @@
 import {
+  defaultSpotListQuery,
   googleMapsUrlIn,
   normalizeSpotLink,
   parseSpotListQuery,
@@ -109,7 +110,9 @@ export function BoardPage() {
     updateSpots,
     notices,
     dismissNotice,
+    savedAt,
   } = useTripData()
+  const offline = savedAt != null
   const [params, setRawParams] = useSearchParams()
   const { phone, view, setView } = usePhoneView()
   // List filters rebuild the query string; the phone's ?view must survive it.
@@ -286,7 +289,7 @@ export function BoardPage() {
   }, [searchDraft])
 
   useEffect(() => {
-    if (!id) return
+    if (!id || offline) return
     const controller = new AbortController()
     void listPlan(id, controller.signal)
       .then(setEntries)
@@ -295,12 +298,14 @@ export function BoardPage() {
         if (isAuth(error)) reload()
       })
     return () => controller.abort()
-  }, [id, reload, setEntries])
+  }, [id, offline, reload, setEntries])
 
   const tripId = id ?? trip.id
+  // Filters run on the server; the saved copy always shows every spot.
+  const listQuery = offline ? defaultSpotListQuery : query
   const list = useSpotList({
     tripId,
-    query,
+    query: listQuery,
     allSpots,
     revision: spotsRevision,
     onAuthError: reload,
@@ -1008,7 +1013,8 @@ export function BoardPage() {
           pending={list.pending}
           onRetry={list.refetch}
           bounds={bounds}
-          query={query}
+          query={listQuery}
+          offline={offline}
           members={trip.members}
           entries={entries ?? []}
           searchDraft={searchDraft}
@@ -1037,7 +1043,9 @@ export function BoardPage() {
           onDraft={changeDraft}
           onLinkPlace={fillFromLink}
           linkUnplaced={Boolean(panel.unplaced) && panel.draft.lat == null}
-          onShowOnMap={phone && panel.spot ? () => void showOnMap() : undefined}
+          onShowOnMap={
+            phone && panel.spot && !offline ? () => void showOnMap() : undefined
+          }
           onPickOnMap={phone ? () => setPicking(true) : undefined}
           onClose={() => void requestClose()}
           onSubmit={() => {
@@ -1069,7 +1077,7 @@ export function BoardPage() {
           onToast={(message) => setToast(message)}
           focusDiscussion={panel.focusDiscussion}
           vote={
-            panel.spot ? (
+            panel.spot && !offline ? (
               <SpotVote
                 spot={panel.spot}
                 voterIds={panel.voterIds ?? []}

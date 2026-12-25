@@ -135,10 +135,15 @@ let requests: {
   fail: () => Promise<void>
 }[] = []
 
-function open(search: string) {
+function open(search: string, savedAt: number | null = null) {
   render(
     <MemoryRouter initialEntries={[`/trips/t1${search}`]}>
-      <TripProvider trip={trip} spots={all} total={all.length}>
+      <TripProvider
+        trip={trip}
+        spots={all}
+        total={all.length}
+        savedAt={savedAt}
+      >
         <Routes>
           <Route path="/trips/:id" element={<BoardPage />} />
         </Routes>
@@ -273,6 +278,15 @@ describe('the filtered board list', () => {
     await requests[1]!.answer([cave])
     expect(screen.queryByRole('alert')).toBeNull()
     expect(titles()).toEqual(['Cave'])
+  })
+
+  it('T-84-01 a filtered link lists every spot of a trip saved on the device', () => {
+    open('?q=cave&sort=title', Date.now())
+    expect(titles()).toEqual(['Beach', 'Cave', 'Tower'])
+    expect(screen.getByTestId('spot-count')).toHaveTextContent('3 spots')
+    expect(screen.queryByLabelText('stub-search')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(requests).toHaveLength(0)
   })
 
   it('sends the request again when a filtered link failed on first load', async () => {

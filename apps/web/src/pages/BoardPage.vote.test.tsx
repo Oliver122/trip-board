@@ -134,6 +134,13 @@ describe('voting in the spot panel', () => {
     vi.resetAllMocks()
   })
 
+  it('T-84-01 a trip saved on the device shows no vote button', async () => {
+    data.value.savedAt = Date.now()
+    render(board())
+    expect(await screen.findByLabelText('Title')).toHaveValue(spot.title)
+    expect(screen.queryByRole('button', { name: 'I want to go' })).toBeNull()
+  })
+
   it('T-83-05 a vote shows at once and goes back with a toast when saving fails', async () => {
     await openPanel()
     expect(button()).toHaveAttribute('aria-pressed', 'false')
