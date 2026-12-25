@@ -60,7 +60,7 @@ async function transact<T>(
 }
 
 /** Keeps the signed-in user; another user first loses everything saved (R-84-06). */
-export function saveUser(user: MeResponse): Promise<void> {
+function saveUser(user: MeResponse): Promise<void> {
   return transact('readwrite', async (users, trips) => {
     const previous = await result<MeResponse | undefined>(users.get(userKey))
     if (previous?.id !== user.id) await result(trips.clear())
@@ -68,7 +68,7 @@ export function saveUser(user: MeResponse): Promise<void> {
   })
 }
 
-export async function readUser(): Promise<MeResponse | null> {
+async function readUser(): Promise<MeResponse | null> {
   const raw = await transact('readonly', (users) => result(users.get(userKey)))
   const parsed = meResponseSchema.safeParse(raw)
   // Avatars come from Discord, so without a connection the initial shows.
@@ -80,7 +80,7 @@ export async function readUser(): Promise<MeResponse | null> {
  * user who is not the saved one: a save still running at logout must not
  * bring the trip back.
  */
-export function saveTrip(userId: string, copy: TripCopy): Promise<void> {
+function saveTrip(userId: string, copy: TripCopy): Promise<void> {
   return transact('readwrite', async (users, trips) => {
     const user = await result<MeResponse | undefined>(users.get(userKey))
     if (user?.id !== userId) return
@@ -101,7 +101,7 @@ export function saveTrip(userId: string, copy: TripCopy): Promise<void> {
 }
 
 /** The saved trips of the saved user, the most recently opened first. */
-export async function readTrips(): Promise<SavedTrip[]> {
+async function readTrips(): Promise<SavedTrip[]> {
   const [user, rows] = await transact('readonly', async (users, trips) => [
     await result<MeResponse | undefined>(users.get(userKey)),
     await result<TripRow[]>(trips.getAll()),
@@ -133,7 +133,7 @@ function parseRow(row: TripRow): SavedTrip | null {
 }
 
 /** Drops every saved trip the user can no longer open. */
-export function keepTrips(ids: string[]): Promise<void> {
+function keepTrips(ids: string[]): Promise<void> {
   return transact('readwrite', async (_users, trips) => {
     for (const key of await result(trips.getAllKeys())) {
       if (!ids.includes(String(key))) await result(trips.delete(key))
@@ -141,14 +141,25 @@ export function keepTrips(ids: string[]): Promise<void> {
   })
 }
 
-export function deleteTrip(id: string): Promise<void> {
+function deleteTrip(id: string): Promise<void> {
   return transact('readwrite', async (_users, trips) => {
     await result(trips.delete(id))
   })
 }
 
-export function clear(): Promise<void> {
+function clear(): Promise<void> {
   return transact('readwrite', async (users, trips) => {
     await Promise.all([result(users.clear()), result(trips.clear())])
   })
+}
+
+/** One object, so `saved.ts` can hand the module it loads on demand around. */
+export const store = {
+  saveUser,
+  readUser,
+  saveTrip,
+  readTrips,
+  keepTrips,
+  deleteTrip,
+  clear,
 }

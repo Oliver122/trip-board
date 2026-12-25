@@ -1,7 +1,7 @@
 import type { MeResponse } from '@tripboard/shared'
 import type { SavedTrip, TripCopy } from './store'
 
-type Store = typeof import('./store')
+type Store = (typeof import('./store'))['store']
 
 /**
  * What this device keeps for a start without a connection (step 84). The store
@@ -13,7 +13,8 @@ async function attempt<T>(
   fallback: T,
 ): Promise<T> {
   try {
-    return await run(await import('./store'))
+    const { store } = await import('./store')
+    return await run(store)
   } catch {
     return fallback
   }
