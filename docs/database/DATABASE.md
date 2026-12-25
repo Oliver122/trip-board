@@ -285,6 +285,10 @@ One row per Discord account. `discord_id` is the stable identity; `username`, `d
 - One code = one new member. `used_at` and `used_by` (FK to `users`, `ON DELETE SET NULL`) are set in the same transaction as the membership row; `CHECK (used_by IS NULL OR used_at IS NOT NULL)` keeps a code used when its user is deleted. The old `uses` counter is gone.
 - A code is valid when `revoked_at IS NULL AND expires_at > now() AND used_at IS NULL`. Rows are kept after expiry for audit and cleaned up after 90 days.
 
+### trip_share_links
+- The read-only link to a trip's schedule (step 85): at most one per trip (`trip_id` is the primary key, `ON DELETE CASCADE`). No row means the link is off.
+- `token` is 24 random bytes as base64url (`^[A-Za-z0-9_-]{32}$`, unique), stored as it is so the owner can copy the link again. Renewing overwrites it, so the old link stops working at once.
+
 ### spots
 - `base_category` is `home` or `kind`. A `kind` spot gets its kinds from `spot_kind_links`.
 - `stay_from` / `stay_to` are only allowed on home spots.
@@ -380,6 +384,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | `trip` | `create`, `update`, `shift`, `delete`, `transfer` |
 | `member` | `join`, `role_update`, `remove`, `leave` |
 | `invite` | `create`, `revoke` |
+| `share_link` | `create`, `renew`, `revoke` (never with the token) |
 | `spot` | `create`, `update`, `delete`, `import` |
 | `plan` | `create`, `update`, `delete`, `spot_add`, `spot_remove`, `spot_move` |
 | `image` | `upload`, `update`, `delete` |
@@ -516,6 +521,7 @@ UPDATE trip_invites SET used_at = now(), used_by = $2 WHERE code = $1;
 | `trip_members (user_id)` | “My trips” |
 | `trip_members (trip_id) WHERE role='owner'` unique | One owner |
 | `trip_invites (code)` unique | Join lookup |
+| `trip_share_links (token)` unique | Shared plan lookup |
 | `spots (trip_id, base_category)` | Category filter |
 | `spot_kinds (trip_id, sort_order)`, unique `(trip_id, lower(btrim(name)))`, unique `(trip_id, preset)` | Kind list, unique names, one preset each |
 | `spot_kind_links (kind_id)`, `(trip_id)` | Spots of a kind, trip cleanup |
@@ -579,3 +585,4 @@ After the migrations `migrate` gives the API's login its rights again when `API_
 | `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
 | `0015_blob_deletion_retries.sql` | `blob_deletions.next_try_at`: retries without an end; every queued row is due at once |
 | `0016_spot_votes.sql` | `spot_votes`: which members want to visit a spot |
+| `0017_trip_share_links.sql` | `trip_share_links`: one read-only link to the schedule per trip |

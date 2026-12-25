@@ -137,6 +137,14 @@ CREATE TABLE trip_invites (
 
 CREATE INDEX trip_invites_trip_id_idx ON trip_invites (trip_id);
 
+-- One read-only link to the schedule per trip (step 85). No row: the link is off.
+CREATE TABLE trip_share_links (
+  trip_id     uuid        PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+  token       text        NOT NULL UNIQUE CHECK (token ~ '^[A-Za-z0-9_-]{32}$'),
+  created_by  uuid        REFERENCES users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE trip_members (
   trip_id         uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
   user_id         uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,

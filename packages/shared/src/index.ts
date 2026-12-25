@@ -271,6 +271,13 @@ export {
   shiftDate,
 } from './plan-days.js'
 export type { PlanDay, PlanDays, PlanStop } from './plan-days.js'
+export { sharedPlanSchema, shareLinkSchema } from './share-link.js'
+export type {
+  SharedEntry,
+  SharedPlan,
+  SharedVisit,
+  ShareLink,
+} from './share-link.js'
 export {
   activeFilterCount,
   defaultSpotListQuery,

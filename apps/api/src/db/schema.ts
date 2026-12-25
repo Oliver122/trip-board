@@ -248,6 +248,30 @@ export const tripInvites = pgTable(
   ],
 )
 
+/** The read-only link to a trip's schedule (R-85-01); no row is off. */
+export const tripShareLinks = pgTable(
+  'trip_share_links',
+  {
+    tripId: uuid('trip_id')
+      .primaryKey()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('trip_share_links_token_key').on(table.token),
+    check(
+      'trip_share_links_token_check',
+      sql`${table.token} ~ '^[A-Za-z0-9_-]{32}$'`,
+    ),
+  ],
+)
+
 export const tripMembers = pgTable(
   'trip_members',
   {
