@@ -47,16 +47,28 @@ function run({ diff = '', untracked = [], argv = [], noDev = false }) {
 
 const vitest = (pkg) =>
   `pnpm --filter @tripboard/${pkg} exec vitest run --changed BASE`
+const size = ['pnpm --filter @tripboard/web build', 'pnpm check:bundle']
 
-test('T-65-09 a web-only change runs the web Vitest and nothing else', () => {
+test('T-65-09 T-74-06 a web-only change runs the web Vitest, the build and the size check', () => {
   const r = run({ diff: 'M\tapps/web/src/photobook/Book.tsx\n' })
-  assert.deepEqual(r.calls, [vitest('web')])
+  assert.deepEqual(r.calls, [vitest('web'), ...size])
   assert.equal(r.code, 0)
 })
 
 test('T-65-09 an API-only change runs the API Vitest', () => {
   const r = run({ diff: 'M\tapps/api/src/trips/routes.ts\n' })
   assert.deepEqual(r.calls, [vitest('api')])
+})
+
+test('T-74-06 shared and the lockfile plan the build and the size check, an API change does not', () => {
+  for (const p of ['packages/shared/src/x.ts', 'pnpm-lock.yaml']) {
+    const r = run({ diff: `M\t${p}\n` })
+    assert.deepEqual(r.calls, ['pnpm test', ...size], p)
+  }
+  for (const p of ['apps/api/src/trips/routes.ts', 'apps/api/package.json']) {
+    const r = run({ diff: `M\t${p}\n` })
+    assert.ok(!r.calls.some((c) => size.includes(c)), p)
+  }
 })
 
 test('T-65-09 a scripts-only change runs test:req', () => {
@@ -72,7 +84,7 @@ test('T-65-09 shared, a Vitest config, a package.json or the lockfile run all of
     'pnpm-lock.yaml',
   ]) {
     const r = run({ diff: `M\t${p}\nM\tapps/web/src/photobook/Book.tsx\n` })
-    assert.deepEqual(r.calls, ['pnpm test'], p)
+    assert.deepEqual(r.calls, ['pnpm test', ...size], p)
   }
 })
 
