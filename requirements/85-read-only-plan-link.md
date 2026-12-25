@@ -3,8 +3,8 @@
 **Goal:** The owner can share one link that shows the current schedule to anyone, and can switch it off.
 **Depends on:** 10, 11, 13, 63
 **Result:** Create the link, open it in a private window without logging in: the schedule is readable. Turn it off and reload: “This link is no longer active”.
-**Core:** —
-**Status:** planned
+**Core:** C-MEMB-19, C-MEMB-23
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: One link per trip, managed by the owner; a simple schedule page made for phones; on, renew and off.
