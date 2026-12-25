@@ -135,7 +135,8 @@
       "specs": [
         "e2e/live.spec.ts",
         "e2e/trip-updates.spec.ts",
-        "e2e/filtered-list.spec.ts"
+        "e2e/filtered-list.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
@@ -181,6 +182,7 @@
       "paths": ["apps/web/src/pages/**"],
       "specs": [
         "e2e/filtered-list.spec.ts",
+        "e2e/page-files.spec.ts",
         "e2e/home.spec.ts",
         "e2e/shell.spec.ts",
         "e2e/page-header.spec.ts",
@@ -214,7 +216,8 @@
         "e2e/photo-zoom.spec.ts",
         "e2e/photo-full-picture.spec.ts",
         "e2e/spot-viewer.spec.ts",
-        "e2e/a11y-photo-viewer.spec.ts"
+        "e2e/a11y-photo-viewer.spec.ts",
+        "e2e/move-trip.spec.ts"
       ],
       "note": "Route pages"
     },
@@ -246,7 +249,8 @@
         "e2e/scroll.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
         "e2e/entry-colours.spec.ts",
-        "e2e/a11y-schedule-add.spec.ts"
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
@@ -291,7 +295,8 @@
         "e2e/export.spec.ts",
         "e2e/home.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
-        "e2e/entry-colours.spec.ts"
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
@@ -435,7 +440,8 @@
         "e2e/quality.spec.ts",
         "e2e/live.spec.ts",
         "e2e/schedule-add-from-map.spec.ts",
-        "e2e/entry-colours.spec.ts"
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {
@@ -460,7 +466,8 @@
         "e2e/trip-updates.spec.ts",
         "e2e/settings.spec.ts",
         "e2e/export.spec.ts",
-        "e2e/home.spec.ts"
+        "e2e/home.spec.ts",
+        "e2e/move-trip.spec.ts"
       ]
     },
     {

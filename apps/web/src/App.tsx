@@ -2,11 +2,15 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
-import { BoardPage } from './pages/BoardPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { SchedulePage } from './pages/SchedulePage'
+import {
+  BoardPage,
+  PageFilePreloader,
+  SchedulePage,
+  TripSettingsPage,
+} from './pages/page-files'
 import { TripLayout } from './pages/TripLayout'
 import { TripsPage } from './pages/TripsPage'
 import { DevLoginProvider } from './dev-login'
@@ -56,11 +60,6 @@ const PhotobookPage = lazy(() =>
 const AccountPage = lazy(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })),
 )
-const TripSettingsPage = lazy(() =>
-  import('./pages/TripSettingsPage').then((m) => ({
-    default: m.TripSettingsPage,
-  })),
-)
 const SharePage = lazy(() =>
   import('./share/SharePage').then((m) => ({ default: m.SharePage })),
 )
@@ -71,6 +70,7 @@ export function App() {
       <ListFollowsMapProvider>
         <BrowserRouter>
           <SessionProvider>
+            <PageFilePreloader />
             <DevLoginProvider>
               <ConfirmProvider>
                 <Routes>
@@ -107,14 +107,7 @@ export function App() {
                           </Suspense>
                         }
                       />
-                      <Route
-                        path="settings"
-                        element={
-                          <Suspense fallback={null}>
-                            <TripSettingsPage />
-                          </Suspense>
-                        }
-                      />
+                      <Route path="settings" element={<TripSettingsPage />} />
                     </Route>
                     <Route
                       path="/share"
