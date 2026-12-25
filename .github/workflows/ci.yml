@@ -101,7 +101,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - run: pnpm db:migrate
       - run: pnpm db:check
       - run: pnpm lint

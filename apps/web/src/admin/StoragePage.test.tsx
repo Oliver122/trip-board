@@ -57,6 +57,7 @@ const backend: AdminStorageBackend = {
 function ops(days: number, reads = 3): AdminOps {
   return {
     startedAt: '2026-12-01T00:00:00.000Z',
+    waitingDeletions: { count: 0, oldestAt: null },
     jobs: [],
     days: Array.from({ length: days }, (_, index) => ({
       day: new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10),
