@@ -311,7 +311,7 @@ Two users can log in, both with keys only. `admin` has full `sudo` and is for ma
 
 Logs go to the journal: `sudo journalctl CONTAINER_NAME=trip-board-api-1` (also `trip-board-web-1`; kept 30 days). State of the stack: `cd /opt/trip-board && sudo docker compose --env-file .env --env-file IMAGE_TAG ps`. The last five deployed commits are in `/var/lib/trip-board/deployed`.
 
-To roll back by hand, run `sudo trip-board-deploy <older sha> </dev/null` as `admin`. It starts that commit's images with the `compose.yaml` and `.env` already on the server, so it works only while `compose.yaml` is the same as in that commit; otherwise re-run the `deploy` job of that commit.
+To roll back by hand, run `sudo trip-board-deploy <older sha> </dev/null` as `admin`. It starts that commit's images with the `compose.yaml` and `.env` already on the server, so it works only while `compose.yaml` is the same as in that commit; otherwise re-run the `deploy` job of that commit. A rollback does not undo migrations. Each deploy saves the database just before them in `/var/lib/trip-board/dumps` (the last five); [`docs/SERVER_MOVE.md`](docs/SERVER_MOVE.md#8-go-back-after-a-bad-migration) describes the restore.
 
 Every night `trip-board-backup` sends an encrypted database dump and the new photos to a second bucket, once [`docs/BACKUP.md`](docs/BACKUP.md) is done. That guide also has the restore (`scripts/restore.sh`) and the drill.
 
