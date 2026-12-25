@@ -68,7 +68,7 @@ Log in at `/login`. The API uses Discord's authorization code flow with PKCE (`i
 
 `PATCH /me` with `{ "locale": "en" | "de" }` stores the profile language. The shell reads that locale first, then the browser language, then English. Signed-in users change language, theme, and **List follows map** on **Account & settings** (`/account`). The switch updates the UI immediately and saves the profile. Login and join keep a language switch so the page can be read before a session exists. Theme (`system`, `light`, or `dark`) is stored in `localStorage` under `theme` and toggles the `dark` class on `<html>`. **List follows map** is stored under `listFollowsMap` (`1` or `0`, default off).
 
-Suspended users are sent back to the login page with the suspension reason. When signups are disabled, a Discord account that is not already a user is refused unless `next` is a valid `/join/<code>` invite. Discord ids listed in `ADMIN_DISCORD_IDS` are promoted to admin on login.
+Suspended users are sent back to the login page with the suspension reason. When signups are disabled, a Discord account that is not already a user is refused unless `next` is a `/join/<code>` invite that is unused, not revoked and not expired. Discord ids listed in `ADMIN_DISCORD_IDS` are promoted to admin on login.
 
 Register `{WEB_ORIGIN}/api/auth/discord/callback` as the redirect URI on the Discord application. `POST /test/login` with `{ "discordId" }` exists only when `NODE_ENV=test`. Playwright starts the API in that mode (`pnpm dev:e2e`).
 

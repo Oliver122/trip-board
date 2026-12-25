@@ -11,6 +11,7 @@ import { hashSessionToken } from './login.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const WEB_ORIGIN = 'http://127.0.0.1:5180'
+const LISTED_ADMIN_ID = '100000000000008601'
 
 describe('discord auth', () => {
   let db: TestDatabase
@@ -30,6 +31,7 @@ describe('discord auth', () => {
       DISCORD_CLIENT_SECRET: 'secret-456',
       AUTH_SECRET: 'test-auth-secret-value',
       DISCORD_API_ORIGIN: fake.origin,
+      ADMIN_DISCORD_IDS: LISTED_ADMIN_ID,
     })
     app = await buildApp(db.pool, { config, now: () => now })
   })
@@ -357,7 +359,7 @@ describe('discord auth', () => {
     expect(existing.headers.location).toBe(`${WEB_ORIGIN}/trips`)
     expect(await sessionCount('100000000000000113')).toBe(1)
 
-    await insertInvite(db)
+    await insertInvite(db, 'JPN-7K3Q', '100000000000000201')
     const invited = await finishLogin(
       {
         id: '100000000000000114',
@@ -370,6 +372,71 @@ describe('discord auth', () => {
     )
     expect(invited.headers.location).toBe(`${WEB_ORIGIN}/join/JPN-7K3Q`)
     expect(await sessionCount('100000000000000114')).toBe(1)
+  })
+
+  it('T-86-01 lets a new account past closed signups only with an unused invite', async () => {
+    const code = 'TKY-7K3Q'
+    await insertInvite(db, code, '100000000000008600')
+    await db.pool.query(
+      `
+      INSERT INTO users (discord_id, username)
+      VALUES ('100000000000008602', 'member')
+      `,
+    )
+    await db.pool.query('UPDATE app_settings SET signups_enabled = false')
+
+    const login = (id: string, joinCode = code) =>
+      finishLogin(
+        { id, username: `u${id}`, globalName: null, avatar: null },
+        `code-${id}`,
+        `/join/${joinCode}`,
+      )
+    const expectIn = async (id: string) => {
+      const response = await login(id)
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(`${WEB_ORIGIN}/join/${code}`)
+      expect(await sessionCount(id)).toBe(1)
+    }
+    const expectRefused = async (id: string, joinCode = code) => {
+      const before = await userCount()
+      const response = await login(id, joinCode)
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(
+        `${WEB_ORIGIN}/login?error=signups_disabled`,
+      )
+      expect(sessionHeader(response)).toBe('tb_session=')
+      expect(await userCount()).toBe(before)
+      expect(await sessionCount(id)).toBe(0)
+    }
+
+    await expectIn('100000000000008603')
+
+    await db.pool.query(
+      'UPDATE trip_invites SET used_at = $2 WHERE code = $1',
+      [code, now],
+    )
+    await expectRefused('100000000000008604')
+    await expectIn('100000000000008602')
+    await expectIn(LISTED_ADMIN_ID)
+
+    await db.pool.query(
+      'UPDATE trip_invites SET used_at = NULL, revoked_at = $2 WHERE code = $1',
+      [code, now],
+    )
+    await expectRefused('100000000000008605')
+
+    await db.pool.query(
+      `
+      UPDATE trip_invites
+      SET revoked_at = NULL,
+          created_at = $2::timestamptz - interval '7 days',
+          expires_at = $2
+      WHERE code = $1
+      `,
+      [code, now],
+    )
+    await expectRefused('100000000000008606')
+    await expectRefused('100000000000008607', 'TKY-9Z9Z')
   })
 
   it('T-02-13 writes one login event and touches last_seen_at once', async () => {
@@ -618,16 +685,21 @@ describe('discord auth', () => {
   }
 })
 
-async function insertInvite(db: TestDatabase) {
+async function insertInvite(
+  db: TestDatabase,
+  code: string,
+  ownerDiscordId: string,
+) {
   const client = await db.pool.connect()
   try {
     await client.query('BEGIN')
     const owner = await client.query<{ id: string }>(
       `
       INSERT INTO users (discord_id, username)
-      VALUES ('100000000000000201', 'owner')
+      VALUES ($1, 'owner')
       RETURNING id
       `,
+      [ownerDiscordId],
     )
     const trip = await client.query<{ id: string }>(
       `
@@ -649,9 +721,9 @@ async function insertInvite(db: TestDatabase) {
     await client.query(
       `
       INSERT INTO trip_invites (trip_id, code, role, created_by, expires_at)
-      VALUES ($1, 'JPN-7K3Q', 'visitor', $2, now() + interval '3 days')
+      VALUES ($1, $3, 'visitor', $2, now() + interval '3 days')
       `,
-      [trip.rows[0]?.id, owner.rows[0]?.id],
+      [trip.rows[0]?.id, owner.rows[0]?.id, code],
     )
     await client.query('COMMIT')
   } catch (error) {
