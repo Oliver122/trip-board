@@ -421,6 +421,20 @@
     "createError": "Die Einladung konnte nicht erstellt werden. Versuche es erneut.",
     "revokeError": "Die Einladung konnte nicht widerrufen werden. Versuche es erneut."
   },
+  "shareLink": {
+    "section": "Link nur zum Lesen",
+    "intro": "Wer diesen Link hat, kann den Zeitplan samt Notizen ohne Konto lesen. Hotels und andere Unterkünfte fehlen darin.",
+    "create": "Lese-Link erstellen",
+    "copy": "Lese-Link kopieren",
+    "renew": "Erneuern",
+    "renewTitle": "Link erneuern?",
+    "renewBody": "Der alte Link funktioniert sofort nicht mehr. Alle, die den Zeitplan lesen sollen, brauchen den neuen.",
+    "off": "Ausschalten",
+    "offTitle": "Link ausschalten?",
+    "offBody": "Mit diesem Link kann dann niemand mehr den Zeitplan lesen.",
+    "loadError": "Der Lese-Link konnte nicht geladen werden.",
+    "saveError": "Der Lese-Link konnte nicht geändert werden. Versuche es erneut."
+  },
   "join": {
     "title": "Reise beitreten",
     "invited": "Du bist eingeladen zu {{trip}}",
@@ -432,6 +446,12 @@
     "joinError": "Der Reise konnte nicht beigetreten werden.",
     "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
     "rateLimited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
+  },
+  "sharedPlan": {
+    "readOnly": "Zeitplan, nur zum Lesen",
+    "empty": "Noch nichts geplant.",
+    "gone": "Dieser Link ist nicht mehr aktiv",
+    "goneHint": "Bitte die Person, die ihn dir geschickt hat, um einen neuen Link."
   },
   "account": {
     "title": "Konto & Einstellungen",
@@ -752,6 +772,11 @@
         "invite": {
           "create": "{{actor}} hat eine Einladung für {{trip}} erstellt",
           "revoke": "{{actor}} hat eine Einladung für {{trip}} widerrufen"
+        },
+        "share_link": {
+          "create": "{{actor}} hat einen Lese-Link für {{trip}} erstellt",
+          "renew": "{{actor}} hat den Lese-Link für {{trip}} erneuert",
+          "revoke": "{{actor}} hat den Lese-Link für {{trip}} ausgeschaltet"
         },
         "spot": {
           "create": "{{actor}} hat {{spot}} zu {{trip}} hinzugefügt",

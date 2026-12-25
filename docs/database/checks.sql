@@ -68,6 +68,15 @@ UPDATE trip_members SET role = 'planner' WHERE user_id = '00000000-0000-0000-000
 UPDATE trip_members SET role = 'owner'   WHERE user_id = '00000000-0000-0000-0000-000000000001';
 SET CONSTRAINTS ALL IMMEDIATE;
 
+-- Read-only link (step 85): one per trip, an unguessable token.
+INSERT INTO trip_share_links (trip_id, token, created_by) VALUES
+  ('10000000-0000-0000-0000-000000000001', repeat('a', 32), '00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_share_links (trip_id, token) VALUES
+  ('10000000-0000-0000-0000-000000000001', repeat('b', 32))$$, 'second share link for a trip rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE trip_share_links SET token = 'short'$$, 'short share token rejected');
+
 -- Invites -----------------------------------------------------------------
 INSERT INTO trip_invites (trip_id, code, created_by)
 VALUES ('10000000-0000-0000-0000-000000000001', 'JPN-7K3Q', '00000000-0000-0000-0000-000000000001');
@@ -716,6 +725,7 @@ DELETE FROM trips WHERE id = '10000000-0000-0000-0000-000000000001';
 SELECT pg_temp.expect(
   NOT EXISTS (SELECT 1 FROM spots WHERE trip_id = '10000000-0000-0000-0000-000000000001')
   AND NOT EXISTS (SELECT 1 FROM trip_members WHERE trip_id = '10000000-0000-0000-0000-000000000001')
+  AND NOT EXISTS (SELECT 1 FROM trip_share_links)
   AND (SELECT count(*) = 5 FROM blob_deletions)
   AND NOT EXISTS (SELECT 1 FROM kind_limit_requests WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
   'deleting trip cascades and queues all blobs');
