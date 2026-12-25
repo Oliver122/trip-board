@@ -82,7 +82,9 @@ export function SchedulePage() {
     updateSpots,
     notices,
     dismissNotice,
+    savedAt,
   } = useTripData()
+  const offline = savedAt != null
   const { kinds } = useTripKinds(trip.id)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [formKey, setFormKey] = useState(0)
@@ -139,7 +141,7 @@ export function SchedulePage() {
   }, [dialog, dismissNotice, notices, t])
 
   useEffect(() => {
-    if (!id) return
+    if (!id || offline) return
     const controller = new AbortController()
     setPlanError(false)
     void listPlan(id, controller.signal)
@@ -156,7 +158,7 @@ export function SchedulePage() {
         else setToast(t('schedule.saveError'))
       })
     return () => controller.abort()
-  }, [attempt, id, reload, setEntries, t])
+  }, [attempt, id, offline, reload, setEntries, t])
 
   const today = useToday(trip.timezone)
   const running = useMemo(
@@ -523,6 +525,7 @@ export function SchedulePage() {
           entries={entries}
           spots={spots}
           canEdit={canEdit}
+          showAddress={offline}
           selectedId={selectedEntryId}
           tripStart={trip.startDate}
           today={running?.date ?? null}

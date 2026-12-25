@@ -72,6 +72,11 @@ export function isAuth(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 401
 }
 
+/** No answer from the server at all, so there may be no connection. */
+export function isUnreachable(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.status === 0
+}
+
 export function isNotFound(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 404
 }

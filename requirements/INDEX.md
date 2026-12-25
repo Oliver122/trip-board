@@ -90,6 +90,7 @@ flowchart LR
     S81["81 Move the whole trip to new dates"]
     S82["82 Schedule opens at today during the trip"]
     S83["83 Vote for the spots you want to visit"]
+    S84["84 Read the plan without a connection"]
     S86["86 Used invites no longer open closed sign-ups"]
     S87["87 Photo uploads do not block the uploader's other actions"]
     S88["88 A smaller requirements index and reference docs that stay true"]
@@ -304,6 +305,11 @@ flowchart LR
     S19 --> S83
     S24 --> S83
     S38 --> S83
+    S11 --> S84
+    S12 --> S84
+    S33 --> S84
+    S38 --> S84
+    S58 --> S84
     S28 --> S86
     S08 --> S87
     S34 --> S87
@@ -403,6 +409,7 @@ flowchart LR
 | 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
 | 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
+| 84 | [Read the plan without a connection](./84-offline-plan.md) | integrated 2026-12-25 | C-APP-33, C-APP-45, C-APP-46 | Open a trip on the phone, turn on flight mode, close and reopen the app: the schedule with addresses is there, marked with the time it was saved. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 87 | [Photo uploads do not block the uploader's other actions](./87-upload-without-long-lock.md) | integrated 2026-12-23 | C-IMG-03, C-IMG-04 | With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
@@ -490,7 +497,7 @@ Source: [core/app.md](./core/app.md)
 | C-APP-30 | On the board and the schedule the document never scrolls; each column scrolls on its own and never chains to the page or the map. | active | 31 | — | T-31-01, T-31-02, T-31-03, T-31-04, T-31-05, T-31-06 | `apps/web/src/components/AppShell.test.tsx`, `apps/web/src/components/ui/modal.test.tsx`, `apps/web/src/spots/SpotList.test.tsx`, `apps/web/src/spots/SpotPanel.test.tsx`, `e2e/scroll.spec.ts`, `requirements/reports/31-report.md` |
 | C-APP-31 | No button in the spot panel, the plan entry dialog or the comment list is narrower than its content or overlaps a neighbour, in English and German, at 1280, 768 and 375 px, in the normal and the confirming state. | active | 31 | — | T-31-07, T-31-10, T-31-11 | `apps/web/src/comments/SpotDiscussion.test.tsx`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/spots/SpotPanel.test.tsx`, `e2e/a11y.spec.ts`, `e2e/delete-icons.spec.ts` |
 | C-APP-32 | `/share?url=&text=&title=` (signed in; signed-out users go through login and come back to the same URL) asks “Add to which trip?” with the trips where the user is planner, board admin or owner, preselects the board opened last (kept in `localStorage`, read and written inside `try/catch`) and *Continue* goes to `/trips/:id?addFrom=<url>&text=<text>`; with no such trip it says “You have no trip you can add spots to” with a link to `/trips`. | active | 33 | — | T-33-07, T-33-10 | `e2e/a11y-places.spec.ts`, `e2e/a11y-share.spec.ts`, `e2e/share.spec.ts` |
-| C-APP-33 | `apps/web/public/manifest.webmanifest`, linked from `index.html`, has `name`, `short_name`, `start_url: "/trips"`, `display: "standalone"`, colors, icons of 192 and 512 px plus a maskable one and `share_target {action: "/share", method: "GET", params: {title, text, url}}`. | active | 33 | — | T-33-08 | `e2e/pwa.spec.ts` |
+| C-APP-33 | `apps/web/public/manifest.webmanifest`, linked from `index.html`, has `name`, `short_name`, `start_url: "/trips"`, `display: "standalone"`, colors, icons of 192 and 512 px plus a maskable one and `share_target {action: "/share", method: "GET", params: {title, text, url}}`. | active | 33 | 84 | T-33-08, T-84-02 | `apps/web/src/app-files.test.ts`, `e2e/pwa.spec.ts` |
 | C-APP-34 | The account page has a section *Send places from Google Maps* / *Orte aus Google Maps senden* with a draggable *Send to TripBoard* bookmarklet (its `href` is set through `setAttribute` because React refuses `javascript:` URLs) that opens `<origin>/share?url=<location.href>&title=<document.title>` in a new tab, a *Copy* button for the same code (C-APP-41), and three how-tos (desktop bookmark, Android share after install, iPhone copy and paste into the *Google Maps link* field). | active | 33 | 55 | T-33-09, T-33-10, T-55-02, T-55-04 | `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/share/bookmarklet.test.tsx`, `apps/web/src/spots/CopyAddress.test.tsx`, `e2e/a11y-places.spec.ts`, `e2e/a11y-share.spec.ts`, `e2e/production/copy.spec.ts` |
 | C-APP-35 | Below 640 px the header is one 48 px row: a back link to *My trips*, the trip name (ellipsis, full name in `title`) and the avatar menu. | active | 38 | 42, 62 | T-38-01, T-42-07, T-62-01 | `e2e/page-header.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/phone.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
 | C-APP-36 | Below 640 px setup and bulk work has no entry point: no *Import* or *Export* in the toolbar, trip settings show “Manage spot kinds on a larger screen.” instead of *Spot kinds*, the schedule has no drag handles (the ⋯ row menu stays), the gallery's drop zone has no drag hint but keeps a file picker with `accept="image/*"`, *Find images on Google* is hidden, the account page has no bookmarklet section, and `/admin/*` shows “The admin area needs a larger screen.” in the normal page shell as the shared `EmptyState` (C-APP-39) with *My trips*. | active | 38 | 42 | T-38-04, T-26-02, T-32-04, T-32-09, T-42-14 | `e2e/cleanup.spec.ts`, `e2e/empty-state.spec.ts`, `e2e/kinds-settings.spec.ts`, `e2e/phone.spec.ts` |
@@ -502,7 +509,8 @@ Source: [core/app.md](./core/app.md)
 | C-APP-42 | *Account & settings* has a card *Discord notifications* / *Discord-Benachrichtigungen* (C-APP-43) with two `Switch` rows, *Messages* / *Nachrichten* (“A DM for new comments and updates in my trips”) and *Mentions* / *Erwähnungen* (“A DM when someone writes @<own username>”), and one help line saying a Discord server must be shared with the Trip Board bot. | active | 60 | 62 | T-60-04, T-60-12, T-62-03, T-62-05 | `apps/web/src/comments/MentionField.test.tsx`, `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/discord-notifications.spec.ts`, `e2e/settings-page.spec.ts`, `e2e/trip-updates.spec.ts` |
 | C-APP-43 | *Account & settings* is one column of titled cards, at most 720 px wide: an `h1`, a profile card (avatar with initials under low data, display name, `@username`, *Log out* as in C-APP-05), then *Appearance* (language, theme), *Map and data* (low data, *List follows map*, *Compress photos* of C-IMG-34), *Discord notifications* (C-APP-42), *Storage* (meter, quota line, request status, *Request more storage*) and, from 640 px, *Google Maps* (C-APP-34). | active | 62 | 67 | T-62-03, T-62-04, T-62-05, T-62-06, T-62-07, T-67-18 | `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/compress-photos.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/settings-page.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
 | C-APP-44 | A build file that cannot be loaded, or a rendering error, shows a message with a way forward and the rest of the app keeps working. | active | 73 | 57 | T-73-01, T-73-02, T-73-03, T-73-04, T-57-12 | `apps/web/src/components/ErrorBoundary.test.tsx`, `apps/web/src/photobook/big-pictures.test.tsx`, `e2e/failed-loads.spec.ts`, `e2e/production/failed-loads.spec.ts`, `scripts/check-bundle.test.mjs` |
-| C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | — | T-74-03, T-74-04 | `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts` |
+| C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | 84 | T-74-03, T-74-04, T-84-02 | `apps/web/src/app-files.test.ts`, `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts`, `e2e/pwa.spec.ts` |
+| C-APP-46 | A trip opened before on this device can be read without a connection. | active | 84 | — | T-84-01, T-84-02, T-84-03, T-84-04 | `apps/web/src/app-files.test.ts`, `apps/web/src/offline/offline.test.tsx`, `apps/web/src/offline/store.test.ts`, `apps/web/src/pages/BoardPage.filtered.test.tsx`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/pwa.spec.ts` |
 
 ### Auth
 
@@ -993,7 +1001,7 @@ Source: [core/trips.md](./core/trips.md)
 | Area | Rules | Active | Removed | Active without tests |
 | --- | --- | --- | --- | --- |
 | admin | 36 | 36 | 0 | 1 |
-| app | 45 | 44 | 1 | 0 |
+| app | 46 | 45 | 1 | 0 |
 | auth | 19 | 19 | 0 | 0 |
 | discussions | 30 | 30 | 0 | 0 |
 | export | 12 | 12 | 0 | 0 |
@@ -1009,6 +1017,6 @@ Source: [core/trips.md](./core/trips.md)
 | planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 460 | 458 | 2 | 4 |
+| **Total** | 461 | 459 | 2 | 4 |
 
 T-IDs in core rules not located (non-manual): **0**
