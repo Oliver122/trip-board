@@ -567,7 +567,7 @@ flowchart LR
     Q --> F[Filters<br/>category, status,<br/>plan entry, added by]
     F --> O{Sort}
     O -- Scheduled first --> O1[Scheduled by date/time<br/>then rest by category]
-    O -- other --> O2[Date / category / A–Z / newest]
+    O -- other --> O2[Date / category / A–Z / newest / votes]
     O1 --> L[List + pins]
     O2 --> L
 ```

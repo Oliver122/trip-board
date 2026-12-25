@@ -64,6 +64,13 @@ export async function deleteSpot(spotId: string): Promise<void> {
   await request(`/api/spots/${spotId}`, { method: 'DELETE' })
 }
 
+/** Adds or takes back the caller's own vote (R-83-01). */
+export async function setVote(spotId: string, wanted: boolean): Promise<void> {
+  await request(`/api/spots/${spotId}/vote`, {
+    method: wanted ? 'PUT' : 'DELETE',
+  })
+}
+
 export async function searchAddress(
   query: string,
   lang: GeocodeLang,

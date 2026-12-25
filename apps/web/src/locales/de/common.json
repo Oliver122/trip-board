@@ -213,7 +213,8 @@
       "datetime": "Datum / Uhrzeit",
       "category": "Kategorie",
       "az": "A–Z",
-      "newest": "Neueste"
+      "newest": "Neueste",
+      "votes": "Meistgewünscht"
     },
     "spotTitle": "Titel",
     "address": "Adresse",
@@ -774,6 +775,10 @@
         "quota": {
           "request": "{{actor}} hat mehr Speicher angefragt"
         },
+        "vote": {
+          "add": "{{actor}} will zu {{spot}} in {{trip}}",
+          "remove": "{{actor}} will nicht mehr zu {{spot}} in {{trip}}"
+        },
         "comment": {
           "create": "{{actor}} hat {{spot}} in {{trip}} kommentiert",
           "update": "{{actor}} hat einen Kommentar zu {{spot}} in {{trip}} bearbeitet",
@@ -911,6 +916,12 @@
     "editLabel": "Kommentar bearbeiten",
     "hint": "Strg + Enter sendet",
     "deleteError": "Der Kommentar konnte nicht gelöscht werden. Versuche es erneut."
+  },
+  "votes": {
+    "want": "Da will ich hin",
+    "count_one": "{{count}} will hin",
+    "count_other": "{{count}} wollen hin",
+    "saveError": "Deine Stimme konnte nicht gespeichert werden. Bitte versuche es erneut."
   },
   "news": {
     "overflow": "99+",

@@ -82,6 +82,7 @@ flowchart LR
     S80["80 Library updates that can actually be merged"]
     S81["81 Move the whole trip to new dates"]
     S82["82 Schedule opens at today during the trip"]
+    S83["83 Vote for the spots you want to visit"]
     S86["86 Used invites no longer open closed sign-ups"]
     S88["88 A smaller requirements index and reference docs that stay true"]
     S00 --> S01
@@ -264,6 +265,12 @@ flowchart LR
     S38 --> S82
     S46 --> S82
     S64 --> S82
+    S07 --> S83
+    S09 --> S83
+    S13 --> S83
+    S19 --> S83
+    S24 --> S83
+    S38 --> S83
     S28 --> S86
     S30 --> S88
     S37 --> S88
@@ -350,6 +357,7 @@ flowchart LR
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
 | 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
 | 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
+| 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
 
@@ -656,15 +664,15 @@ Source: [core/list.md](./core/list.md)
 | C-LIST-02 | `q` is a trimmed, case-insensitive substring search over title, address and info, so `ÖFFNET` finds “öffnet um 12”, and `%`, `_` and `!` are matched as plain characters, not wildcards. | active | 09 | — | T-09-01 | `apps/api/src/spots/spots.test.ts` |
 | C-LIST-03 | `status` is `all`, `scheduled` (plan count above 0) or `unscheduled`, `by` filters spots created by one member, and `entry` keeps only the spots linked to one plan entry. | active | 09 | 11 | T-09-02, T-11-05 | `apps/api/src/spots/spots.test.ts`, `e2e/schedule.spec.ts` |
 | C-LIST-04 | `cat` takes comma-separated tokens: a kind id, `planned` or `home`; a spot matches if either of its kinds equals a kind token (or it is planned, or it is a home spot), and several tokens match as “any of”. | active | 09 | 28 | T-28-16, T-09-02 | `apps/api/src/spots/spots.test.ts`, `e2e/kinds.spec.ts` |
-| C-LIST-05 | `sort` is `scheduled` (default), `datetime`, `category`, `az` or `newest`. | active | 09 | 12, 28 | T-09-03, T-09-04, T-28-16 | `apps/api/src/spots/spots.test.ts`, `e2e/kinds.spec.ts` |
+| C-LIST-05 | `sort` is `scheduled` (default), `datetime`, `category`, `az`, `newest` or `votes`. | active | 09 | 12, 28, 83 | T-09-03, T-09-04, T-28-16, T-83-03 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `e2e/kinds.spec.ts` |
 | C-LIST-06 | Export applies exactly this filter and sort service (shared `listSpots`), so an export with `cat=…` contains the same spots in the same order as the list. | active | 14 | — | T-14-04 | `apps/api/src/export/export.test.ts` |
 | C-LIST-07 | The toolbar has search, filter, sort and export buttons; typing in search is debounced by 250 ms and filters list and pins together. | active | 09 | — | T-09-06 | `e2e/search.spec.ts` |
 | C-LIST-08 | The filter popover has a category section with one chip per kind in kind order with its spot count, then *Planned* and *Home*, plus “All” and “Clear” and a search field once there are more than 8 chips; below it come status (all, scheduled, not scheduled), added by (member), plan entry (any or one entry) and the “Only visible on map” toggle. | active | 09 | 11, 29 | T-09-06, T-11-05, T-29-13 | `apps/web/src/spots/model.test.ts`, `e2e/chips.spec.ts`, `e2e/schedule.spec.ts`, `e2e/search.spec.ts` |
-| C-LIST-09 | Sort offers Scheduled first (default), date and time, category, A–Z and newest; the choice lives in the URL. | active | 09 | — | T-09-04 | `apps/api/src/spots/spots.test.ts` |
+| C-LIST-09 | Sort offers Scheduled first (default), date and time, category, A–Z, newest and *Most wanted* / *Meistgewünscht* (votes); the choice lives in the URL. | active | 09 | 83 | T-09-04, T-83-04 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 | C-LIST-10 | The view lives in the URL query (`?q=&cat=&status=&by=&entry=&sort=&visible=`), so a shared link reproduces the same chips and results; parsing is forgiving and drops invalid or unknown values, and default values are not written. | active | 09 | 11, 28 | T-09-05, T-09-07 | `apps/api/src/spots/query.test.ts`, `e2e/search.spec.ts` |
 | C-LIST-11 | Active filters show as removable chips and “Reset” clears them all; when more than 3 categories are selected they collapse into one chip such as “Food +3” whose tooltip, on hover or focus, lists all names. | active | 09 | 29 | T-09-06, T-29-13 | `apps/web/src/spots/model.test.ts`, `e2e/chips.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-12 | By default the list shows every spot that matches search and filters, independent of zoom and pan. | active | 07 | 18, 42 | T-18-04, T-18-05, T-42-10 | `apps/api/src/spots/query.test.ts`, `e2e/phone-list.spec.ts`, `e2e/quality.spec.ts` |
-| C-LIST-13 | A list card shows a kind-colored strip, the title, a second line that starts with the kind's name in words (“Planned” / “Geplant”, “Home” / “Unterkunft” for those) followed by ` · ` and the short address or else the first scheduled date (with its time only when it has one, formatted as on the schedule), and a mark in one icon style for kinds, planned and home; hovering a card highlights its pin and the other way round, and clicking either selects the spot, opens the panel and scrolls the card into view. | active | 07 | 18, 42 | T-07-05, T-42-08 | `apps/web/src/list/SpotCard.test.tsx`, `e2e/spots.spec.ts` |
+| C-LIST-13 | A list card shows a kind-colored strip, the title, a second line that starts with the kind's name in words (“Planned” / “Geplant”, “Home” / “Unterkunft” for those) followed by ` · ` and the short address or else the first scheduled date (with its time only when it has one, formatted as on the schedule), and a mark in one icon style for kinds, planned and home; a spot with votes also shows a heart with the count and a spoken label such as “3 want to go” / “3 wollen hin”, filled when the person voted for it, and nothing at 0; hovering a card highlights its pin and the other way round, and clicking either selects the spot, opens the panel and scrolls the card into view. | active | 07 | 18, 42, 83 | T-07-05, T-42-08, T-83-06 | `apps/web/src/list/SpotCard.test.tsx`, `e2e/spots.spec.ts`, `e2e/votes.spec.ts` |
 | C-LIST-14 | The default order shows scheduled spots first, then a divider “Not scheduled yet”, then the rest; the divider is a 12 px section label in the muted foreground token with a rule across the column, at least 4.5 : 1 contrast in both themes. | active | 09 | 42 | T-09-08, T-42-10 | `e2e/phone-list.spec.ts`, `e2e/search.spec.ts` |
 | C-LIST-15 | A count shows “n spots”, or “n of m spots” while filters are active. | active | 07 | 09, 18 | T-07-10, T-09-09 | `apps/web/src/spots/SpotList.test.tsx`, `e2e/search.spec.ts` |
 | C-LIST-16 | Below 640 px the list is the *List* tab of the phone's bottom bar (C-APP-25): the toolbar and the cards full-screen with no map; at 640–1023 px the list column is narrower. | active | 15 | 38 | T-15-01, T-15-02, T-38-02 | `e2e/phone.spec.ts`, `e2e/responsive.spec.ts` |
@@ -678,7 +686,7 @@ Source: [core/live.md](./core/live.md)
 | C-LIVE-01 | `GET /trips/:id/events` returns `text/event-stream` to any member of the trip; a non-member gets 404 and no session 401. | active | 19 | — | T-19-01 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-02 | Each API process holds one dedicated Postgres connection with `LISTEN trip_events`, outside the request pool, and routes notifications to the open streams of that trip in memory. | active | 19 | — | T-19-02 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-03 | A notification is sent in the same transaction as the `activity_events` insert, with an ids-only payload `{tripId, resource, id, action, actorId, clientId}`, so a rolled-back write sends nothing and no route can forget to publish. | active | 19 | — | T-19-02 | `apps/api/src/live/live.test.ts` |
-| C-LIVE-04 | Notifications exist for the resources `spot`, `image`, `plan`, `home`, `member`, `trip`, `comment` and `kind`, and an import sends a single `spot.import` notification; marking comments as read sends none. | active | 19 | 23, 24, 28 | T-19-02, T-23-09, T-24-09, T-28-10 | `apps/api/src/comments/live.test.ts`, `apps/api/src/kinds/kinds.test.ts`, `apps/api/src/live/live.test.ts`, `apps/api/src/spots/import.test.ts` |
+| C-LIVE-04 | Notifications exist for the resources `spot`, `image`, `plan`, `home`, `member`, `trip`, `comment`, `kind` and `vote`, and an import sends a single `spot.import` notification; marking comments as read sends none. | active | 19 | 23, 24, 28, 83 | T-19-02, T-23-09, T-24-09, T-28-10, T-83-04 | `apps/api/src/comments/live.test.ts`, `apps/api/src/kinds/kinds.test.ts`, `apps/api/src/live/live.test.ts`, `apps/api/src/spots/import.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 | C-LIVE-05 | Deleting a trip closes every stream of that trip, and removing a member or a member leaving closes that user's stream after the others get a `member` event. | active | 19 | — | T-19-03 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-06 | A comment line is sent every 25 s so proxies keep the stream open, the response sets `X-Accel-Buffering: no` and `cache-control: no-cache, no-transform`, and the heartbeat also closes the stream when its session has ended or expired. | active | 19 | — | T-19-04 | `apps/api/src/live/live.test.ts` |
 | C-LIVE-07 | A user may have at most 5 open streams per API process (the sixth is 429), and the route (matched as a route, not by the text of the URL) is excluded from the normal request-rate limit. | active | 19 | 63 | T-19-04, T-63-01 | `apps/api/src/http/request-limits.test.ts`, `apps/api/src/live/live.test.ts` |
@@ -734,7 +742,7 @@ Source: [core/members.md](./core/members.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-MEMB-01 | `requireTripRole(min)` guards every trip-scoped route with the order visitor < planner < board admin < owner; a non-member gets 404 (never 403) so the trip's existence is not revealed, and a member below the minimum gets 403. | active | 04 | 26, 28 | T-04-07, T-28-01 | `apps/api/src/trips/roles.test.ts` |
 | C-MEMB-02 | A board admin (`trip_role` value `admin`) can do everything a planner can plus manage the trip's spot kinds, while members, invites and ownership transfer stay owner only. | active | 28 | — | T-28-02 | `apps/api/src/members/members.test.ts` |
-| C-MEMB-03 | Permissions on all routes follow the matrix in `docs/PROJECT_SCOPE.md` §5.6 (owner, board admin, planner, visitor, non-member), so every write route returns the same status for the same role. | active | 13 | 28 | T-13-10, T-28-02 | `apps/api/src/members/members.test.ts` |
+| C-MEMB-03 | Permissions on all routes follow the matrix in `docs/PROJECT_SCOPE.md` §5.6 (owner, board admin, planner, visitor, non-member), so every write route returns the same status for the same role. | active | 13 | 28, 83 | T-13-10, T-28-02, T-83-01 | `apps/api/src/members/members.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/admin/activity-text.test.ts` |
 | C-MEMB-04 | Stored role strings are read through one `parseTripRole`; an unknown stored role is treated as a data error and falls back to `visitor` (least privilege) only at the one call site that needs a fallback (`roleOrVisitor`). | active | 26 | — | T-26-11 | `apps/api/src/http/error-shape.test.ts`, `apps/api/src/trips/roles.test.ts` |
 | C-MEMB-05 | `GET /trips/:id/members` (any member) lists the trip's members with user id, name, avatar URL and role, ordered owner, board admin, planner, then visitor. | active | 13 | 28 | T-13-11, T-20-13 | `e2e/members.spec.ts`, `e2e/polish.spec.ts` |
 | C-MEMB-06 | `PATCH /trips/:id/members/:userId {role}` (owner only) sets a member's role to `admin`, `planner` or `visitor`, records `member.role_update` and takes effect on the member's next request; the owner's own role cannot be set this way (400). | active | 13 | 28 | T-13-06, T-28-02, T-28-12 | `apps/api/src/members/members.test.ts`, `e2e/kinds-admin.spec.ts`, `e2e/members.spec.ts` |
@@ -880,8 +888,8 @@ Source: [core/spots.md](./core/spots.md)
 | ID | Rule | Status | Since | Changed by | Tests | Located in |
 | --- | --- | --- | --- | --- | --- | --- |
 | C-SPOT-01 | `POST /trips/:id/spots` (planner, board admin, owner) creates a spot with `title`, `lat`, `lng`, either `kindIds` (1 or 2 different kinds of the trip) or `category: "home"`, and optional `address`, `info`, `link` → 201 with the full spot. | active | 06 | 28 | T-06-01, T-06-02, T-28-11 | `apps/api/src/kinds/kinds.test.ts`, `apps/api/src/spots/spots.test.ts` |
-| C-SPOT-02 | `GET /trips/:id/spots` (any member) returns `{spots, total}` from `spots_view`, each spot with `displayCategory`, `kinds`, `planCount`, `firstScheduledAt`, `stayFrom`, `stayTo`, `primary`, `createdBy {id, name, avatar}`, `commentCount` and the caller's `unreadComments`. | active | 06 | 24 | T-06-01 | `apps/api/src/spots/spots.test.ts` |
-| C-SPOT-03 | `GET /spots/:id`, `PATCH /spots/:id` and `DELETE /spots/:id` check access through the spot's trip: read needs a member, write needs planner or higher, and a spot of a trip the caller is not in is 404. | active | 06 | 10 | T-06-02, T-06-03, T-10-04 | `apps/api/src/plan/plan.test.ts`, `apps/api/src/spots/spots.test.ts` |
+| C-SPOT-02 | `GET /trips/:id/spots` (any member) returns `{spots, total}` from `spots_view`, each spot with `displayCategory`, `kinds`, `planCount`, `firstScheduledAt`, `stayFrom`, `stayTo`, `primary`, `createdBy {id, name, avatar}`, `commentCount`, the caller's `unreadComments`, `voteCount` and `voted` (the caller's own vote). | active | 06 | 24, 83 | T-06-01, T-83-01 | `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/admin/activity-text.test.ts` |
+| C-SPOT-03 | `GET /spots/:id`, `PATCH /spots/:id` and `DELETE /spots/:id` check access through the spot's trip: read needs a member, write needs planner or higher, and a spot of a trip the caller is not in is 404. | active | 06 | 10, 83 | T-06-02, T-06-03, T-10-04, T-83-01 | `apps/api/src/plan/plan.test.ts`, `apps/api/src/spots/spots.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/admin/activity-text.test.ts` |
 | C-SPOT-04 | `planned` is never accepted as input: `category` or `baseCategory: "planned"` on create or update is 400 with `fields.category = "planned_automatic"`. | active | 06 | — | T-06-04 | `apps/api/src/spots/spots.test.ts` |
 | C-SPOT-05 | Spot input is validated by one shared schema that matches the DB checks: `title` 1–120 characters after trimming, `address` ≤ 300, `info` ≤ 2000, `link` ≤ 500, `lat` −90..90, `lng` −180..180; a violation is 400 with `fields` naming the field. | active | 06 | — | T-06-06 | `apps/api/src/spots/spots.test.ts` |
 | C-SPOT-06 | A link without a scheme such as `www.hotel.jp` is stored as `https://www.hotel.jp`, while `http(s)` links are kept as typed. | active | 18 | — | T-18-01, T-18-02 | `apps/api/src/spots/link.test.ts`, `apps/api/src/spots/spots.test.ts` |
@@ -908,6 +916,7 @@ Source: [core/spots.md](./core/spots.md)
 | C-SPOT-27 | The add panel (planner, board admin, owner) has a *Google Maps link* / *Google-Maps-Link* field with a *Fill in* / *Übernehmen* button above the address field; the button shows a spinner while the lookup runs, a typed title is kept while address, link and pin are filled, and failures appear under the field with their translated text. | active | 33 | — | T-33-06, T-33-10 | `apps/web/src/spots/model.test.ts`, `e2e/a11y-places.spec.ts`, `e2e/a11y-share.spec.ts`, `e2e/place-link.spec.ts` |
 | C-SPOT-28 | Below 640 px the spot panel is full-screen: under the title and category, *Details* (address, info, link, *Open in Google Maps*) is open, and *Photos (n)*, *In plans (n)* and *Comments (n)* are collapsed sections (`button` with `aria-expanded`), of which only one is open at a time. | active | 38 | 42 | T-38-03, T-38-14, T-31-10, T-42-11, T-42-12 | `e2e/a11y-low-data.spec.ts`, `e2e/a11y-phone.spec.ts`, `e2e/delete-icons.spec.ts`, `e2e/phone-spot-panel.spec.ts`, `e2e/phone.spec.ts` |
 | C-SPOT-29 | Every saved spot's panel (all roles, every screen size) shows *Open in Google Maps* / *In Google Maps öffnen* next to the address: a link with an external-link icon, `target="_blank"` and `rel="noopener noreferrer"` to `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`, with the saved point rounded to 6 decimals and `.` as the separator in every language; it is absent in add mode and never uses an unsaved dragged pin. | active | 38 | — | T-38-11, T-38-12, T-38-13, T-38-16 | `apps/web/src/spots/maps-link.test.ts`, `e2e/phone.spec.ts`, `requirements/reports/38-report.md` |
+| C-SPOT-30 | Every member, visitors included, can vote for the spots they want to visit, one vote per member and spot. | active | 83 | — | T-83-01, T-83-02, T-83-04, T-83-05, T-83-06 | `apps/api/src/db/schema.test.ts`, `apps/api/src/spots/votes.test.ts`, `apps/web/src/admin/activity-text.test.ts`, `apps/web/src/list/SpotCard.test.tsx`, `apps/web/src/pages/BoardPage.vote.test.tsx`, `e2e/votes.spec.ts` |
 
 ### Trips
 
@@ -949,8 +958,8 @@ Source: [core/trips.md](./core/trips.md)
 | members | 22 | 22 | 0 | 0 |
 | ops | 79 | 78 | 1 | 0 |
 | planning | 25 | 25 | 0 | 1 |
-| spots | 29 | 29 | 0 | 0 |
+| spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 456 | 454 | 2 | 6 |
+| **Total** | 457 | 455 | 2 | 6 |
 
 T-IDs in core rules not located (non-manual): **0**
