@@ -9,7 +9,7 @@ const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
 const previewPort = 5192
 
 test(
-  'T-15-07 lighthouse desktop performance on the seeded board',
+  'T-15-07 T-74-05 lighthouse desktop performance on the seeded board',
   { tag: '@chromium' },
   async ({ baseURL }) => {
     test.setTimeout(180_000)
