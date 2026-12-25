@@ -139,6 +139,7 @@ test('T-57-03 Big pictures fills the page with the same map, survives a reload, 
   await expect(scroller).toBeHidden()
   await toggle(page).click()
   await expect.poll(() => viewParam(page)).toBeNull()
+  await expect(day).toBeVisible()
   await expect.poll(async () => Math.abs(await offset())).toBeLessThan(5)
 
   // From the map and back to it.
