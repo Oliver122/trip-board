@@ -399,7 +399,7 @@ The quota request on the *Storage* card:
 ```
  Desktop ≥ 1024 px, map closed (default)
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ 13 Apr │ 18 Apr │ No date                         [+ Add photos]     [Map]   │ toolbar, stays
+│ 13 Apr │ 18 Apr │ No date           [+ Add photos]  [Big pictures]  [Map]   │ toolbar, stays
 ├──────────────────────────────────────────────────────────────────────────────┤
 │              ┌──────────────────────────────────────────┐                    │
 │              │               cover photo                │  pages ≤ 960 px    │
@@ -440,6 +440,33 @@ The quota request on the *Storage* card:
                                                  │ Map List Plan ⋯  │
                                                  └──────────────────┘
 ```
+
+Big pictures (`?view=pictures`, step 57): the map fills the page below the toolbar, and every placed photo is a large picture at its place.
+
+```
+ Desktop ≥ 1024 px                                                Phone < 640 px
+┌────────────────────────────────────────────────────────────┐   ┌──────────────────┐
+│                  [+ Add photos]  [Big pictures]  [Map]     │   │        [+] [▣]   │
+├────────────────────────────────────────────────────────────┤   ├──────────────────┤
+│ (3 photos without a place are not shown)  [Show all photos]│   │ (3 photos …) [⛶] │
+│   ┌───────┐                                                │   │ ┌────┐           │
+│   │ photo │                              ┌──────────⑦      │   │ │    │   ┌────⑦  │
+│   │       │                             /│  photo   │\     │   │ └────┘  /│    │\ │
+│   │       │                             \│          │/     │   │         \└────┘/ │
+│   └───────┘          ┌──────────────┐    └──────────┘      │   │                  │
+│                      │   panorama   │                  [+] │   │              [+] │
+│                      └──────────────┘                  [−] │   │   [Book]     [−] │
+│ OpenFreeMap · OpenStreetMap                            [◎] │   │              [◎] │
+└────────────────────────────────────────────────────────────┘   ├──────────────────┤
+  longer side 220 px, from 640 px 170 px                         │ Map List Plan ⋯  │
+                                                                 └──────────────────┘
+                                                                   longer side 120 px
+```
+
+- A picture is the whole photo with a 4 px white border and a shadow, centred on its place, and as big on the screen at every zoom. Photos that would overlap are one stack: the first photo on top, the edges of the next two behind it (turned by 4° and −4°) and a badge with the number.
+- A click on a card opens the viewer in the whole book, on a stack only its photos. Pictures cannot be dragged, and dragging one moves the map.
+- The map opens with everything visible and may leave the trip region; *Show all photos* goes back to that view. Spot pins and round markers are not drawn.
+- With low data, pictures are grey boxes with their size, and *Load all (size)* stands next to *Show all photos*. Without any placed photo a card says “No photos on the map yet” with *Back to the book*.
 
 Review dialog of an upload (step 67):
 
