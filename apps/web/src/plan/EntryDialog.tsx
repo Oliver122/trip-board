@@ -1,4 +1,5 @@
 import {
+  daysBetween,
   normalizePlanDraft,
   planEntryErrors,
   type PlanDraft,
@@ -33,7 +34,7 @@ export function EntryDialog({
   visits: { visitDate: string | null }[]
   saving: boolean
   onClose: () => void
-  onSave: (draft: PlanDraft) => void
+  onSave: (draft: PlanDraft, moveVisits: boolean) => void
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
@@ -51,6 +52,7 @@ export function EntryDialog({
   const [endTime, setEndTime] = useState(initial.endTime ?? '')
   const [info, setInfo] = useState(initial.info ?? '')
   const [color, setColor] = useState<PlanDraft['color']>(initial.color)
+  const [moveVisits, setMoveVisits] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const deleteRef = useRef<HTMLDivElement>(null)
   const refocusDelete = useRef(false)
@@ -83,9 +85,21 @@ export function EntryDialog({
     info !== (initial.info ?? '') ||
     color !== initial.color
   const errors = planEntryErrors(draft)
+  const movedDays =
+    mode === 'edit' && !errors.startDate
+      ? daysBetween(initial.startDate, draft.startDate)
+      : 0
+  const canMoveVisits =
+    movedDays !== 0 && visits.some((visit) => visit.visitDate)
+  const moving = canMoveVisits && moveVisits
   const cleared =
     mode === 'edit' && !errors.startDate && !errors.endDate
-      ? clearedVisitCount(visits, draft.startDate, draft.endDate)
+      ? clearedVisitCount(
+          visits,
+          draft.startDate,
+          draft.endDate,
+          moving ? movedDays : 0,
+        )
       : 0
   const heading =
     mode === 'create'
@@ -117,7 +131,7 @@ export function EntryDialog({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (saving || Object.keys(errors).length > 0) return
-    onSave(draft)
+    onSave(draft, moving)
   }
 
   return (
@@ -211,6 +225,16 @@ export function EntryDialog({
 
           <ColorPicker value={color} onChange={setColor} />
 
+          {canMoveVisits ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={moveVisits}
+                onChange={(event) => setMoveVisits(event.target.checked)}
+              />
+              {t('schedule.moveVisits')}
+            </label>
+          ) : null}
           {cleared > 0 ? (
             <p role="status" data-testid="clear-warning">
               {t('schedule.clearWarning', { count: cleared })}
