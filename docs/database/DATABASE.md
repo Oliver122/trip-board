@@ -314,6 +314,11 @@ Discussion thread per spot (step 24). Plain text, 1 to 2000 characters after tri
 ### spot_comment_reads
 One row per user and spot: `last_read_at`, the newest comment the user has seen. Unread = someone else's comment with `created_at` after `last_read_at` and after the member's `trip_members.joined_at`. Deleting the spot or the user removes the rows. Marking as read records **no** `activity_events` row and sends no live event, an intended exception to the rule that every write is recorded.
 
+### spot_votes
+Who wants to visit a spot (step 83): `trip_id`, `spot_id`, `user_id`, `created_at`, primary key `(spot_id, user_id)`, so a member has one vote per spot.
+- `(trip_id, spot_id)` references `spots`, `(trip_id, user_id)` references `trip_members`, both `ON DELETE CASCADE`: a vote goes away with the spot and when the member leaves or is removed.
+- A vote never writes the `spots` row, so `updated_at` stays and nobody's open edit runs into a conflict.
+
 ### trip_updates
 Short messages to a whole trip (step 60): `id`, `trip_id` (`ON DELETE CASCADE`), `author_id` (`ON DELETE SET NULL`), `body` (1 to 1000 characters after trimming, `CHECK`) and `created_at`.
 
@@ -384,6 +389,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | `export` | `download` |
 | `quota` | `request` |
 | `comment` | `create`, `update`, `delete` |
+| `vote` | `add`, `remove` |
 | `update` | `create` |
 | `kind` | `create`, `update`, `reorder`, `delete`, `limit_request` |
 
@@ -520,6 +526,7 @@ UPDATE trip_invites SET used_at = now(), used_by = $2 WHERE code = $1;
 | `spots` GIN trigram on title+address+info | Search |
 | `plan_entries (trip_id, start_date, start_time)` | Schedule view |
 | `plan_entry_spots (plan_entry_id, sort_order)`, `(spot_id)` | Entry contents, auto *Planned* |
+| `spot_votes (spot_id, user_id)` primary key, `(trip_id, user_id)` | Vote counts, cleanup when a member leaves |
 | `images (spot_id, sort_order)`, `(uploaded_by)` | Panel gallery, quota |
 | `images (trip_id, taken_at)` | Photobook list by capture time |
 | `sessions (expires_at)`, `geocode_cache (created_at)`, `commons_cache (created_at)` | Cleanup jobs |
@@ -574,4 +581,5 @@ After the migrations `migrate` gives the API's login its rights again when `API_
 | `0011_discord_notifications.sql` | Discord notifications: `users.notify_messages` and `notify_mentions`, `trip_updates`, `notification_sends`, the three `ops_counters.discord_dm_*` counters |
 | `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
 | `0015_blob_deletion_retries.sql` | `blob_deletions.next_try_at`: retries without an end; every queued row is due at once |
-| `0016_image_uploads.sql` | `image_uploads`: the files of uploads in progress, so an interrupted upload leaves no unknown file |
+| `0016_spot_votes.sql` | `spot_votes`: which members want to visit a spot |
+| `0017_image_uploads.sql` | `image_uploads`: the files of uploads in progress, so an interrupted upload leaves no unknown file |

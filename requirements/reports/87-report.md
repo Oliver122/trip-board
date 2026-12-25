@@ -12,7 +12,7 @@ Tested: commit `e696429` on `step-87-upload-without-long-lock`. No browser tests
 | `pnpm typecheck` | pass |
 | `pnpm test` (unit + api) | pass: web 549/549 (115 files), api 503/503 (83 files), scripts 431/431, no failures |
 | `pnpm db:check` | pass |
-| `checks.sql` on a fresh database (`apps/api/src/db/schema.test.ts`) | pass: 119 checks, as part of `pnpm test` |
+| `checks.sql` on a fresh database (`apps/api/src/db/schema.test.ts`) | pass: 119 checks (124 after the merge with step 83), as part of `pnpm test` |
 | e2e | CI (the step has no e2e or a11y rows) |
 
 ## Definition of Done
@@ -38,5 +38,5 @@ None.
 - G-6: ok: no new UI.
 - G-7: ok: no new data view.
 - G-8: ok: `README.md` and `docs/database/DATABASE.md` are updated on the branch.
-- G-9: ok: migration `0016_image_uploads.sql`, and `checks.sql` passes.
+- G-9: ok: migration `0017_image_uploads.sql`, and `checks.sql` passes.
 - G-10: ok: no new user write action; `image.upload` is still recorded (checked by T-87-02).

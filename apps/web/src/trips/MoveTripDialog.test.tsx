@@ -45,6 +45,7 @@ const board = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 vi.mock('./trip-context', () => ({ useTripData: () => board.value }))
 
 const onClose = vi.fn()
+const onMoved = vi.fn()
 const onUnauthorized = vi.fn()
 
 function Harness() {
@@ -59,7 +60,13 @@ function Harness() {
     spots,
     replaceSpots: setSpots,
   }
-  return <MoveTripDialog onClose={onClose} onUnauthorized={onUnauthorized} />
+  return (
+    <MoveTripDialog
+      onClose={onClose}
+      onMoved={onMoved}
+      onUnauthorized={onUnauthorized}
+    />
+  )
 }
 
 const start = () => screen.getByLabelText('New start date')
@@ -77,7 +84,8 @@ describe('move trip dialog', () => {
   })
 
   it('T-81-04 previews the range and counts, then moves by the days', async () => {
-    vi.mocked(shiftTrip).mockResolvedValue({ ...trip, startDate: '2026-04-08' })
+    const moved = { ...trip, startDate: '2026-04-08' }
+    vi.mocked(shiftTrip).mockResolvedValue(moved)
     render(<Harness />)
     expect(start()).toHaveValue('2026-04-01')
     expect(submit()).toBeDisabled()
@@ -94,6 +102,7 @@ describe('move trip dialog', () => {
     fireEvent.click(submit())
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(shiftTrip).toHaveBeenCalledWith(trip.id, 7, trip.updatedAt)
+    expect(onMoved).toHaveBeenCalledExactlyOnceWith(trip.updatedAt, moved)
     expect(listPlan).toHaveBeenCalledTimes(2)
     expect(listSpots).toHaveBeenCalledTimes(1)
   })

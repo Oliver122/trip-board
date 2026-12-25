@@ -12,6 +12,7 @@ const liveResources = new Set([
   'trip',
   'comment',
   'kind',
+  'vote',
 ])
 
 /** The `trip_events` notification: a live change plus the trip it belongs to. */
