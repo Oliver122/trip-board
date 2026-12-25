@@ -99,6 +99,24 @@ export type PhotoMapScene = {
   draggable: boolean
 }
 
+/** One placed photo as a large picture on the map (R-57-04). */
+export type MapPicture = PhotoMapMarker & {
+  /** Its place alone, for the name of a stack. */
+  place: string
+  width: number
+  height: number
+  bytes: number
+}
+
+/** What the big pictures mode shows; absent outside it (R-57-01). */
+export type PictureScene = {
+  status: 'loading' | 'ready' | 'error'
+  /** The placed photos in book order. */
+  photos: MapPicture[]
+  /** How many photos have no place (R-57-11). */
+  unplaced: number
+}
+
 /** Pins and camera hints the active page paints onto the shared map. */
 export type MapScene = {
   spots: MapSpot[]
@@ -113,6 +131,8 @@ export type MapScene = {
   plan?: PlanMapScene | null
   /** Only the Photobook tab sets this (R-47-07). */
   photos?: PhotoMapScene | null
+  /** Only the Photobook tab's big pictures mode sets this (R-57-03). */
+  pictures?: PictureScene | null
 }
 
 type MapHandlers = {
@@ -132,6 +152,14 @@ type MapHandlers = {
   onPhoto?: (id: string) => void
   /** A planner dropped a dragged photo marker (R-47-09). */
   onPhotoMove?: (id: string, lng: number, lat: number) => void
+  /** A card (one id) or a stack (all of its ids) was opened (R-57-12). */
+  onPictures?: (ids: string[]) => void
+  /** *Load all* on the map of the big pictures (R-57-13). */
+  onLoadPictures?: () => void
+  /** *Try again* after the photos could not be loaded (R-57-11). */
+  onRetryPictures?: () => void
+  /** *Back to the book* (R-57-11). */
+  onLeavePictures?: () => void
 }
 
 type TripState = {

@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre'
@@ -88,6 +89,7 @@ export function TripMap({
   photos = null,
   onPhoto,
   onPhotoMove,
+  bigPictures = null,
   hidden = false,
 }: {
   bbox: LngLatBounds
@@ -125,6 +127,12 @@ export function TripMap({
   onPhoto?: (id: string) => void
   onPhotoMove?: (id: string, lng: number, lat: number) => void
   /**
+   * Draws the photobook's big pictures instead of every pin and marker. While
+   * it is set the map has no pan limit and its view is not remembered
+   * (R-57-03, R-57-10).
+   */
+  bigPictures?: ((map: MaplibreMap) => ReactNode) | null
+  /**
    * R-61-04: the map is invisible, on the settings tab or as the closed
    * photobook map.
    */
@@ -154,7 +162,8 @@ export function TripMap({
     () => mapStyle(locale, dark ? 'dark' : 'light'),
     [locale, dark],
   )
-  const maxBounds = toMaxBoundsTuple(maxBoundsFor(bbox))
+  const free = bigPictures !== null
+  const maxBounds = free ? undefined : toMaxBoundsTuple(maxBoundsFor(bbox))
   // R-46-05: with a plan only spots without a dated visit keep a normal pin.
   const undatedIds = useMemo(
     () => (plan ? new Set(plan.undatedSpotIds) : null),
@@ -276,6 +285,11 @@ export function TripMap({
   const alive = useRef(true)
   const openingScope = useRef(viewportScope)
   const heldScope = useRef(viewportScope)
+  // Still set while the pan limit comes back, which may move the map: that view
+  // is the mode's, not the board's (R-57-10).
+  const heldFree = useRef(free)
+  const freeRef = useRef(free)
+  freeRef.current = free
   const appliedFocus = useRef<string | null>(null)
   const gestureScope = useRef<ViewportScope | null>(null)
   const transitionToken = useRef(0)
@@ -314,7 +328,17 @@ export function TripMap({
     const nextScope = viewportScope
     const previous = heldScope.current
     heldScope.current = nextScope
-    if (previous !== nextScope) {
+    const wasFree = heldFree.current
+    if (wasFree && !free) {
+      // R-57-10: back to the page's own view, in the area it has now.
+      suppressMove.current = true
+      map.resize()
+      suppressMove.current = false
+    }
+    heldFree.current = free
+    // The mode fits its pictures itself.
+    if (free) return
+    if (previous !== nextScope || wasFree) {
       animateTo(map, nextScope)
       return
     }
@@ -325,7 +349,7 @@ export function TripMap({
         fitBox(map, frame.bounds, 0, 80, 13)
       }
     }
-  }, [loaded, viewportScope, focus])
+  }, [loaded, viewportScope, focus, free])
 
   function flyToSpot(map: MaplibreMap) {
     const target = flyRef.current
@@ -396,6 +420,7 @@ export function TripMap({
       maxLat: next.getNorth(),
     }
     setCamera({ zoom, bounds })
+    if (freeRef.current || heldFree.current) return
     const decision = rememberViewport({
       eventScope,
       activeScope: scopeRef.current,
@@ -534,7 +559,7 @@ export function TripMap({
           )
         }}
       >
-        {clustered.map((item) =>
+        {(free ? [] : clustered).map((item) =>
           item.kind === 'cluster' ? (
             <Marker
               key={`cluster-${item.id}`}
@@ -645,7 +670,7 @@ export function TripMap({
             onFocusDay={focusDay}
           />
         ) : null}
-        {photos ? (
+        {photos && !free ? (
           <PhotoLayer
             photos={photos}
             bounds={camera.bounds}
@@ -676,6 +701,7 @@ export function TripMap({
           </Marker>
         ) : null}
       </Map>
+      {bigPictures && prefetchMap ? bigPictures(prefetchMap) : null}
       {plan ? (
         <PlanOverlay
           plan={plan}
