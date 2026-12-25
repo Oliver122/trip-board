@@ -79,6 +79,10 @@ test.describe('at 1280 px', () => {
       await pick(page, first)
       await expect(composer(page)).toHaveValue('Half a thought')
 
+      // Photos and comments load above Send and move it: a click that starts
+      // before they are in is released beside the button and sends nothing.
+      await expect(page.getByText('No photos yet')).toBeVisible()
+      await expect(page.getByTestId('comment')).toHaveCount(1)
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page.getByTestId('comment')).toHaveCount(2)
       await expect(composer(page)).toHaveValue('')
