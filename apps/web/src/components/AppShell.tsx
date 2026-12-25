@@ -20,6 +20,7 @@ import {
   MemberAvatars,
   memberGroupLabel,
 } from '../trips/TripCard'
+import { PageBoundary } from './ErrorBoundary'
 import { Header } from './Header'
 import { MoreSheet } from './phone/MoreSheet'
 import { TabBar, type PhoneTab } from './phone/TabBar'
@@ -194,7 +195,9 @@ export function AppShell() {
         <MembersDialog tripId={tripId} onClose={() => setMembersOpen(false)} />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col">
-        <Outlet />
+        <PageBoundary path={location.pathname}>
+          <Outlet />
+        </PageBoundary>
       </div>
       {phone && tripId ? (
         <>

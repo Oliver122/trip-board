@@ -58,6 +58,7 @@ export async function stampAgrees(
   return sameInstant(at, expected) ? 'ok' : 'conflict'
 }
 
+/** Who changed the row last; a vote is no edit of the spot (R-83-02). */
 export async function latestEditor(
   db: Queryable,
   entityId: string,
@@ -67,7 +68,7 @@ export async function latestEditor(
     SELECT u.id, COALESCE(u.display_name, u.username) AS name
     FROM activity_events e
     JOIN users u ON u.id = e.actor_id
-    WHERE e.entity_id = $1
+    WHERE e.entity_id = $1 AND e.action NOT LIKE 'vote.%'
     ORDER BY e.id DESC
     LIMIT 1
     `,

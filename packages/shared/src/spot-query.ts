@@ -19,6 +19,7 @@ export const spotSorts = [
   'category',
   'az',
   'newest',
+  'votes',
 ] as const
 export const spotSortSchema = z.enum(spotSorts)
 export type SpotSort = z.infer<typeof spotSortSchema>
