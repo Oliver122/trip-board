@@ -115,8 +115,7 @@ test('T-24-15 authors edit and delete their own comments; the owner deletes any'
   await signIn(page, aikoId)
   await createSpot(page, tripId, title)
   await openSpot(page, title)
-  await page.getByRole('textbox', { name: 'Add a comment' }).fill('Go early')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(page, 'Go early')
   await expect(page.getByTestId('comment')).toHaveCount(1)
 
   const discussion = page.getByTestId('discussion')
@@ -143,10 +142,7 @@ test('T-24-15 the owner sees Delete on a visitor comment but not Edit', async ({
   const aiko = await newSession(browser, aikoId)
   await createSpot(aiko.page, tripId, title)
   await openSpot(tom.page, title)
-  await tom.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Tom says hi')
-  await tom.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(tom.page, 'Tom says hi')
   await expect(tom.page.getByTestId('comment')).toHaveCount(1)
 
   await openSpot(sven.page, title)
@@ -173,10 +169,7 @@ test('T-24-16 a comment from another member appears live and updates the card co
   await expect(aiko.page.getByTestId('discussion-empty')).toBeVisible()
 
   await openSpot(tom.page, title)
-  await tom.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Live from Tom')
-  await tom.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(tom.page, 'Live from Tom')
 
   await expect(
     aiko.page.getByTestId('discussion').getByText('Live from Tom'),
@@ -197,10 +190,7 @@ test('T-24-12 renders markup as text and links http(s) with safe attributes', as
   await signIn(page, aikoId)
   await createSpot(page, tripId, title)
   await openSpot(page, title)
-  await page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('<b>bold?</b> https://example.com/map')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(page, '<b>bold?</b> https://example.com/map')
   const comment = page.getByTestId('comment')
   await expect(comment).toContainText('<b>bold?</b>')
   const link = comment.getByRole('link', { name: 'https://example.com/map' })
@@ -222,15 +212,9 @@ test('T-24-23 News lists unread spots, opens the discussion and clears the badge
   await createSpot(aiko.page, tripId, second)
   await markEverythingRead(sven.page)
   await openSpot(aiko.page, first)
-  await aiko.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Aiko on the first')
-  await aiko.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(aiko.page, 'Aiko on the first')
   await openSpot(aiko.page, second)
-  await aiko.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Aiko on the second')
-  await aiko.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(aiko.page, 'Aiko on the second')
 
   await sven.page.goto(`/trips/${tripId}`)
   const news = sven.page.getByTestId('news-button')
@@ -267,6 +251,50 @@ test('T-24-23 News lists unread spots, opens the discussion and clears the badge
   await closeAll(aiko, sven)
 })
 
+test('T-24-23 a News entry keeps the discussion on screen when the photos load late', async ({
+  browser,
+}) => {
+  const title = uniqueTitle('Late photos')
+  const aiko = await newSession(browser, aikoId)
+  const sven = await newSession(browser, svenId)
+  const spotId = await createSpot(aiko.page, tripId, title)
+  await markEverythingRead(sven.page)
+  await api(aiko.page, 'POST', `/api/spots/${spotId}/comments`, {
+    data: { body: 'Below the photos' },
+  })
+
+  // The photo section grows first, then the thread arrives: the comment counts
+  // as read only if the discussion is still on screen by then.
+  const photos = await holdRequests(sven.page, `**/api/spots/${spotId}/images`)
+  const thread = await holdRequests(
+    sven.page,
+    `**/api/spots/${spotId}/comments`,
+  )
+  await sven.page.goto(`/trips/${tripId}`)
+  await expect(sven.page.getByTestId('news-badge')).toHaveText('1')
+  await sven.page.getByTestId('news-button').click()
+  await sven.page
+    .getByRole('dialog')
+    .getByRole('button', { name: new RegExp(title) })
+    .click()
+  const discussion = sven.page.getByTestId('discussion')
+  await expect(discussion).toBeInViewport({ ratio: 0.9 })
+  await expect(sven.page.getByText('Loading photos')).toBeVisible()
+
+  photos.release()
+  await expect(sven.page.getByText('No photos yet')).toBeAttached()
+  await expect(discussion).toBeInViewport({ ratio: 0.9 })
+  await expect(sven.page.getByTestId('news-badge')).toHaveText('1')
+
+  thread.release()
+  await expect(discussion).toContainText('Below the photos')
+  await expect(discussion).toBeInViewport({ ratio: 0.9 })
+  await expect(sven.page.getByTestId('news-badge')).toHaveCount(0, {
+    timeout: 10_000,
+  })
+  await closeAll(aiko, sven)
+})
+
 test('T-24-26 the News panel passes axe and traps focus until Escape', async ({
   page,
 }) => {
@@ -285,8 +313,7 @@ test('T-24-17 the spot panel with a thread passes axe', async ({ page }) => {
   await createSpot(page, tripId, title)
   await openSpot(page, title)
   for (const body of ['One', 'Two', 'Three']) {
-    await page.getByRole('textbox', { name: 'Add a comment' }).fill(body)
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await sendComment(page, body)
     await expect(page.getByText(body, { exact: true })).toBeVisible()
   }
   await expectNoSeriousViolations(page, 'spot panel with discussion')
@@ -301,10 +328,7 @@ test('T-24-24 an unread spot shows an accent count, a pin dot and the tab title 
   await markEverythingRead(sven.page)
   const spotId = await createSpot(aiko.page, tripId, title)
   await openSpot(aiko.page, title)
-  await aiko.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Read me, Sven')
-  await aiko.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(aiko.page, 'Read me, Sven')
   await expect(aiko.page.getByTestId('comment')).toHaveCount(1)
 
   await sven.page.goto('/trips')
@@ -354,10 +378,7 @@ test('T-24-25 a comment from another member updates the badge and title without 
   )
 
   await openSpot(tom.page, title)
-  await tom.page
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Pop-in from Tom')
-  await tom.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await sendComment(tom.page, 'Pop-in from Tom')
 
   await expect(sven.page.getByTestId('news-badge')).toHaveText('1', {
     timeout: 10_000,
@@ -404,6 +425,18 @@ async function closeAll(...sessions: { context: BrowserContext }[]) {
   for (const session of sessions) await session.context.close()
 }
 
+/** Holds every matching request until `release` is called. */
+async function holdRequests(page: Page, url: string) {
+  let release = () => undefined as void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    await released
+    // The page may have dropped the request meanwhile.
+    await route.continue().catch(() => undefined)
+  })
+  return { release }
+}
+
 async function createSpot(page: Page, tripId: string, title: string) {
   const body = await api<{ id: string }>(
     page,
@@ -421,6 +454,21 @@ async function createSpot(page: Page, tripId: string, title: string) {
     },
   )
   return body.id
+}
+
+/**
+ * Sends a comment and waits until the server has saved it. The row shows before
+ * that, and leaving the page meanwhile cancels the request.
+ */
+async function sendComment(page: Page, body: string) {
+  await page.getByRole('textbox', { name: 'Add a comment' }).fill(body)
+  const answer = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/spots\/[^/]+\/comments$/.test(response.url()),
+  )
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  expect((await answer).status()).toBe(201)
 }
 
 async function openSpot(page: Page, title: string) {
