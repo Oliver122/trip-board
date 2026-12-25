@@ -1,27 +1,27 @@
 # Test report — Step 84 (2026-12-25)
 **Verdict:** PASS (local checks). T-84-02, T-84-03 and T-84-04 are left to CI, and the manual check T-84-05 is open.
-**Core:** C-APP-33 (modify), C-APP-46 (add); `pnpm req:check` pass (73 steps, 453 core rules in 17 areas, `INDEX.md` up to date)
+**Core:** C-APP-33 (modify), C-APP-45 (modify), C-APP-46 (add); `pnpm req:check` pass (81 steps, 458 core rules in 17 areas, `INDEX.md` up to date)
 
-Tested: commit `01b77cf` on `step-84-offline-plan`. No browser tests were run on this laptop, by the user's rule for this run.
+Tested: commit `8dcabf1` on `step-84-offline-plan`, with steps 70, 73, 74, 75, 79, 81, 83 and 88 merged in. The reporter wrote this report on `01b77cf`; the head agent then repeated the checks on `8dcabf1` and updated the figures. No browser tests were run on this laptop, by the user's rule for this run.
 
-Lint, typecheck, deadcode, `req:check`, `test:changed`, build and `check:bundle` are the head agent's runs of 2026-12-25 on this code; they were not run again (except `req:check`). `pnpm test` was not run for this report. For this report, only `pnpm req:check` and `npx vitest run src/offline src/app-files.test.ts` (in `apps/web`) were run.
+Lint, typecheck, deadcode, `req:check`, `test:changed`, build and `check:bundle` are the head agent's runs of 2026-12-25 on this code; the reporter did not repeat them (except `req:check`). `pnpm test` was not run. The reporter itself ran only `pnpm req:check` and `npx vitest run src/offline src/app-files.test.ts` (in `apps/web`), on `01b77cf`.
 
 | Check | Result |
 | --- | --- |
 | `pnpm lint` | pass (head agent) |
 | `pnpm typecheck` | pass (head agent) |
 | `pnpm deadcode` | pass (head agent) |
-| `pnpm test:changed` (ran the whole unit, API and script suites) | pass (head agent): web 572/572, api 498/498, scripts 431/431 |
-| build and `check:bundle` | pass (head agent): 253942 of 256000 bytes |
+| `pnpm test:changed` (ran the whole unit, API and script suites) | pass (head agent): web 607/607, api 516/516, scripts 447/447 |
+| build and `check:bundle` | pass (head agent): 220014 of 256000 bytes |
 | `pnpm req:check` | pass (head agent, and again for this report) |
-| `src/offline` and `src/app-files.test.ts` | pass: 3 files, 23/23 tests |
+| `src/offline` and `src/app-files.test.ts` | pass: 3 files, 23/23 tests (reporter, on `01b77cf`) |
 | `checks.sql` | not run: the schema did not change |
 | e2e and axe (`e2e/pwa.spec.ts`) | CI: not run locally |
 
 ## Definition of Done
 | ID | Type | Result | Note |
 | --- | --- | --- | --- |
-| T-84-01 | unit | pass | `apps/web/src/offline/store.test.ts`, `apps/web/src/offline/offline.test.tsx` |
+| T-84-01 | unit | pass | `apps/web/src/offline/store.test.ts`, `apps/web/src/offline/offline.test.tsx`, `apps/web/src/pages/BoardPage.vote.test.tsx` (no vote button) |
 | T-84-02 | e2e | CI | Two tests in `e2e/pwa.spec.ts`. The unit tests for the service worker in `apps/web/src/app-files.test.ts` carry the same ID and pass, but do not replace the browser tests |
 | T-84-03 | e2e | CI | `e2e/pwa.spec.ts` |
 | T-84-04 | e2e | CI | `e2e/pwa.spec.ts` |
