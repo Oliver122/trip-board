@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, URL } from 'node:url'
 import { checkOverview, coreAreaNames } from './overview/check.mjs'
+import { loadModel } from './req/parse.mjs'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const document = readFileSync(join(root, 'docs', 'SYSTEM_OVERVIEW.md'), 'utf8')
@@ -216,5 +217,22 @@ test('T-37-02 the check CLI exits non-zero on a broken document and zero on the 
     assert.match(bad.stderr, /Missing section "## Issues"/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('T-88-04 I-04, I-05 and I-38 are marked as fixed in step 63', () => {
+  assert.deepEqual(messages(document), [])
+  const { issues } = loadModel(root)
+  for (const id of ['I-04', 'I-05', 'I-38'])
+    assert.match(issues.get(id) ?? '', /^fixed in step 63: /, id)
+})
+
+test('T-88-04 the README and C-OPS-09 name expectedCheckCount, not a number of checks', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  const row = readme.split('\n').find((l) => /^\| `pnpm db:check`/.test(l))
+  const rule = loadModel(root).ruleById.get('C-OPS-09')?.rule
+  for (const text of [row, rule]) {
+    assert.ok(text?.includes('`expectedCheckCount`'), text)
+    assert.doesNotMatch(text, /\d/)
   }
 })
