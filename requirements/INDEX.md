@@ -80,6 +80,7 @@ flowchart LR
     S73["73 A page part that fails to load no longer blanks the app"]
     S74["74 Make room in the first page load again"]
     S75["75 Trip settings no longer overwrite someone else's change"]
+    S77["77 Exports: all scripts in the PDF, right hours in the calendar"]
     S78["78 Background jobs catch up after restarts and outages"]
     S79["79 Give the API only the database rights it needs"]
     S80["80 Library updates that can actually be merged"]
@@ -258,6 +259,9 @@ flowchart LR
     S65 --> S74
     S19 --> S75
     S53 --> S75
+    S14 --> S77
+    S28 --> S77
+    S50 --> S77
     S08 --> S78
     S15 --> S78
     S45 --> S78
@@ -361,6 +365,7 @@ flowchart LR
 | 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
 | 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 75 | [Trip settings no longer overwrite someone else's change](./75-trip-settings-conflicts.md) | integrated 2026-12-23 | C-TRIP-12 | Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears. |
+| 77 | [Exports: all scripts in the PDF, right hours in the calendar](./77-exports-all-scripts-and-summer-time.md) | integrated 2026-12-25 | C-EXP-05, C-EXP-09, C-EXP-11 | A trip in Berlin with a dinner on 10 July at 19:00 and a spot called 伏見稲荷大社 Łódź €20 is exported today: the PDF shows the name, and the calendar file contains +0200 for July. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
 | 79 | [Give the API only the database rights it needs](./79-api-database-role.md) | integrated 2026-12-23 | C-OPS-11, C-OPS-25, C-OPS-68, C-OPS-69, C-OPS-87 | In the API container, `DROP TABLE trips` and `DELETE FROM admin_audit_log` answer “permission denied”, and the site works as before. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
@@ -539,13 +544,13 @@ Source: [core/export.md](./core/export.md)
 | C-EXP-02 | The export accepts the same filter, search and sort query params as the spot list and runs them through the same shared list service, so `format=csv&cat=<kind>` contains exactly the spots the list returns, in the same order; an invalid param is 400. | active | 14 | — | T-14-04 | `apps/api/src/export/export.test.ts` |
 | C-EXP-03 | The export dialog offers the scope **Full list** (default) or **Current view** (labelled with the number of active filters, for example "Current view (2 filters)") and the formats CSV, PDF and Calendar, and downloads the chosen file. | active | 14 | — | T-14-09 | `e2e/export.spec.ts` |
 | C-EXP-04 | A successful export records one `export.download` activity event with the trip name and format in the same transaction. | active | 04 | — | T-14-01 | `apps/api/src/export/export.test.ts` |
-| C-EXP-05 | A generated 500-spot trip exports in under 3 seconds. | active | 14 | — | T-14-08 | `apps/api/src/export/export.test.ts` |
+| C-EXP-05 | A 500-spot trip with Japanese names exports in under 3 seconds, as CSV and as PDF, and the API container stays within its 384 MB limit while it writes the PDF. | active | 14 | 77 | T-14-08, T-77-02, T-77-03 | `apps/api/src/export/export.test.ts`, `requirements/reports/77-report.md`, `scripts/image-memory.sh` |
 | C-EXP-06 | The CSV is UTF-8 with a BOM and has one row per spot visit plus one row per unplanned spot, with the columns title, category, address, lat, lng, info, link, plan entry, entry type, date, time, created by, and headers and entry-type labels in the user's language. | active | 14 | — | T-14-01, T-14-02 | `apps/api/src/export/export.test.ts` |
 | C-EXP-07 | The CSV category cell shows *Planned* or *Home* for those states and otherwise the spot's kind display names (a custom name or the translated preset label), joined with " / " when a spot has two kinds. | active | 14 | 28 | T-14-02, T-28-17 | `apps/api/src/export/export.test.ts` |
 | C-EXP-08 | Every CSV cell starting with `=`, `+`, `-` or `@` is prefixed with `'` so spreadsheets do not run it as a formula. | active | 14 | — | T-14-03 | `apps/api/src/export/export.test.ts` |
-| C-EXP-09 | The PDF is A4 in a minimal style with the trip title, dates and members, then the schedule day by day (buckets with their spots and home) with localised dates. | active | 14 | — | T-14-06 | `apps/api/src/export/export.test.ts` |
+| C-EXP-09 | The PDF is A4 in a minimal style with the trip title, dates and members, then the schedule day by day (buckets with their spots and home) with localised dates. | active | 14 | 77 | T-14-06, T-77-01, T-77-03 | `apps/api/src/export/export.test.ts`, `requirements/reports/77-report.md`, `scripts/image-memory.sh` |
 | C-EXP-10 | Spots not in the schedule are listed after the schedule grouped by primary kind in the trip's kind order, then *Planned* and *Home*, with their info text; a spot with two kinds is listed once, under its primary kind. | active | 14 | 28 | T-14-06, T-28-17 | `apps/api/src/export/export.test.ts` |
-| C-EXP-11 | The `.ics` has one `VEVENT` per plan entry (a timed single entry gets `DTSTART;TZID=<trip timezone>`, an untimed entry or bucket is an all-day span) plus one per spot visit that has a date and time, with the home's or spot's address as `LOCATION`, info as `DESCRIPTION` and `GEO` from lat/lng. | active | 14 | — | T-14-05 | `apps/api/src/export/export.test.ts` |
+| C-EXP-11 | The `.ics` has one `VEVENT` per plan entry (a timed single entry gets `DTSTART;TZID=<trip timezone>`, an untimed entry or bucket is an all-day span) plus one per spot visit that has a date and time, with the home's or spot's address as `LOCATION`, info as `DESCRIPTION` and `GEO` from lat/lng. | active | 14 | 77 | T-14-05, T-77-04 | `apps/api/src/export/export.test.ts` |
 | C-EXP-12 | Calendar UIDs are stable (`plan-<entry id>@tripboard` and `visit-<visit id>@tripboard`), so re-importing an updated file updates events instead of duplicating them. | active | 14 | — | T-14-05 | `apps/api/src/export/export.test.ts` |
 
 ### Home

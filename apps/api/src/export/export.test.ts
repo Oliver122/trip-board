@@ -54,6 +54,7 @@ describe('export', () => {
   let db: TestDatabase
   let app: FastifyInstance
   let config: AppConfig
+  let clock = exportedOn
 
   beforeAll(async () => {
     db = await createTestDatabase()
@@ -64,7 +65,7 @@ describe('export', () => {
     })
     app = await buildApp(db.pool, {
       config,
-      now: () => new Date(exportedOn),
+      now: () => new Date(clock),
     })
   })
 
@@ -75,6 +76,7 @@ describe('export', () => {
   })
 
   beforeEach(async () => {
+    clock = exportedOn
     await db.pool.query(`
       DELETE FROM plan_entry_spots;
       DELETE FROM images;
@@ -279,15 +281,17 @@ describe('export', () => {
     expect(allowed.headers['content-disposition']).toContain('japan-2026-')
   })
 
-  it('T-14-08 exports 500 spots in under 3 seconds', async () => {
+  it('T-14-08 T-77-02 exports 500 spots with Japanese names in under 3 seconds', async () => {
     const owner = await login('100000000000000148')
     const tripId = await createTrip(owner.cookie)
     const maybe = await presetKind(tripId, 'maybe')
     await db.pool.query(
       `
       WITH s AS (
-        INSERT INTO spots (trip_id, title, lat, lng, base_category, created_by)
-        SELECT $1, 'Spot ' || i, 35.5, 139.5, 'kind', $2
+        INSERT INTO spots (trip_id, title, address, lat, lng, base_category, created_by)
+        SELECT $1,
+          '伏見稲荷大社 ' || i || chr(19968 + i * 31) || chr(20000 + i * 37),
+          '京都府京都市伏見区深草薮之内町' || i, 35.5, 139.5, 'kind', $2
         FROM generate_series(1, 500) AS i
         RETURNING id, trip_id
       )
@@ -296,12 +300,141 @@ describe('export', () => {
       `,
       [tripId, owner.user.id, maybe],
     )
-    const started = performance.now()
-    const response = await exportFile(owner.cookie, tripId, 'csv')
-    const elapsed = performance.now() - started
+    for (const format of ['csv', 'pdf']) {
+      const started = performance.now()
+      const response = await exportFile(owner.cookie, tripId, format)
+      const elapsed = performance.now() - started
+      expect(response.statusCode).toBe(200)
+      if (format === 'csv') expect(parseCsv(response)).toHaveLength(500)
+      else {
+        const { text } = await pdfText(response)
+        expect(text).toContain('伏見稲荷大社 500')
+        expect(text).not.toContain('□')
+      }
+      expect(elapsed, format).toBeLessThan(3000)
+    }
+  })
+
+  it('T-77-01 PDF shows every script as typed and stays small', async () => {
+    await seedDatabase(db.pool)
+    const seedOwner = await login('100000000000000001')
+    const seeded = await exportFile(seedOwner.cookie, seedTrip, 'pdf')
+    expect(seeded.statusCode).toBe(200)
+    expect(seeded.rawPayload.length).toBeLessThan(1_000_000)
+
+    const owner = await login('100000000000000177')
+    await db.pool.query('UPDATE users SET username = $2 WHERE id = $1', [
+      owner.user.id,
+      'Žofie 山田',
+    ])
+    const tripId = await createTrip(owner.cookie, { name: '日本 – Łódź €20' })
+    await postSpot(owner.cookie, tripId, {
+      ...spot('伏見稲荷大社 Łódź €20', 'must_go'),
+      address: 'Αθήνα, Київ, Ærøskøbing',
+      info: '北京烤鸭\n서울 “ő ğ ș” …\n\nRamen ♥ ❤️ 🚉',
+    })
+    // Hangul and kana split into parts, as macOS writes file names.
+    await postSpot(
+      owner.cookie,
+      tripId,
+      spot('부산 ガラス'.normalize('NFD'), 'maybe'),
+    )
+    const response = await exportFile(owner.cookie, tripId, 'pdf')
     expect(response.statusCode).toBe(200)
-    expect(parseCsv(response)).toHaveLength(500)
-    expect(elapsed).toBeLessThan(3000)
+    const { text, title } = await pdfText(response)
+    for (const typed of [
+      '日本 – Łódź €20',
+      'Žofie 山田 (Owner)',
+      '伏見稲荷大社 Łódź €20',
+      'Αθήνα, Київ, Ærøskøbing',
+      '北京烤鸭',
+      '서울 “ő ğ ș” …',
+      '부산 ガラス',
+    ]) {
+      expect(text).toContain(typed)
+    }
+    // One box per emoji: its variation selector is not a second one.
+    expect(text).toMatch(/Ramen ♥ □ □$/m)
+    expect(text).not.toContain('?')
+    expect(title).toBe('日本 – Łódź €20')
+  })
+
+  it.each([
+    ['Europe/Berlin', '2026-01-10T18:00:00Z', '2026-07-10T17:00:00Z'],
+    ['America/New_York', '2026-01-11T00:00:00Z', '2026-07-10T23:00:00Z'],
+    ['Australia/Sydney', '2026-01-10T08:00:00Z', '2026-07-10T09:00:00Z'],
+    ['Asia/Tokyo', '2026-01-10T10:00:00Z', '2026-07-10T10:00:00Z'],
+  ])(
+    'T-77-04 the time zone block of %s gives the right UTC times',
+    async (timezone, january, july) => {
+      const owner = await login('100000000000000178')
+      const tripId = await createTrip(owner.cookie, { timezone })
+      const ids: string[] = []
+      for (const payload of [
+        { type: 'single', title: 'Jan', date: '2026-01-10' },
+        { type: 'single', title: 'Jul', date: '2026-07-10' },
+      ]) {
+        ids.push(await postPlan(owner.cookie, tripId, payload, '19:00'))
+      }
+      ids.push(
+        await postPlan(owner.cookie, tripId, {
+          type: 'bucket',
+          title: 'Days',
+          startDate: '2026-07-09',
+          endDate: '2026-07-12',
+        }),
+      )
+      const expectedUids = ids.map((id) => `plan-${id}@tripboard`).sort()
+
+      for (const exported of ['2025-12-23T12:00:00Z', '2026-06-01T12:00:00Z']) {
+        clock = exported
+        const response = await exportFile(owner.cookie, tripId, 'ics')
+        const ics = response.rawPayload.toString('utf8')
+        expect(uids(ics)).toEqual(expectedUids)
+        const byTitle = new Map(
+          calendarEvents(ics).map((event) => [event.summary, event]),
+        )
+        // ical.js knows no zones of its own: it reads the block in the file.
+        for (const [title, utc] of [
+          ['Jan', january],
+          ['Jul', july],
+        ] as const) {
+          const start = byTitle.get(title)!.startDate
+          expect(start.hour).toBe(19)
+          expect(start.toUnixTime() * 1000, title).toBe(Date.parse(utc))
+        }
+        expect(ics).toContain('DTSTART;VALUE=DATE:20260709')
+        expect(ics).toContain('DTEND;VALUE=DATE:20260713')
+        const parts = ics.match(/BEGIN:(STANDARD|DAYLIGHT)/g) ?? []
+        if (timezone === 'Asia/Tokyo') expect(parts).toHaveLength(1)
+        else expect(new Set(parts).size).toBe(2)
+      }
+    },
+  )
+
+  it('T-77-04 the time zone block covers every year with an event', async () => {
+    const owner = await login('100000000000000179')
+    // Turkey stopped changing its clocks in 2016 and stayed at +03.
+    const tripId = await createTrip(owner.cookie, {
+      timezone: 'Europe/Istanbul',
+    })
+    for (const date of ['2015-01-10', '2015-07-10', '2020-01-10']) {
+      await postPlan(
+        owner.cookie,
+        tripId,
+        { type: 'single', title: date, date },
+        '12:00',
+      )
+    }
+    const response = await exportFile(owner.cookie, tripId, 'ics')
+    const starts = calendarEvents(response.rawPayload.toString('utf8')).map(
+      (event) => new Date(event.startDate.toUnixTime() * 1000).toISOString(),
+    )
+    expect(starts.sort()).toEqual([
+      '2015-01-10T10:00:00.000Z',
+      '2015-07-10T09:00:00.000Z',
+      '2020-01-10T09:00:00.000Z',
+    ])
   })
 
   it('T-28-17 CSV shows kind names, joined for two, and the preset label in the language', async () => {
@@ -487,12 +620,31 @@ describe('export', () => {
     }
   }
 
-  async function createTrip(cookie: string): Promise<string> {
+  async function postPlan(
+    cookie: string,
+    tripId: string,
+    payload: object,
+    startTime?: string,
+  ): Promise<string> {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/trips/${tripId}/plan`,
+      headers: jsonHeaders(cookie),
+      payload: startTime ? { ...payload, startTime } : payload,
+    })
+    expect(response.statusCode).toBe(201)
+    return response.json().id as string
+  }
+
+  async function createTrip(
+    cookie: string,
+    changes: { name?: string; timezone?: string } = {},
+  ): Promise<string> {
     const response = await app.inject({
       method: 'POST',
       url: '/trips',
       headers: jsonHeaders(cookie),
-      payload: honshu,
+      payload: { ...honshu, ...changes },
     })
     expect(response.statusCode).toBe(201)
     return response.json().id as string
@@ -531,6 +683,13 @@ function parseCsv(response: LightMyRequestResponse): Record<string, string>[] {
     columns: true,
     bom: true,
   }) as Record<string, string>[]
+}
+
+async function pdfText(response: LightMyRequestResponse) {
+  const pdf = await getDocumentProxy(new Uint8Array(response.rawPayload))
+  const { text } = await extractText(pdf, { mergePages: true })
+  const { info } = await pdf.getMetadata()
+  return { text, title: (info as { Title?: string }).Title }
 }
 
 function calendarEvents(ics: string) {
