@@ -343,10 +343,19 @@ function Picture({
   style: CSSProperties
   onOpen: (ids: string[]) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [first, ...others] = photos
   const stacked = others.length > 0
   const ids = photos.map((photo) => photo.id)
+  const label = stacked
+    ? t('photobook.pictures.stack', {
+        count: photos.length,
+        place: first.place,
+      })
+    : first.label
+  const name = first.src
+    ? label
+    : `${label}, ${formatSize(first.bytes, i18n.language)}`
   return (
     <button
       type="button"
@@ -354,14 +363,6 @@ function Picture({
       data-picture={first.id}
       // The page finds the picture of the last viewed photo by this.
       data-pictures={ids.join(' ')}
-      aria-label={
-        stacked
-          ? t('photobook.pictures.stack', {
-              count: photos.length,
-              place: first.place,
-            })
-          : first.label
-      }
       className={cn(
         hoverClass.pin,
         // A thin panorama is still 44 px to tap.
@@ -370,6 +371,8 @@ function Picture({
       style={style}
       onClick={() => onOpen(ids)}
     >
+      {/* No aria-label: the size that a placeholder shows is part of the name. */}
+      <span className="sr-only">{name}</span>
       {others
         .slice(0, behindAngles.length)
         .map((photo, index) => (
@@ -414,7 +417,9 @@ function Print({ photo, angle }: { photo: MapPicture; angle?: number }) {
       ) : behind ? null : (
         <span className="flex size-full flex-col items-center justify-center gap-0.5 text-xs text-muted">
           <ImageIcon aria-hidden="true" className="size-5 shrink-0" />
-          {formatSize(photo.bytes, i18n.language)}
+          <span aria-hidden="true">
+            {formatSize(photo.bytes, i18n.language)}
+          </span>
         </span>
       )}
     </span>

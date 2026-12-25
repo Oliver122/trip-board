@@ -306,6 +306,8 @@ it('T-57-09 in low data shows sizes instead of photos and one button for all of 
   const { update } = open([...held, picture('shown', { lng: 3 })])
   expect(stack().querySelector('img')).toBeNull()
   expect(stack()).toHaveTextContent('200 kB')
+  // the size is seen, so it is said too
+  expect(stack()).toHaveAccessibleName('3 photos, Place p0, 200 kB')
   const button = screen.getByTestId('pictures-load-all')
   // only what is not loaded yet
   expect(button).toHaveTextContent('Load all (600 kB)')
