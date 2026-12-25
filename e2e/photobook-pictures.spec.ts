@@ -89,7 +89,9 @@ function panLimit(page: Page) {
 /** Waits until the pictures are drawn and the map has shown all of them. */
 async function waitForPictures(page: Page, total: number) {
   await waitForMap(page)
-  await expect(page.getByTestId('pictures')).toBeAttached()
+  // CI draws the map without a GPU: the first frame at full width blocks the
+  // page for up to 5 s, coming from the board.
+  await expect(page.getByTestId('pictures')).toBeAttached({ timeout: 20_000 })
   await expect.poll(() => pictureTotal(page)).toBe(total)
   await waitForMapStill(page)
 }
