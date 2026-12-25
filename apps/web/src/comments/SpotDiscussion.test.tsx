@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import type { Comment, Spot } from '@tripboard/shared'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,6 +12,8 @@ import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmProvider } from '../components/ui/confirm'
 import i18n from '../i18n'
+import { emitCommentsChanged } from './bus'
+import { listComments } from './client'
 import { SpotDiscussion } from './SpotDiscussion'
 
 const comment = {
@@ -25,7 +28,7 @@ const comment = {
 
 vi.mock('../session', () => ({ useSession: () => ({ user: null }) }))
 vi.mock('./client', () => ({
-  listComments: async () => [comment],
+  listComments: vi.fn(async () => [comment]),
   createComment: vi.fn(),
   updateComment: vi.fn(),
   deleteComment: vi.fn(),
@@ -82,5 +85,20 @@ describe('comment delete control', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(button).toHaveFocus()
+  })
+
+  it('T-71-02 a full refetch brings a missed comment and keeps the draft', async () => {
+    renderThread()
+    await screen.findByText('Nice')
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'My draft' },
+    })
+    vi.mocked(listComments).mockResolvedValueOnce([
+      comment,
+      { ...comment, id: 'c2', body: 'Missed' },
+    ])
+    act(() => emitCommentsChanged(null))
+    expect(await screen.findByText('Missed')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveValue('My draft')
   })
 })

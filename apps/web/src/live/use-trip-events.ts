@@ -11,15 +11,19 @@ import { emitCommentsChanged, emitUpdatesChanged } from '../comments/bus'
 import { reloadKinds } from '../kinds/store'
 import { listPlan } from '../plan/client'
 import { listSpots } from '../spots/client'
-import { isNotFound } from '../api/http'
+import { ApiError, isAuth, isNotFound } from '../api/http'
 import { getTrip } from '../trips/client'
-import { emitMembersRefresh } from './bus'
+import { emitMembersRefresh, onRefetchFailed } from './bus'
 import { createEventBatcher, type FoldedChanges } from './events'
+import { createRetry } from './retry'
 
 const debounceMs = 300
 const pollMs = 15_000
 const hiddenLimitMs = 5 * 60 * 1000
 const failureLimit = 3
+const quickReopenMs = 250
+/** A first stream that opens later than this may have missed a change. */
+const lateOpenMs = 2000
 
 type Refresh = {
   replaceSpots: (spots: TripSpots, total: number) => void
@@ -28,7 +32,10 @@ type Refresh = {
   bumpImages: () => void
   onNotices: (changes: LiveChange[]) => void
   onLostAccess: () => void
+  /** Polling failed too: called once per outage (R-71-05). */
   onPollError: () => void
+  /** A full refetch succeeded. */
+  onRecovered: () => void
 }
 
 type TripSpots = Awaited<ReturnType<typeof listSpots>>['spots']
@@ -38,12 +45,28 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
   refreshRef.current = refresh
 
   useEffect(() => {
+    const startedAt = Date.now()
     let closed = false
     let source: EventSource | null = null
+    /** `source` is open. */
+    let live = false
+    let everLive = false
+    /** The stream failed or was given up since it was last open. */
+    let dropped = false
     let failures = 0
     let pollTimer = 0
     let hiddenAt: number | null = null
     let polling = false
+    /** A full refetch is owed: the last one failed or had to wait. */
+    let missed = false
+    let loading = false
+    let loadAgain = false
+    let errorReported = false
+    /** Changes whose refetch failed; their notices follow the next good one. */
+    let heldChanges: LiveChange[] = []
+
+    const reopen = createRetry(open)
+    const refetch = createRetry(() => void catchUp())
 
     const batcher = createEventBatcher({
       clientId: clientId(),
@@ -54,7 +77,7 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
     })
 
     async function loadAll() {
-      const [trip, spots, entries] = await Promise.all([
+      const [trip, spots, entries, kindsLoaded] = await Promise.all([
         getTrip(tripId),
         listSpots(tripId, defaultSpotListQuery),
         listPlan(tripId),
@@ -64,7 +87,65 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
       refreshRef.current.setTrip(trip)
       refreshRef.current.replaceSpots(spots.spots, spots.total)
       refreshRef.current.setEntries(entries)
+      refreshRef.current.bumpImages()
+      emitMembersRefresh(trip.members)
+      emitCommentsChanged(null)
       emitUpdatesChanged()
+      if (!kindsLoaded) throw new ApiError(0)
+    }
+
+    /** One full refetch; asked for during another one, it runs after it. */
+    async function catchUp() {
+      if (closed) return
+      if (document.hidden) {
+        missed = true
+        return
+      }
+      if (loading) {
+        loadAgain = true
+        return
+      }
+      loading = true
+      loadAgain = false
+      missed = false
+      refetch.cancel()
+      try {
+        await loadAll()
+        if (closed) return
+        errorReported = false
+        refreshRef.current.onRecovered()
+        const changes = heldChanges
+        heldChanges = []
+        if (changes.length > 0) refreshRef.current.onNotices(changes)
+      } catch (error) {
+        loadAgain = false
+        onFailure(error)
+      } finally {
+        loading = false
+      }
+      if (loadAgain) void catchUp()
+    }
+
+    function onFailure(error: unknown, changes: LiveChange[] = []) {
+      if (closed) return
+      if (isNotFound(error)) {
+        stop()
+        refreshRef.current.onLostAccess()
+        return
+      }
+      if (polling && !errorReported) {
+        errorReported = true
+        refreshRef.current.onPollError()
+      }
+      if (isAuth(error)) return
+      heldChanges.push(...changes)
+      retryLater()
+    }
+
+    function retryLater() {
+      missed = true
+      // The next poll, or the return to the tab, is the next try.
+      if (!polling && !document.hidden) refetch.schedule()
     }
 
     async function apply(folded: FoldedChanges) {
@@ -74,7 +155,9 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
         resources.add('plan')
       }
       try {
-        if (resources.has('kind')) await reloadKinds(tripId)
+        if (resources.has('kind') && !(await reloadKinds(tripId))) {
+          throw new ApiError(0)
+        }
         if (
           resources.has('spot') ||
           resources.has('home') ||
@@ -112,39 +195,47 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
         }
         refreshRef.current.onNotices(folded.changes)
       } catch (error) {
-        if (isNotFound(error)) refreshRef.current.onLostAccess()
-        else if (polling) refreshRef.current.onPollError()
+        onFailure(error, folded.changes)
       }
+    }
+
+    function pausePoll() {
+      window.clearInterval(pollTimer)
+      pollTimer = 0
     }
 
     function stopPoll() {
       polling = false
-      if (pollTimer) window.clearInterval(pollTimer)
-      pollTimer = 0
+      pausePoll()
     }
 
     function startPoll() {
-      if (polling || closed) return
+      if (polling) return
       polling = true
-      source?.close()
-      source = null
-      const tick = () => {
-        void loadAll().catch((error: unknown) => {
-          if (isNotFound(error)) refreshRef.current.onLostAccess()
-          else refreshRef.current.onPollError()
-        })
-      }
-      tick()
-      pollTimer = window.setInterval(tick, pollMs)
+      void catchUp()
+      pollTimer = window.setInterval(() => {
+        if (!loading) void catchUp()
+      }, pollMs)
     }
 
     function open() {
-      if (closed || polling) return
+      if (closed) return
+      reopen.cancel()
       source?.close()
+      live = false
       const next = new EventSource(`/api/trips/${tripId}/events`)
       source = next
       next.onopen = () => {
+        if (next !== source) return
+        const late = !everLive && Date.now() - startedAt > lateOpenMs
+        const behind = dropped || late || missed
+        live = true
+        everLive = true
+        dropped = false
         failures = 0
+        reopen.reset()
+        stopPoll()
+        if (behind) void catchUp()
       }
       next.addEventListener('change', (event) => {
         // A change that is not JSON or not a change is skipped; the stream stays open.
@@ -158,56 +249,71 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
         }
       })
       next.addEventListener('resync', () => {
-        void loadAll().catch((error: unknown) => {
-          if (isNotFound(error)) refreshRef.current.onLostAccess()
-        })
+        void catchUp()
       })
       next.onerror = () => {
-        if (next !== source || closed || polling) return
-        source = null
+        if (next !== source || closed) return
         next.close()
+        source = null
+        live = false
+        dropped = true
         failures += 1
-        if (failures >= failureLimit) {
-          startPoll()
+        if (document.hidden) return
+        if (failures < failureLimit) {
+          reopen.schedule(quickReopenMs)
           return
         }
-        window.setTimeout(() => {
-          if (!closed && !polling) open()
-        }, 250)
+        startPoll()
+        reopen.schedule()
       }
     }
 
     function onVisibility() {
       if (document.hidden) {
         hiddenAt = Date.now()
+        pausePoll()
+        reopen.cancel()
+        refetch.cancel()
         return
       }
       const away = hiddenAt != null && Date.now() - hiddenAt > hiddenLimitMs
       hiddenAt = null
-      if (!away) return
-      source?.close()
-      source = null
+      if (source && !polling && !away) {
+        if (live && missed) void catchUp()
+        return
+      }
+      // Reopening refetches once; if that fails, polling starts again.
       stopPoll()
       failures = 0
-      void loadAll()
-        .catch((error: unknown) => {
-          if (isNotFound(error)) refreshRef.current.onLostAccess()
-        })
-        .finally(() => {
-          if (!closed) open()
-        })
+      dropped = true
+      reopen.reset()
+      open()
+    }
+
+    function onOnline() {
+      if (live || document.hidden) return
+      reopen.reset()
+      open()
+    }
+
+    function stop() {
+      closed = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('online', onOnline)
+      stopListening()
+      batcher.cancel()
+      stopPoll()
+      reopen.cancel()
+      refetch.cancel()
+      source?.close()
+      source = null
     }
 
     document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('online', onOnline)
+    const stopListening = onRefetchFailed(retryLater)
     open()
 
-    return () => {
-      closed = true
-      document.removeEventListener('visibilitychange', onVisibility)
-      batcher.cancel()
-      stopPoll()
-      source?.close()
-      source = null
-    }
+    return stop
   }, [tripId])
 }
