@@ -12,7 +12,7 @@ Tested: commit `e696429` on `step-87-upload-without-long-lock`. No browser tests
 | `pnpm typecheck` | pass |
 | `pnpm test` (unit + api) | pass: web 549/549 (115 files), api 503/503 (83 files), scripts 431/431, no failures |
 | `pnpm db:check` | pass |
-| `checks.sql` on a fresh database (`apps/api/src/db/schema.test.ts`) | pass: 119 checks, as part of `pnpm test` |
+| `checks.sql` on a fresh database (`apps/api/src/db/schema.test.ts`) | pass: 119 checks (124 after the merge with step 83), as part of `pnpm test` |
 | e2e | CI (the step has no e2e or a11y rows) |
 
 ## Definition of Done
