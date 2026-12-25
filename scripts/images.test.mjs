@@ -67,18 +67,55 @@ test('T-50-02 every image in deploy/compose.yaml but the app images is pinned', 
     assert.match(ref, /:\$\{IMAGE_TAG:\?/, ref)
 })
 
-test('T-50-02 dependabot checks every area monthly in one pull request, without Postgres majors', () => {
+function dependabot() {
   const text = read('../.github/dependabot.yml')
   const blocks = new Map()
   for (const block of text.split(/^ {2}- /m).slice(1))
     blocks.set(/package-ecosystem:\s*(\S+)/.exec(block)?.[1], block)
-  for (const eco of ['docker', 'docker-compose', 'github-actions', 'npm']) {
-    const block = blocks.get(eco) ?? ''
+  return blocks
+}
+
+// The names below `groups:`, each with its settings.
+function groups(block) {
+  const body = /^ {4}groups:\n((?: {6}.*\n)+)/m.exec(block)?.[1] ?? ''
+  const parts = body.split(/^ {6}(\S+):\n/m).slice(1)
+  return Object.fromEntries(
+    parts.flatMap((name, i) =>
+      i % 2 ? [] : [[name, parts[i + 1].trim().split(/\n\s*/)]],
+    ),
+  )
+}
+
+test('T-50-02 T-80-01 dependabot checks every area monthly into dev, without Postgres majors', () => {
+  const blocks = dependabot()
+  assert.deepEqual(
+    [...blocks.keys()],
+    ['docker', 'docker-compose', 'github-actions', 'npm'],
+  )
+  for (const [eco, block] of blocks) {
     assert.match(block, /interval:\s*monthly/, `${eco} monthly`)
-    assert.match(block, /groups:\n.+\n\s+patterns: \['\*'\]/, `${eco} grouped`)
+    assert.match(block, /^ {4}target-branch: dev$/m, `${eco} into dev`)
+    if (eco !== 'npm')
+      assert.deepEqual(groups(block), { [eco]: ["patterns: ['*']"] })
   }
   assert.match(
     blocks.get('docker-compose'),
     /dependency-name: postgres\n\s+update-types: \['version-update:semver-major'\]/,
+  )
+})
+
+test('T-80-01 npm has one group for small updates and one for majors, without TypeScript majors', () => {
+  const npm = dependabot().get('npm')
+  assert.deepEqual(groups(npm), {
+    'npm-small': ["patterns: ['*']", "update-types: ['minor', 'patch']"],
+    'npm-major': ["patterns: ['*']", "update-types: ['major']"],
+  })
+  const ignored = npm.slice(npm.indexOf('    ignore:\n'))
+  assert.deepEqual(ignored.match(/dependency-name: \S+/g), [
+    'dependency-name: typescript',
+  ])
+  assert.match(
+    ignored,
+    /Remove this exception when(?:.*\n\s+#)+ of typescript-eslint allows version 7.*\n\s+- dependency-name: typescript\n\s+update-types: \['version-update:semver-major'\]/,
   )
 })

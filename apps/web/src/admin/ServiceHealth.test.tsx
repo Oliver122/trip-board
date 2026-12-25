@@ -22,6 +22,7 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 function ops(): AdminOps {
   return {
     startedAt: ago(2 * hour),
+    waitingDeletions: { count: 0, oldestAt: null },
     days: [
       {
         day: '2026-11-12',
@@ -162,6 +163,32 @@ describe('ServiceHealth', () => {
         .slice(1)
         .map((cell) => cell.textContent),
     ).toEqual(['7', '2', '1'])
+  })
+
+  it('T-78-04 shows the waiting deletions and marks one older than 24 hours', async () => {
+    vi.mocked(client.getOps).mockResolvedValue(ops())
+    render(<ServiceHealth range="30d" />)
+    const none = await screen.findByTestId('ops-deletions')
+    expect(none).toHaveTextContent(/^Photo files waiting for deletion: 0$/)
+    expect(none).toHaveAttribute('data-problem', 'false')
+    cleanup()
+    vi.mocked(client.getOps).mockResolvedValue({
+      ...ops(),
+      waitingDeletions: { count: 3, oldestAt: ago(23 * hour) },
+    })
+    render(<ServiceHealth range="30d" />)
+    const some = await screen.findByTestId('ops-deletions')
+    expect(some).toHaveTextContent('Oldest queued: 23 hours ago')
+    expect(some).toHaveAttribute('data-problem', 'false')
+    cleanup()
+    vi.mocked(client.getOps).mockResolvedValue({
+      ...ops(),
+      waitingDeletions: { count: 3, oldestAt: ago(25 * hour) },
+    })
+    render(<ServiceHealth range="30d" />)
+    const old = await screen.findByTestId('ops-deletions')
+    expect(old).toHaveAttribute('data-problem', 'true')
+    expect(old).toHaveTextContent('Problem: older than 24 hours')
   })
 
   it('T-60-14 says so when there were no DMs', async () => {
