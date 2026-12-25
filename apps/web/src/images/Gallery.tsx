@@ -9,6 +9,7 @@ import { hoverClass } from '../components/ui/hover'
 import { useDataSaver } from '../lib/data-saver'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
+import { reportRefetchFailed } from '../live/bus'
 import {
   addImageFromCommons,
   addImageFromUrl,
@@ -22,6 +23,7 @@ import { CompressSwitch, useCompressChoice } from './compress'
 import type { Dropped } from './drop'
 import { DropZone, onPasteImage } from './DropZone'
 import { formatSize, megabytes } from './format'
+import { keepUrls } from './keep-urls'
 import { photoErrorMessage, tooLargeMessage } from './reasons'
 import { Suggestions } from './Suggestions'
 
@@ -79,22 +81,28 @@ export function Gallery({
   // The thumbnail to focus once the viewer is gone (R-67-12).
   const returnTo = useRef<string | null>(null)
 
+  // A refetch keeps what is on screen, also when it fails (R-71-03, R-71-05).
+  const loadedSpot = useRef<string | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    setStatus('loading')
+    const loaded = loadedSpot.current === spotId
+    if (!loaded) setStatus('loading')
     void Promise.all([
       listImages(spotId, controller.signal),
       getQuota(controller.signal),
     ])
       .then(([list, nextQuota]) => {
         if (controller.signal.aborted) return
-        setImages(list.images)
+        loadedSpot.current = spotId
+        setImages((current) => keepUrls(current, list.images))
         setUploadsEnabled(list.uploadsEnabled)
         setQuota(nextQuota)
         setStatus('ready')
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('error')
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        if (loaded) reportRefetchFailed(reason)
+        else setStatus('error')
       })
     return () => controller.abort()
   }, [revision, spotId])

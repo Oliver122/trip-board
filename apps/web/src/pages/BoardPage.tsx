@@ -69,6 +69,7 @@ import { SpotPanel } from '../spots/SpotPanel'
 import { SpotVote } from '../spots/SpotVote'
 import { useSpotList } from '../spots/use-spot-list'
 import { onCommentsChanged } from '../comments/bus'
+import { reportRefetchFailed } from '../live/bus'
 import { conflictOf, isAuth, isConflict, isInvalid } from '../api/http'
 import { getTrip } from '../trips/client'
 import { useTripKinds } from '../kinds/store'
@@ -108,7 +109,6 @@ export function BoardPage() {
     updateSpots,
     notices,
     dismissNotice,
-    liveError,
   } = useTripData()
   const [params, setRawParams] = useSearchParams()
   const { phone, view, setView } = usePhoneView()
@@ -203,17 +203,10 @@ export function BoardPage() {
     body: Parameters<typeof updateSpot>[1]
   } | null>(null)
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
-  const seenLiveError = useRef(0)
 
   useLayoutEffect(() => {
     setOverlay(document.getElementById('trip-map-overlay'))
   }, [])
-
-  useEffect(() => {
-    if (liveError === seenLiveError.current) return
-    seenLiveError.current = liveError
-    setToast(t('board.loadError'))
-  }, [liveError, t])
 
   useEffect(() => {
     if (notices.length === 0) return
@@ -590,7 +583,7 @@ export function BoardPage() {
               ),
             )
           })
-          .catch(() => undefined)
+          .catch(reportRefetchFailed)
       }),
     [],
   )

@@ -15,9 +15,11 @@ import { EmptyState, ErrorState, PanelSkeleton } from '../components/states'
 import { Button } from '../components/ui/button'
 import { deleteImage, imageSrc } from '../images/client'
 import { activeLocale } from '../i18n'
+import { keepUrls } from '../images/keep-urls'
 import { useDataSaver } from '../lib/data-saver'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
+import { reportRefetchFailed } from '../live/bus'
 import type { MapSpot } from '../map/clusters'
 import { orderBook } from '../photobook/blocks'
 import { Book } from '../photobook/Book'
@@ -103,7 +105,7 @@ export function PhotobookPage() {
     const controller = new AbortController()
     void listPhotos(tripId, controller.signal)
       .then((list) => {
-        setPhotos(list.photos)
+        setPhotos((current) => keepUrls(current ?? [], list.photos))
         setUploadsEnabled(list.uploadsEnabled)
         setStatus('ready')
       })
@@ -114,6 +116,7 @@ export function PhotobookPage() {
           return
         }
         if (photosRef.current === null) setStatus('error')
+        else reportRefetchFailed(error)
       })
     return () => controller.abort()
   }, [attempt, imageRevision, reload, tripId])

@@ -1,6 +1,7 @@
 import type { Spot, SpotListQuery } from '@tripboard/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAuth } from '../api/http'
+import { reportRefetchFailed } from '../live/bus'
 import { listSpots } from './client'
 
 const noSpots: Spot[] = []
@@ -49,9 +50,12 @@ export function useSpotList({
   const refetch = useCallback(() => setAttempt((value) => value + 1), [])
   const queryRef = useRef(query)
   queryRef.current = query
+  const seenRevision = useRef(revision)
   const filterKey = `${query.q}\n${query.cat.join(',')}\n${query.status}\n${query.by ?? ''}\n${query.entry ?? ''}\n${query.sort}`
 
   useEffect(() => {
+    const live = seenRevision.current !== revision
+    seenRevision.current = revision
     if (!remote) {
       setResult(null)
       setStatus('ready')
@@ -75,6 +79,8 @@ export function useSpotList({
           return
         }
         setStatus('error')
+        // After a live change it is tried again without a click (R-71-04).
+        if (live) reportRefetchFailed(error)
       })
     return () => controller.abort()
   }, [attempt, filterKey, onAuthError, remote, revision, tripId])

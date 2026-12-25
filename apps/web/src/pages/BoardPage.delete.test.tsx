@@ -76,7 +76,6 @@ describe('deleting a spot fails', () => {
       updateSpots: vi.fn(),
       notices: [],
       dismissNotice: vi.fn(),
-      liveError: null,
     }
     vi.mocked(spotsClient.getSpot).mockRejectedValue(new ApiError(500))
   })

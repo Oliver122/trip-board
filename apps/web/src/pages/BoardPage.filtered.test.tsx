@@ -14,6 +14,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/http'
 import i18n from '../i18n'
+import { onRefetchFailed } from '../live/bus'
 import * as spotsClient from '../spots/client'
 import { TripProvider } from '../trips/trip-context'
 import { BoardPage } from './BoardPage'
@@ -246,6 +247,19 @@ describe('the filtered board list', () => {
     await requests[1]!.answer(all)
     expect(list).toHaveAttribute('aria-busy', 'false')
     expect(titles()).toEqual(['Beach', 'Cave', 'Tower'])
+  })
+
+  it('T-71-02 asks for another try only when a result fails after a live change', async () => {
+    const failed = vi.fn()
+    const stop = onRefetchFailed(failed)
+    open('?q=e')
+    await requests[0]!.fail()
+    expect(failed).not.toHaveBeenCalled()
+    act(() => live.replaceSpots(all, 3))
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await requests[1]!.fail()
+    expect(failed).toHaveBeenCalledTimes(1)
+    stop()
   })
 
   it('keeps the list and offers Try again when a result fails', async () => {
