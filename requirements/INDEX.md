@@ -84,6 +84,7 @@ flowchart LR
     S79["79 Give the API only the database rights it needs"]
     S80["80 Library updates that can actually be merged"]
     S81["81 Move the whole trip to new dates"]
+    S82["82 Schedule opens at today during the trip"]
     S83["83 Vote for the spots you want to visit"]
     S86["86 Used invites no longer open closed sign-ups"]
     S88["88 A smaller requirements index and reference docs that stay true"]
@@ -270,6 +271,11 @@ flowchart LR
     S12 --> S81
     S19 --> S81
     S46 --> S81
+    S11 --> S82
+    S12 --> S82
+    S38 --> S82
+    S46 --> S82
+    S64 --> S82
     S07 --> S83
     S09 --> S83
     S13 --> S83
@@ -364,6 +370,7 @@ flowchart LR
 | 79 | [Give the API only the database rights it needs](./79-api-database-role.md) | integrated 2026-12-23 | C-OPS-11, C-OPS-25, C-OPS-68, C-OPS-69, C-OPS-87 | In the API container, `DROP TABLE trips` and `DELETE FROM admin_audit_log` answer “permission denied”, and the site works as before. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
 | 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
+| 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
@@ -721,7 +728,7 @@ Source: [core/map.md](./core/map.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-MAP-01 | The base map is a low-saturation OpenFreeMap vector style (muted land, pale water, quiet labels), with a dark variant that follows the app theme. | active | 05 | 18, 52 | T-05-09, T-52-01, T-52-02 | `apps/web/src/map/clusters.test.ts`, `apps/web/src/map/style.test.ts`, `requirements/reports/52-report.md` |
 | C-MAP-02 | Place labels follow the app language: `name:de` / `name_de` in German, `name:en` / `name_en` in English, falling back to the local `name` when the tiles have no translation. | active | 05 | — | T-05-05 | `e2e/map-board.spec.ts` |
-| C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. | active | 05 | 42 | T-05-01, T-05-02, T-42-05, T-19-08 | `apps/web/src/map/bounds.test.ts`, `apps/web/src/map/trip.test.ts`, `e2e/live.spec.ts`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
+| C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits today's stops while the trip is running (C-PLAN-16), else the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. | active | 05 | 42, 82 | T-05-01, T-05-02, T-42-05, T-19-08, T-82-03 | `apps/web/src/map/bounds.test.ts`, `apps/web/src/map/trip.test.ts`, `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/live.spec.ts`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts`, `e2e/schedule-today.spec.ts` |
 | C-MAP-04 | Attribution links to OpenFreeMap and OpenStreetMap (`rel="noopener noreferrer"`) are always visible in the map's bottom-left corner, and no control overlaps them: *Add new* sits above the attribution line at every width. | active | 05 | 42 | T-05-06, T-42-06 | `apps/web/src/map/Pin.test.tsx`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
 | C-MAP-05 | A map failure shows a non-blocking banner with a *Retry* button that remounts the map; the rest of the page keeps working. | active | 05 | 51, 73 | T-05-07, T-51-04, T-51-05, T-73-03 | `apps/web/src/map/mapError.test.ts`, `e2e/failed-loads.spec.ts`, `e2e/map-board.spec.ts`, `e2e/map-worker.spec.ts` |
 | C-MAP-06 | Zoom in, zoom out and *Locate me* buttons sit bottom-right of the map; *Locate me* uses the browser's geolocation and eases to the position at zoom 12 or more. | active | 05 | 55 | T-05-03, T-55-05, T-55-09 | `apps/web/src/comments/News.test.tsx`, `apps/web/src/comments/SpotDiscussion.delete.test.tsx`, `apps/web/src/components/Preferences.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/import/ImportDialog.test.tsx`, `apps/web/src/map/LocateButton.test.tsx`, `apps/web/src/map/locate.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.delete.test.tsx`, `apps/web/src/plan/ScheduleList.failure.test.tsx`, `apps/web/src/trips/DeleteTripDialog.test.tsx`, `e2e/map-board.spec.ts`, `e2e/photobook.spec.ts` |
@@ -872,13 +879,13 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-07 | Plan writes need planner or higher (visitors 403, non-members 404), reads need any member, and a spot from another trip cannot be linked. | active | 10 | — | T-10-09 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-08 | A spot is *Planned* automatically: with at least one link its `displayCategory` is `planned` and `planCount` counts the links (a home spot stays `home`), and `firstScheduledAt` is the earliest visit date and time, falling back to the entry's start. | active | 10 | — | T-10-03, T-10-05, T-10-07 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-09 | `PATCH` and `DELETE` of a plan entry accept the `updatedAt` the client last saw (`expectedUpdatedAt` or `If-Unmodified-Since`) and answer 409 with the current version when it changed; a reorder within a bucket is last-write-wins on the whole order, and requests without the value stay last-write-wins. | active | 19 | — | T-19-09 | `e2e/live.spec.ts` |
-| C-PLAN-10 | The Schedule tab (`/trips/:id/schedule`) lists the entries chronologically: buckets are collapsible groups with date range, info and their visits, an entry outside the trip's dates is flagged, and an open entry shows its visits in day groups: one group for each day that has visits (header like “Mon 13 Apr” with the day's colour dot and stop count) in date order, then *Any day* for the undated visits, with the stop number in the day's colour on each row (a single shows its visits the same way); a day header is a button that focuses the day (C-MAP-20). | active | 10 | 11, 42, 46, 64 | T-11-01, T-11-09, T-42-13, T-46-02, T-64-10 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/entry-colours.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule.spec.ts` |
+| C-PLAN-10 | The Schedule tab (`/trips/:id/schedule`) lists the entries chronologically: buckets are collapsible groups with date range, info and their visits, an entry outside the trip's dates is flagged, and an open entry shows its visits in day groups: one group for each day that has visits (header like “Mon 13 Apr” with the day's colour dot and stop count) in date order, then *Any day* for the undated visits, with the stop number in the day's colour on each row (a single shows its visits the same way); a day header is a button that focuses the day (C-MAP-20), and while the *Today* block shows (C-PLAN-25) today's header is marked *Today* in words. | active | 10 | 11, 42, 46, 64, 82 | T-11-01, T-11-09, T-42-13, T-46-02, T-64-10, T-82-03, T-82-04, T-82-05 | `apps/web/src/plan/ScheduleList.test.tsx`, `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/entry-colours.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule-today.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-11 | Planners, board admins and owners get “+ Bucket” and “+ Single” dialogs with a date (range) picker, optional times and info, and a *Colour* choice (C-PLAN-24); visitors see the schedule read-only, without those buttons, drag handles or remove buttons. | active | 11 | 64, 70 | T-11-01, T-11-07, T-64-08, T-70-01, T-70-02, T-70-03 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/plan/entry-draft.test.ts`, `e2e/responsive.spec.ts`, `e2e/schedule-dates.spec.ts`, `e2e/schedule.spec.ts`, `e2e/typed-dates.ts` |
 | C-PLAN-12 | Inside an entry “Add spot” opens a searchable spot picker, and each added visit can get a date (the picker disables days outside the bucket's range), a time and an info text. | active | 11 | — | T-11-01, T-11-08 | `apps/web/src/plan/VisitDatePicker.test.tsx`, `e2e/schedule.spec.ts` |
 | C-PLAN-13 | The picker's list ends with “Create new spot ‘<search text>’” (also when no spot exists; hidden for visitors), which opens the spot panel on the schedule page with the title prefilled and the location set by address search or by clicking the map. | active | 18 | — | T-18-11, T-18-12 | `e2e/quality.spec.ts` |
 | C-PLAN-14 | Visits without a time are reordered inside their day group by drag and drop from 640 px (the dragged row is dimmed and a drop line shows where it lands) or with the row's 44 × 44 px ⋯ menu (“Actions for <spot>”) with *Move up*, *Move down*, *Move to…* (C-PLAN-22) and the neutral *Remove from bucket*; a move that is not possible on the first or last such row is not shown, and visits with a time stay in time order. | active | 11 | 18, 42, 46 | T-11-03, T-18-06, T-11-09, T-42-13, T-46-04 | `apps/web/src/plan/MoveDialog.test.tsx`, `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/schedule-days.spec.ts`, `e2e/schedule-rows.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-15 | After a move the row animates to its place and is highlighted for about a second (only the highlight with reduced motion), keyboard focus returns to the ⋯ button of the moved row so the same spot can be moved again, and an `aria-live="polite"` region announces the new position. | active | 18 | 42 | T-18-07, T-18-08, T-42-13 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/quality.spec.ts`, `e2e/schedule-rows.spec.ts` |
-| C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | — | T-11-04 | `e2e/schedule.spec.ts` |
+| C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | 82 | T-11-04, T-82-03 | `apps/web/src/plan/TodayBlock.test.tsx`, `e2e/schedule-today.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-17 | The spot panel's “In plans” section lists the spot's entries with remove buttons and “+ Add to plan” (choose an entry, optional date and time); adding switches the spot's badge to *Planned* at once. | active | 11 | — | T-11-02 | `e2e/schedule.spec.ts` |
 | C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | 81 | T-11-06, T-81-04 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/move-trip.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-19 | An empty schedule shows “Nothing planned yet — create a bucket like ‘Tokyo, 12–16 Apr’”. | active | 11 | — | — | — |
@@ -887,6 +894,7 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-22 | A visit's ⋯ menu has *Move to…*, a dialog that lists every entry with each day of its range and *Any day* (the visit's current place is disabled); picking one moves the visit with `PATCH /plan/:id/spots/:linkId` (C-PLAN-05), and in the same entry only the date changes. | active | 46 | — | T-46-03, T-46-04, T-46-09 | `apps/api/src/plan/plan.test.ts`, `apps/web/src/plan/MoveDialog.test.tsx`, `e2e/schedule-days.spec.ts` |
 | C-PLAN-23 | On the Schedule tab planners, board admins and owners open a popup on a normal (not numbered) pin that adds the spot to the open entry with one button, “Add to <entry>” or “Add to <entry>, <day>”. | active | 64 | — | T-64-01, T-64-02, T-64-03, T-64-04, T-64-05, T-64-11 | `apps/web/src/plan/add-target.test.ts`, `e2e/a11y-schedule-add.spec.ts`, `e2e/schedule-add-from-map.spec.ts` |
 | C-PLAN-24 | A plan entry can have its own colour: `color` is null (automatic, the default) or 1–8, the number of a `--day-N` token, stored in `plan_entries` with a check constraint. | active | 64 | — | T-64-06, T-64-07, T-64-08, T-64-09, T-64-10, T-64-11 | `apps/api/src/db/plan-color.test.ts`, `apps/api/src/plan/plan.test.ts`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/plan/ScheduleList.test.tsx`, `apps/web/src/plan/entry-draft.test.ts`, `apps/web/src/plan/plan-days.test.ts`, `e2e/a11y-schedule-add.spec.ts`, `e2e/entry-colours.spec.ts` |
+| C-PLAN-25 | While the trip is running, the Schedule tab shows a *Today* block above the entries, on the phone and on the desktop. | active | 82 | — | T-82-01, T-82-02, T-82-03, T-82-05 | `apps/web/src/plan/TodayBlock.test.tsx`, `apps/web/src/plan/today.test.ts`, `e2e/schedule-today.spec.ts` |
 
 ### Spots
 
@@ -964,9 +972,9 @@ Source: [core/trips.md](./core/trips.md)
 | map | 22 | 22 | 0 | 0 |
 | members | 22 | 22 | 0 | 0 |
 | ops | 79 | 78 | 1 | 0 |
-| planning | 24 | 24 | 0 | 1 |
+| planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 457 | 455 | 2 | 5 |
+| **Total** | 458 | 456 | 2 | 5 |
 
 T-IDs in core rules not located (non-manual): **0**
