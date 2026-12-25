@@ -1,7 +1,8 @@
-import type {
-  AdminOps,
-  HousekeepingJobName,
-  JobStatus,
+import {
+  deletionProblemMs,
+  type AdminOps,
+  type HousekeepingJobName,
+  type JobStatus,
 } from '@tripboard/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -142,6 +143,11 @@ export function ServiceHealth({ range }: { range: DashboardRange }) {
             />
           </InsightChart>
           <DmChart days={ops.days} locale={locale} />
+          <WaitingDeletions
+            waiting={ops.waitingDeletions}
+            now={now}
+            locale={locale}
+          />
           {runError ? (
             <ErrorNotice>{t('admin.dashboard.health.runFailed')}</ErrorNotice>
           ) : null}
@@ -239,6 +245,46 @@ export function ServiceHealth({ range }: { range: DashboardRange }) {
         </>
       )}
     </section>
+  )
+}
+
+/** R-78-05: photo files that wait for deletion; a problem after 24 hours. */
+function WaitingDeletions({
+  waiting: { count, oldestAt },
+  now,
+  locale,
+}: {
+  waiting: AdminOps['waitingDeletions']
+  now: number
+  locale: ReturnType<typeof activeLocale>
+}) {
+  const { t } = useTranslation()
+  const problem =
+    oldestAt != null && now - new Date(oldestAt).getTime() > deletionProblemMs
+  return (
+    <p
+      data-testid="ops-deletions"
+      data-problem={problem ? 'true' : 'false'}
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-border bg-card p-4 text-sm shadow-panel"
+    >
+      <span className="font-medium">
+        {t('admin.dashboard.health.deletions.waiting', {
+          number: formatCount(count, locale),
+        })}
+      </span>
+      {oldestAt ? (
+        <span>
+          {t('admin.dashboard.health.deletions.oldest', {
+            when: relativeTime(oldestAt, locale, now),
+          })}
+        </span>
+      ) : null}
+      {problem ? (
+        <span className="rounded-full border border-danger px-2 py-0.5 text-xs font-semibold text-danger">
+          {t('admin.dashboard.health.deletions.problem')}
+        </span>
+      ) : null}
+    </p>
   )
 }
 
