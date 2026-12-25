@@ -1307,6 +1307,17 @@
       "editCaption": "Edit caption",
       "addCaption": "Add caption",
       "save": "Save"
+    },
+    "pictures": {
+      "toggle": "Big pictures",
+      "showAll": "Show all photos",
+      "unplaced_one": "{{count}} photo without a place is not shown",
+      "unplaced_other": "{{count}} photos without a place are not shown",
+      "empty": "No photos on the map yet",
+      "back": "Back to the book",
+      "stack_one": "{{count}} photo, {{place}}",
+      "stack_other": "{{count}} photos, {{place}}",
+      "error": "The big pictures could not be loaded."
     }
   },
   "mentions": {

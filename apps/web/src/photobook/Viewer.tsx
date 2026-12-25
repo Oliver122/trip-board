@@ -25,7 +25,7 @@ export function Viewer({
   onSaveCaption,
   onDelete,
 }: {
-  /** The whole book in the order of `orderBook`. Live changes replace it. */
+  /** The whole book, or one stack, in the order of `orderBook`. Live changes replace it. */
   photos: Photo[]
   photoId: string
   locale: AppLocale
