@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '../components/ui/confirm'
 import i18n from '../i18n'
 
 vi.mock('./client', async (importOriginal) => ({
@@ -24,6 +25,14 @@ vi.mock('./client', async (importOriginal) => ({
 vi.mock('../trips/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../trips/client')>()),
   getTrip: vi.fn().mockResolvedValue({ role: 'owner' }),
+}))
+// It has its own test and its own requests.
+const section = vi.hoisted(() => ({ broken: false }))
+vi.mock('./ReadOnlyLinkSection', () => ({
+  ReadOnlyLinkSection: () => {
+    if (section.broken) throw new Error('section')
+    return null
+  },
 }))
 const reload = vi.fn()
 vi.mock('../session', () => ({ useSession: () => ({ reload }) }))
@@ -47,7 +56,9 @@ function setClipboard(value: unknown) {
 async function open() {
   render(
     <MemoryRouter>
-      <MembersDialog tripId="t1" onClose={() => undefined} />
+      <ConfirmProvider>
+        <MembersDialog tripId="t1" onClose={() => undefined} />
+      </ConfirmProvider>
     </MemoryRouter>,
   )
   return screen.findByRole('button', { name: /copy link|link kopieren/i })
@@ -60,6 +71,24 @@ describe('MembersDialog copy link', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it('T-85-03 keeps the dialog when the read-only link section breaks', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    section.broken = true
+    try {
+      await open()
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Could not load the read-only link.',
+      )
+      expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+      section.broken = false
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      section.broken = false
+      quiet.mockRestore()
+    }
   })
 
   it('T-55-02 shows Copied and resets after 1.5 s', async () => {

@@ -6,10 +6,11 @@ import type {
   TripRole,
 } from '@tripboard/shared'
 import { Copy, Ellipsis, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { CopiedStatus, CopyFailed, useCopy } from '../components/copy'
+import { PartBoundary } from '../components/ErrorBoundary'
 import { ErrorNotice } from '../components/notice'
 import { ErrorState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
@@ -34,6 +35,13 @@ import {
   transferOwnership,
   updateMemberRole,
 } from './client'
+
+// Only the owner sees it, so it is not part of the first load (C-OPS-17).
+const ReadOnlyLinkSection = lazy(() =>
+  import('./ReadOnlyLinkSection').then((m) => ({
+    default: m.ReadOnlyLinkSection,
+  })),
+)
 
 export function MembersDialog({
   tripId,
@@ -358,6 +366,23 @@ export function MembersDialog({
                 </ul>
               )}
             </section>
+          ) : null}
+          {role === 'owner' ? (
+            <PartBoundary
+              fallback={(retry) => (
+                <ErrorState message={t('shareLink.loadError')} retry={retry} />
+              )}
+            >
+              <Suspense fallback={null}>
+                <ReadOnlyLinkSection
+                  tripId={tripId}
+                  onSignedOut={() => {
+                    reload()
+                    onClose()
+                  }}
+                />
+              </Suspense>
+            </PartBoundary>
           ) : null}
           {role === 'owner' ? (
             <section

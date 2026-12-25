@@ -417,6 +417,20 @@
     "createError": "Could not create the invite. Try again.",
     "revokeError": "Could not revoke the invite. Try again."
   },
+  "shareLink": {
+    "section": "Read-only link",
+    "intro": "Anyone with this link can read the schedule, including its notes, without an account. Hotels and other home spots are left out.",
+    "create": "Create read-only link",
+    "copy": "Copy read-only link",
+    "renew": "Renew",
+    "renewTitle": "Renew the link?",
+    "renewBody": "The old link stops working at once. Everyone who should read the schedule needs the new one.",
+    "off": "Turn off",
+    "offTitle": "Turn off the link?",
+    "offBody": "Nobody can read the schedule with this link any more.",
+    "loadError": "Could not load the read-only link.",
+    "saveError": "Could not change the read-only link. Try again."
+  },
   "join": {
     "title": "Join a trip",
     "invited": "You're invited to {{trip}}",
@@ -754,6 +768,11 @@
         "invite": {
           "create": "{{actor}} created an invite for {{trip}}",
           "revoke": "{{actor}} revoked an invite for {{trip}}"
+        },
+        "share_link": {
+          "create": "{{actor}} created a read-only link for {{trip}}",
+          "renew": "{{actor}} renewed the read-only link for {{trip}}",
+          "revoke": "{{actor}} turned off the read-only link for {{trip}}"
         },
         "spot": {
           "create": "{{actor}} added {{spot}} to {{trip}}",

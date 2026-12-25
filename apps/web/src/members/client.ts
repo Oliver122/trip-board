@@ -5,6 +5,7 @@ import {
   joinResultSchema,
   memberListSchema,
   memberSchema,
+  shareLinkSchema,
   type InviteRole,
   type JoinPreview,
   type Member,
@@ -83,6 +84,37 @@ export async function createInvite(
 
 export async function revokeInvite(inviteId: string): Promise<void> {
   await request(`/api/invites/${inviteId}`, { method: 'DELETE' })
+}
+
+/** The read-only link's token, or null when the link is off (R-85-06). */
+export async function getShareLink(
+  tripId: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const link = await requestJson(
+    `/api/trips/${tripId}/share-link`,
+    shareLinkSchema,
+    { signal },
+  )
+  return link.token
+}
+
+/** Creates the read-only link, or replaces it with a new one. */
+export async function writeShareLink(tripId: string): Promise<string | null> {
+  const link = await requestJson(
+    `/api/trips/${tripId}/share-link`,
+    shareLinkSchema,
+    { method: 'POST' },
+  )
+  return link.token
+}
+
+export async function removeShareLink(tripId: string): Promise<void> {
+  await request(`/api/trips/${tripId}/share-link`, { method: 'DELETE' })
+}
+
+export function sharedPlanUrl(token: string): string {
+  return `${window.location.origin}/shared/${token}`
 }
 
 export async function previewJoin(
