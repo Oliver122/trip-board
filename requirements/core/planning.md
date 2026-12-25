@@ -40,4 +40,5 @@ The trip's plan: entries that are either a *bucket* (a date range such as “Tok
 
 - C-PLAN-19: no DoD test covers the empty schedule message (R-11-10).
 - C-PLAN-01: R-10-01 does not mention `home`, which `packages/shared/src/plans.ts` adds to every entry (see [home](./home.md)); `outsideTripDates` is proven by T-10-10 only for an entry before the trip start.
+- C-PLAN-11: R-70-02 types digits only; Playwright's WebKit does not move to the next part of a date field by itself, so there the parts need a separator (`05-04-2026`). That is the browser's own handling, the same as in every other date field.
 - C-PLAN-17: R-11-06 says the panel's category dropdown stays editable after adding; since step 28/29 that field is a chip group (see [kinds](./kinds.md)), so the rule only covers the badge.
