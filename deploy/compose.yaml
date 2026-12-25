@@ -150,7 +150,7 @@ services:
     logging: *logging
 
   minio:
-    image: cgr.dev/chainguard/minio:latest@sha256:28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c
+    image: cgr.dev/chainguard/minio:latest@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
     restart: unless-stopped
     command: ['server', '/data', '--console-address', ':9001']
     environment:
