@@ -137,16 +137,18 @@ describe('kept text', () => {
   function Draft() {
     const [text, setText] = useKeptText('comment:s1')
     return (
-      <button data-testid="draft" onClick={() => setText('Half')}>
-        {text}
-      </button>
+      <input
+        data-testid="draft"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
     )
   }
 
   it('T-76-04 an expired session clears it, a reload of the session does not', async () => {
     function Reload() {
       const { reload } = useSession()
-      return <button data-testid="reload" onClick={reload} />
+      return <input data-testid="reload" type="checkbox" onChange={reload} />
     }
     stubApi({ 'GET /api/me': ok(me) })
     render(
@@ -158,15 +160,17 @@ describe('kept text', () => {
     )
     const status = screen.getByTestId('status')
     await waitFor(() => expect(status).toHaveTextContent('ready'))
-    fireEvent.click(screen.getByTestId('draft'))
+    fireEvent.change(screen.getByTestId('draft'), {
+      target: { value: 'Half' },
+    })
     fireEvent.click(screen.getByTestId('reload'))
     await waitFor(() => expect(status).toHaveTextContent('ready'))
-    expect(screen.getByTestId('draft')).toHaveTextContent('Half')
+    expect(screen.getByTestId('draft')).toHaveValue('Half')
 
     stubApi({ 'GET /api/me': 401 })
     fireEvent.click(screen.getByTestId('reload'))
     await waitFor(() => expect(status).toHaveTextContent('anonymous'))
-    expect(screen.getByTestId('draft')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('draft')).toHaveValue('')
     clearDrafts()
   })
 })
