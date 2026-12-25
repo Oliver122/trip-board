@@ -15,6 +15,8 @@ Tested: commit `b9fe2c8` (`origin/dev` with step 78 merged into the branch), bef
 | e2e / a11y | CI (not run here) |
 | `docs/database/checks.sql` | not run: step 73 changes no schema |
 
+**Checked again on 2026-12-25** at `b0cadef`, after steps 68, 69, 74, 80, 81, 86 and 88 were merged in: lint, typecheck and deadcode pass, `pnpm test:changed` passes (web 318/318, scripts 440/440), and `pnpm check:bundle` passes with 218383 of 256000 bytes. Step 79 (API database role, no web files) was merged after that and only checked with `pnpm req:check` and the requirement script tests.
+
 ## Definition of Done
 | ID | Type | Result | Note |
 | --- | --- | --- | --- |
