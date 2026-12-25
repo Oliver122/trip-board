@@ -88,6 +88,15 @@ test('T-54-01 pull requests that must not be merged are held', () => {
   assert.equal(held[9], undefined)
 })
 
+test('T-80-02 a Dependabot pull request is never queued on its own', () => {
+  const author = { is_bot: true, login: 'app/dependabot' }
+  const prs = [
+    pr(1, 'dependabot/npm_and_yarn/npm-small-1', { author }),
+    pr(2, 'step-91-a'),
+  ]
+  assert.deepEqual(plan(prs), { order: [2], held: {} })
+})
+
 test('T-65-06 a release candidate is never queued and is held when asked for', () => {
   const prs = [
     pr(1, 'step-91-a'),
