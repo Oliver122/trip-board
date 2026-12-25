@@ -35,6 +35,7 @@ import {
   transferOwnership,
   updateMemberRole,
 } from './client'
+import { emitMembersRefresh } from '../live/bus'
 import { MembersDialog } from './MembersDialog'
 
 function setClipboard(value: unknown) {
@@ -164,5 +165,21 @@ describe('MembersDialog copy link', () => {
     // Back in the list the message is gone.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('T-71-02 a live refetch keeps an open confirmation', async () => {
+    vi.mocked(listMembers).mockResolvedValue([
+      { userId: 'u2', name: 'Aiko', role: 'visitor', avatarUrl: null },
+    ] as never)
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
+    const confirm = screen.getByRole('button', { name: 'Transfer' })
+    const calls = vi.mocked(listMembers).mock.calls.length
+    act(() => emitMembersRefresh())
+    expect(confirm).toBeInTheDocument()
+    await act(async () => undefined)
+    expect(listMembers).toHaveBeenCalledTimes(calls + 1)
+    expect(confirm).toBeInTheDocument()
+    vi.mocked(listMembers).mockResolvedValue([])
   })
 })

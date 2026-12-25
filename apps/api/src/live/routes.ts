@@ -37,6 +37,13 @@ export function registerLiveRoutes(
       typeof lastHeader === 'string' && lastHeader.length > 0
         ? lastHeader
         : null
+    // R-71-07: a client that left during the checks gets no `close` event any
+    // more. From here to the listener below nothing waits, so none is missed.
+    const socket = request.raw.socket
+    if (socket.destroyed) {
+      reply.hijack()
+      return
+    }
     const opened = hub.reserve({
       tripId: params.id,
       userId: user.id,
@@ -62,8 +69,7 @@ export function registerLiveRoutes(
       'x-accel-buffering': 'no',
     })
     opened.start()
-    const socket = reply.raw.socket
-    socket?.on('close', () => {
+    socket.on('close', () => {
       opened.release()
     })
   })

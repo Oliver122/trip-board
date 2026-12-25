@@ -124,7 +124,6 @@ describe('voting in the spot panel', () => {
       updateSpots: vi.fn(),
       notices: [],
       dismissNotice: vi.fn(),
-      liveError: 0,
     }
     vi.mocked(spotsClient.getSpot).mockResolvedValue(
       spot as unknown as Awaited<ReturnType<typeof spotsClient.getSpot>>,

@@ -161,7 +161,9 @@ type TripContextValue = TripState & {
   notices: LiveNotice[]
   dismissNotice: (token: number) => void
   accessLost: boolean
-  liveError: number
+  /** The connection is lost and polling fails too (R-71-05). */
+  liveError: boolean
+  dismissLiveError: () => void
 }
 
 const TripContext = createContext<TripContextValue | null>(null)
@@ -199,7 +201,7 @@ export function TripProvider({
   const [imageRevision, setImageRevision] = useState(0)
   const [notices, setNotices] = useState<LiveNotice[]>([])
   const [accessLost, setAccessLost] = useState(false)
-  const [liveError, setLiveError] = useState(0)
+  const [liveError, setLiveError] = useState(false)
   const handlersRef = useRef<MapHandlers>(idleHandlers)
   const noticeToken = useRef(0)
   const membersRef = useRef(trip.members)
@@ -234,6 +236,8 @@ export function TripProvider({
   const dismissNotice = useCallback((token: number) => {
     setNotices((current) => current.filter((notice) => notice.token !== token))
   }, [])
+
+  const dismissLiveError = useCallback(() => setLiveError(false), [])
 
   // The writer of a kind change gets no live event for it (own client id), so
   // re-list the spots whenever the trip's kinds change after the first load.
@@ -276,7 +280,8 @@ export function TripProvider({
       setNotices((current) => [...current, ...named])
     },
     onLostAccess: () => setAccessLost(true),
-    onPollError: () => setLiveError((value) => value + 1),
+    onPollError: () => setLiveError(true),
+    onRecovered: () => setLiveError(false),
   }
   useTripEvents(trip.id, events, savedAt == null)
 
@@ -297,6 +302,7 @@ export function TripProvider({
       dismissNotice,
       accessLost,
       liveError,
+      dismissLiveError,
     }),
     [
       state,
@@ -313,6 +319,7 @@ export function TripProvider({
       dismissNotice,
       accessLost,
       liveError,
+      dismissLiveError,
     ],
   )
 

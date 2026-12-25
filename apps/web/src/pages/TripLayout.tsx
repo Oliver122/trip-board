@@ -5,6 +5,7 @@ import { Image as ImageIcon, Map as MapIcon } from 'lucide-react'
 import { Outlet, useMatch, useParams } from 'react-router'
 import { usePhoneView } from '../components/phone/use-phone'
 import { EmptyState, ErrorState, LoadingState } from '../components/states'
+import { Toast } from '../components/Toast'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { MapView } from '../map/MapView'
@@ -140,6 +141,8 @@ function TripWorkspace() {
     scene,
     handlersRef,
     accessLost,
+    liveError,
+    dismissLiveError,
   } = useTripData()
   const schedule = useMatch('/trips/:id/schedule')
   const photobook = useMatch('/trips/:id/photos')
@@ -294,6 +297,13 @@ function TripWorkspace() {
                   : 'order-2 w-full sm:w-[280px] sm:shrink-0 lg:w-[360px]',
         )}
       >
+        {/* Before the page, so a page's own toast is on top of it. */}
+        {liveError ? (
+          <Toast
+            toast={{ message: t('board.loadError'), kind: 'error' }}
+            onClose={dismissLiveError}
+          />
+        ) : null}
         <Outlet />
       </div>
       {phone && photobook ? (
