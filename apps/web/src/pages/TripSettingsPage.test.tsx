@@ -16,25 +16,30 @@ import { ApiError } from '../api/http'
 import i18n from '../i18n'
 import * as client from '../kinds/client'
 import { setKinds } from '../kinds/store'
-import { updateTrip } from '../trips/client'
+import { listPlan } from '../plan/client'
+import { listSpots } from '../spots/client'
+import { shiftTrip, updateTrip } from '../trips/client'
 import { TripSettingsPage } from './TripSettingsPage'
 
 const state = vi.hoisted(() => ({
   role: 'owner' as string,
   /** Replaces the trip of the rendered page, as a live update does. */
   setTrip: (() => undefined) as (trip: Trip) => void,
+  /** What `useTripData` gives; the spots and the plan are for the move dialog. */
+  board: {
+    spots: [],
+    entries: [],
+    setEntries: vi.fn(),
+    replaceSpots: vi.fn(),
+  } as Record<string, unknown>,
 }))
 
 vi.mock('../session', () => ({ useSession: () => ({ reload: vi.fn() }) }))
 vi.mock('../kinds/client')
+vi.mock('../plan/client')
+vi.mock('../spots/client')
 vi.mock('../trips/client')
-vi.mock('../trips/trip-context', () => ({
-  useTripData: () => {
-    const [trip, setTrip] = useState(() => tripWith({}))
-    state.setTrip = setTrip
-    return { trip, setTrip }
-  },
-}))
+vi.mock('../trips/trip-context', () => ({ useTripData: () => state.board }))
 
 function tripWith(patch: Partial<Trip>): Trip {
   return {
@@ -64,6 +69,13 @@ const food: SpotKind = {
   spotCount: 0,
 }
 
+function Board() {
+  const [trip, setTrip] = useState(() => tripWith({}))
+  state.setTrip = setTrip
+  state.board = { ...state.board, trip, setTrip }
+  return <TripSettingsPage />
+}
+
 function renderPage(role: TripRole, url = '/trips/trip-1/settings') {
   state.role = role
   setKinds(tripWith({}).id, [food], 12)
@@ -75,7 +87,7 @@ function renderPage(role: TripRole, url = '/trips/trip-1/settings') {
   vi.mocked(client.latestKindRequest).mockResolvedValue(null)
   render(
     <MemoryRouter initialEntries={[url]}>
-      <TripSettingsPage />
+      <Board />
     </MemoryRouter>,
   )
 }
@@ -176,6 +188,63 @@ describe('trip settings form and changes of other members', () => {
     act(() => state.setTrip(tripWith({ name: 'Honshu', updatedAt: third })))
     expect(startField()).toHaveValue('2026-04-01')
     expect(nameField()).toHaveValue('Nippon')
+  })
+
+  it('T-75-02 dates nobody edited follow a trip someone else moved, and the save still finds the conflict', async () => {
+    const dated = { startDate: '2026-04-01', endDate: '2026-04-14' }
+    act(() => state.setTrip(tripWith({ ...dated, updatedAt: second })))
+    type(nameField(), 'Nippon')
+    const moved = tripWith({
+      startDate: '2026-04-08',
+      endDate: '2026-04-21',
+      updatedAt: third,
+    })
+    act(() => state.setTrip(moved))
+    expect(nameField()).toHaveValue('Nippon')
+    expect(startField()).toHaveValue('2026-04-08')
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-04-21')
+
+    answerConflict(moved)
+    save()
+    expect(await screen.findByTestId('conflict-dialog')).toBeInTheDocument()
+    expect(vi.mocked(updateTrip).mock.calls[0]?.[2]).toBe(second)
+  })
+
+  it('T-75-03 a save after moving the trip here carries the updatedAt of the moved trip', async () => {
+    const dated = { startDate: '2026-04-01', endDate: '2026-04-14' }
+    act(() => state.setTrip(tripWith({ ...dated, updatedAt: second })))
+    type(nameField(), 'Nippon')
+
+    const moved = { startDate: '2026-04-08', endDate: '2026-04-21' }
+    vi.mocked(shiftTrip).mockResolvedValueOnce(
+      tripWith({ ...moved, updatedAt: third }),
+    )
+    vi.mocked(listPlan).mockResolvedValue([])
+    vi.mocked(listSpots).mockResolvedValue({ spots: [], total: 0 })
+    fireEvent.click(screen.getByRole('button', { name: 'Move trip…' }))
+    type(screen.getByLabelText('New start date'), '2026-04-08')
+    fireEvent.click(screen.getByRole('button', { name: 'Move trip' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(shiftTrip).toHaveBeenCalledExactlyOnceWith(
+      tripWith({}).id,
+      7,
+      second,
+    )
+
+    vi.mocked(updateTrip).mockResolvedValueOnce(
+      tripWith({ ...moved, name: 'Nippon', updatedAt: third }),
+    )
+    save()
+    await waitFor(() =>
+      expect(updateTrip).toHaveBeenCalledExactlyOnceWith(
+        tripWith({}).id,
+        { name: 'Nippon', ...moved },
+        third,
+      ),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    )
   })
 
   it('T-75-03 a second save carries the updatedAt of the first answer', async () => {

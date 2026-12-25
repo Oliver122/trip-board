@@ -79,6 +79,7 @@ flowchart LR
     S75["75 Trip settings no longer overwrite someone else's change"]
     S78["78 Background jobs catch up after restarts and outages"]
     S80["80 Library updates that can actually be merged"]
+    S81["81 Move the whole trip to new dates"]
     S86["86 Used invites no longer open closed sign-ups"]
     S88["88 A smaller requirements index and reference docs that stay true"]
     S00 --> S01
@@ -248,6 +249,11 @@ flowchart LR
     S45 --> S78
     S50 --> S80
     S65 --> S80
+    S10 --> S81
+    S11 --> S81
+    S12 --> S81
+    S19 --> S81
+    S46 --> S81
     S28 --> S86
     S30 --> S88
     S37 --> S88
@@ -331,6 +337,7 @@ flowchart LR
 | 75 | [Trip settings no longer overwrite someone else's change](./75-trip-settings-conflicts.md) | integrated 2026-12-23 | C-TRIP-12 | Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
+| 81 | [Move the whole trip to new dates](./81-move-trip-dates.md) | integrated 2026-12-23 | C-PLAN-03, C-PLAN-18, C-TRIP-12, C-TRIP-14 | In a copy of Japan 2026, move the trip 7 days later: every entry, visit and hotel stay is 7 days later, with the same times and order. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
 
@@ -829,7 +836,7 @@ Source: [core/planning.md](./core/planning.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-PLAN-01 | `GET /trips/:id/plan` (any member) returns the plan entries in chronological order (start date, start time, sort order), each with its spots in order, its resolved `home` and `outsideTripDates: true` when it lies outside the trip's dates (if the trip has any), and its `color` (null or 1–8, C-PLAN-24). | active | 10 | 64 | T-10-02, T-10-10, T-64-06 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-02 | `POST /trips/:id/plan` (planner, board admin, owner) creates a bucket `{title, startDate, endDate, startTime?, endTime?, info?, color?}` or a single `{title, date, startTime?, endTime?, info?, color?}` → 201. | active | 10 | 64 | T-10-01, T-64-06 | `apps/api/src/plan/plan.test.ts` |
-| C-PLAN-03 | `PATCH /plan/:id` and `DELETE /plan/:id` (planner and up; delete → 204) change or remove an entry, and deleting an entry never deletes its spots. | active | 10 | 64 | T-10-06, T-10-07, T-64-06 | `apps/api/src/plan/plan.test.ts` |
+| C-PLAN-03 | `PATCH /plan/:id` and `DELETE /plan/:id` (planner and up; delete → 204) change or remove an entry, and deleting an entry never deletes its spots. | active | 10 | 64, 81 | T-10-06, T-10-07, T-64-06, T-81-03 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-04 | `POST /plan/:id/spots {spotId, visitDate?, visitTime?, info?}` (planner and up) links a spot into an entry → 201; the same spot may be in many entries and more than once in one bucket (for example on two days), a spot of another trip is 404, and a visit time needs a visit date. | active | 10 | — | T-10-03, T-10-04, T-10-09 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-05 | `PATCH /plan/:id/spots/:linkId` changes a visit's date, time and info, or moves it to another entry of the same trip when the body has `planEntryId` (with an optional `visitDate`): the visit becomes the last of the target's order and keeps its time and info, the time is cleared when the new `visitDate` is missing, a target of another trip or an unknown one is 404, a date outside the target's range is 400 `outside_range` (C-PLAN-06), and the move records `plan.spot_move` with `{fromEntryId, toEntryId, fromDate, toDate}`. | active | 10 | 46 | T-10-05, T-10-08, T-46-03 | `apps/api/src/plan/plan.test.ts` |
 | C-PLAN-06 | A `visitDate` must lie inside the entry's range (a single's date, a bucket's start to end); otherwise the write is 400 with `fields.visitDate = "outside_range"` and the message “Visit date must be inside the plan entry range”. | active | 10 | — | T-10-06 | `apps/api/src/plan/plan.test.ts` |
@@ -844,7 +851,7 @@ Source: [core/planning.md](./core/planning.md)
 | C-PLAN-15 | After a move the row animates to its place and is highlighted for about a second (only the highlight with reduced motion), keyboard focus returns to the ⋯ button of the moved row so the same spot can be moved again, and an `aria-live="polite"` region announces the new position. | active | 18 | 42 | T-18-07, T-18-08, T-42-13 | `apps/web/src/plan/ScheduleList.test.tsx`, `e2e/quality.spec.ts`, `e2e/schedule-rows.spec.ts` |
 | C-PLAN-16 | Selecting an entry zooms the schedule's side map to its spots and highlights them. | active | 11 | — | T-11-04 | `e2e/schedule.spec.ts` |
 | C-PLAN-17 | The spot panel's “In plans” section lists the spot's entries with remove buttons and “+ Add to plan” (choose an entry, optional date and time); adding switches the spot's badge to *Planned* at once. | active | 11 | — | T-11-02 | `e2e/schedule.spec.ts` |
-| C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | — | T-11-06 | `e2e/schedule.spec.ts` |
+| C-PLAN-18 | Editing a bucket's range warns, before saving, how many visit dates will be cleared (“1 visit date will be cleared”). | active | 11 | 81 | T-11-06, T-81-04 | `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/move-trip.spec.ts`, `e2e/schedule.spec.ts` |
 | C-PLAN-19 | An empty schedule shows “Nothing planned yet — create a bucket like ‘Tokyo, 12–16 Apr’”. | active | 11 | — | — | — |
 | C-PLAN-20 | Delete in the plan entry dialog is a trash icon button (“Delete entry”) that first asks “Delete this entry?” inline above *Cancel* and *Delete*; confirming deletes the entry. | active | 31 | — | T-31-07, T-31-09, T-31-10 | `apps/web/src/comments/SpotDiscussion.test.tsx`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/spots/SpotPanel.test.tsx`, `e2e/delete-icons.spec.ts` |
 | C-PLAN-21 | The plan is also read as days, computed in the browser and never stored: `planDays(entries, {tripStart})` in `packages/shared` returns one day for each date that has a dated visit in any entry, in date order, with its automatic colour index (`(dayNumber − 1) mod 8`, where `dayNumber` counts from the trip's start date, or from the first dated visit when the trip has no dates) and its stops in day order (timed visits by time, then untimed ones by `sort_order`, ties by the entry's start), each stop with `linkId`, `entryId`, `spotId` its 1-based `stopNumber` and its colour (its entry's chosen one, else the day's automatic one); the day's own colour is a chosen one only when all its stops belong to entries with that same colour, and a chosen colour never changes any day's automatic colour; a spot visited twice on one day is two stops, and each entry's undated visits come back separately as its *any day* list. | active | 46 | 64 | T-46-01, T-64-09 | `apps/web/src/plan/plan-days.test.ts` |
@@ -903,9 +910,10 @@ Source: [core/trips.md](./core/trips.md)
 | C-TRIP-07 | The role guard `requireTripRole(min)` orders roles visitor < planner < admin < owner and is reused by every trip-scoped route: an unknown trip or a non-member is `404`, a member below the minimum is `403`. | active | 04 | 28 | T-04-07, T-28-01 | `apps/api/src/trips/roles.test.ts` |
 | C-TRIP-08 | A stored role value the API does not know is never trusted silently: `parseTripRole` returns `null` for it, and only `roleOrVisitor` falls back to `visitor`, after logging a warning. | active | 26 | — | T-26-11 | `apps/api/src/http/error-shape.test.ts`, `apps/api/src/trips/roles.test.ts` |
 | C-TRIP-09 | `activity.record(tx, {actor, trip, action, entityId, metadata})` writes an `activity_events` row inside the caller's transaction, so a failed write leaves no event. | active | 04 | — | T-04-10 | `apps/api/src/trips/trips.test.ts` |
+| C-TRIP-14 | `POST /trips/:id/shift {days, expectedUpdatedAt}` (planner, board admin or owner; visitor `403`, non-member `404`) moves the trip's start and end date, all plan entries, all dated visits and all home stay dates by `days` in one transaction; times, order, colours and undated visits stay the same. | active | 81 | — | T-81-01, T-81-02, T-81-05 | `apps/api/src/trips/shift.test.ts`, `apps/web/src/live/use-trip-events.test.tsx`, `e2e/move-trip.spec.ts` |
 | C-TRIP-10 | The My trips page (`/trips`) shows one card per trip with name, dates, a 12 px role badge with the border token centred on the title line, up to four member avatars (see [app](./app.md)), the creator, “N new comments” when there are unread ones, a link to the trip and a 44 × 44 px ⋯ menu (“Actions for <trip name>” / “Aktionen für <Reisename>”) with *Trip settings*. | active | 04 | 20, 24, 42 | T-04-08, T-20-12, T-42-07, T-42-18 | `apps/web/src/trips/MemberAvatars.test.tsx`, `e2e/account-and-cards.spec.ts`, `e2e/page-header.spec.ts`, `e2e/trips.spec.ts` |
 | C-TRIP-11 | The create-trip dialog asks for a name, a region picked from a search field and an optional date range; picking a region fills its bbox and its IANA time zone (the browser zone is the default). | active | 04 | — | T-04-08 | `e2e/trips.spec.ts` |
-| C-TRIP-12 | The trip settings page (`/trips/:id/settings`, the *Settings* tab of a trip, at most `max-w-3xl` wide) shows the trip name, role and dates; planners, board admins and owners can edit name, start and end date with inline field errors, visitors see it read-only. | active | 04 | 19, 32, 75 | T-32-02, T-32-09, T-75-01, T-75-02, T-75-03, T-75-06 | `apps/web/src/pages/TripSettingsPage.test.tsx`, `e2e/kinds-settings.spec.ts`, `e2e/live.spec.ts` |
+| C-TRIP-12 | The trip settings page (`/trips/:id/settings`, the *Settings* tab of a trip, at most `max-w-3xl` wide) shows the trip name, role and dates; planners, board admins and owners can edit name, start and end date with inline field errors, visitors see it read-only. | active | 04 | 19, 32, 75, 81 | T-32-02, T-32-09, T-75-01, T-75-02, T-75-03, T-75-06, T-81-04 | `apps/web/src/pages/TripSettingsPage.test.tsx`, `apps/web/src/plan/EntryDialog.test.tsx`, `apps/web/src/trips/MoveTripDialog.test.tsx`, `e2e/kinds-settings.spec.ts`, `e2e/live.spec.ts`, `e2e/move-trip.spec.ts` |
 | C-TRIP-13 | Only the owner sees *Delete trip* on the settings page; it opens a dialog that keeps the red confirm button disabled until the exact trip name is typed, then deletes the trip and returns to `/trips`. | active | 04 | 20 | T-04-09, T-20-10 | `e2e/polish.spec.ts`, `e2e/trips.spec.ts` |
 
 ## Coverage
@@ -928,7 +936,7 @@ Source: [core/trips.md](./core/trips.md)
 | ops | 78 | 77 | 1 | 0 |
 | planning | 24 | 24 | 0 | 1 |
 | spots | 29 | 29 | 0 | 0 |
-| trips | 13 | 13 | 0 | 0 |
-| **Total** | 453 | 451 | 2 | 5 |
+| trips | 14 | 14 | 0 | 0 |
+| **Total** | 454 | 452 | 2 | 5 |
 
 T-IDs in core rules not located (non-manual): **0**
