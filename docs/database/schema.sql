@@ -872,6 +872,20 @@ CREATE TABLE spot_comment_reads (
   FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE
 );
 
+-- Votes (step 83): one row per member who wants to visit a spot. It goes away
+-- with the spot and with the membership, so only current members count.
+CREATE TABLE spot_votes (
+  trip_id    uuid        NOT NULL,
+  spot_id    uuid        NOT NULL,
+  user_id    uuid        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (spot_id, user_id),
+  FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (trip_id, user_id) REFERENCES trip_members (trip_id, user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX spot_votes_member_idx ON spot_votes (trip_id, user_id);
+
 -- Trip updates (step 60): a short message to the whole trip, shown in the
 -- News panel. @username mentions are matched when the update is read.
 CREATE TABLE trip_updates (

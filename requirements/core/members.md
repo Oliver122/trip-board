@@ -8,7 +8,7 @@ Who belongs to a trip and what they may do: the four trip roles (owner, board ad
 | --- | --- | --- | --- | --- | --- |
 | C-MEMB-01 | `requireTripRole(min)` guards every trip-scoped route with the order visitor < planner < board admin < owner; a non-member gets 404 (never 403) so the trip's existence is not revealed, and a member below the minimum gets 403. <!-- R-04-05, R-26-09, R-28-01 --> | active | 04 | 26, 28 | T-04-07, T-28-01 |
 | C-MEMB-02 | A board admin (`trip_role` value `admin`) can do everything a planner can plus manage the trip's spot kinds, while members, invites and ownership transfer stay owner only. <!-- R-28-01, R-28-02 --> | active | 28 | — | T-28-02 |
-| C-MEMB-03 | Permissions on all routes follow the matrix in `docs/PROJECT_SCOPE.md` §5.6 (owner, board admin, planner, visitor, non-member), so every write route returns the same status for the same role. <!-- R-13-11, R-28-02 --> | active | 13 | 28 | T-13-10, T-28-02 |
+| C-MEMB-03 | Permissions on all routes follow the matrix in `docs/PROJECT_SCOPE.md` §5.6 (owner, board admin, planner, visitor, non-member), so every write route returns the same status for the same role. Voting for a spot (C-SPOT-30) is open to every member, visitors included. <!-- R-13-11, R-28-02, R-83-01 --> | active | 13 | 28, 83 | T-13-10, T-28-02, T-83-01 |
 | C-MEMB-04 | Stored role strings are read through one `parseTripRole`; an unknown stored role is treated as a data error and falls back to `visitor` (least privilege) only at the one call site that needs a fallback (`roleOrVisitor`). <!-- R-26-09 --> | active | 26 | — | T-26-11 |
 
 ## Members
