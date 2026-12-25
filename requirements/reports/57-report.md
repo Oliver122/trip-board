@@ -55,6 +55,16 @@ None at `ad121cb`.
 
 Found during this run and fixed: at `2c209d3`, `pnpm test` failed in `apps/web/src/hover-lint.test.ts` (T-20-02), 1 of 613 web tests, because of a bare `<button>` in `PhotobookPage.pictures.test.tsx`. `ad121cb` replaces it.
 
+## First CI run (pull request #98, run 51744193771, at `26ebdbd`)
+
+T-57-05, 07, 08, 09 and T-57-04 at 1280 and 768 px passed in every browser they ran in. Three problems were found and fixed; the next CI run has to prove the fixes.
+
+| ID | Browsers | Cause | Fix |
+| --- | --- | --- | --- |
+| T-57-04 (375 px) | chromium, firefox, webkit | A stack was cut off by 2 px at the right edge. React's StrictMode mounts the effects twice in development; the map's own limits zoomed in between, and the view was not fitted again | `2c1725e`, with a unit test that fails without it |
+| T-57-10 (low data, light and dark) | chromium, firefox, webkit | The size shown on a picture that is not loaded yet was missing in the button's accessible name | `e733770` |
+| T-57-03 | flaky in chromium and webkit, passed on retry | The spec measured the book before it was visible again | `7be9277` |
+
 ## Global DoD (G-1..G-10)
 
 - G-1: gap. The unit tests pass; the e2e and a11y tests wait for CI.
