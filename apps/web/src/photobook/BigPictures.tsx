@@ -123,6 +123,14 @@ export function BigPictures({
     map.resize()
     showAll()
   }, [map, ready, showAll])
+  // Without the mode the map keeps its own limits, which may have moved this
+  // view: freed again (React's StrictMode does that), it is fitted again.
+  useLayoutEffect(
+    () => () => {
+      fitted.current = null
+    },
+    [map],
+  )
 
   return (
     <>

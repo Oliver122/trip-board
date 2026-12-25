@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import type { Map as MaplibreMap } from 'maplibre-gl'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmProvider } from '../components/ui/confirm'
 import i18n from '../i18n'
@@ -228,6 +229,27 @@ describe('T-57-04 the map of the mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show all photos' }))
     expect(spies.easeTo).toHaveBeenCalledTimes(2)
     expect(spies.easeTo.mock.lastCall![0].zoom).toBeLessThan(5)
+  })
+
+  it('fits again when the map was freed again, as in StrictMode', () => {
+    const { map, spies } = fakeMap(375)
+    render(
+      <StrictMode>
+        <ConfirmProvider>
+          <BigPictures
+            map={map}
+            bbox={bbox}
+            scene={{ status: 'ready', unplaced: 0, photos: [picture('a')] }}
+            {...handlers}
+          />
+        </ConfirmProvider>
+      </StrictMode>,
+    )
+    const freed = spies.setTransformConstrain.mock
+    expect(freed.lastCall![0]).toBeTypeOf('function')
+    expect(spies.easeTo.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      freed.invocationCallOrder.at(-1)!,
+    )
   })
 
   it('lets the map go out of its limits only while the mode is open', () => {
