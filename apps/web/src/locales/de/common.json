@@ -429,6 +429,12 @@
     "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
     "rateLimited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
   },
+  "sharedPlan": {
+    "readOnly": "Zeitplan, nur zum Lesen",
+    "empty": "Noch nichts geplant.",
+    "gone": "Dieser Link ist nicht mehr aktiv",
+    "goneHint": "Bitte die Person, die ihn dir geschickt hat, um einen neuen Link."
+  },
   "account": {
     "title": "Konto & Einstellungen",
     "listFollowsMap": "Liste folgt der Karte",

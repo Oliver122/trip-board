@@ -429,6 +429,12 @@
     "unknownHint": "Ask the person who invited you for a new link.",
     "rateLimited": "Too many attempts. Wait a minute and try again."
   },
+  "sharedPlan": {
+    "readOnly": "Schedule, read only",
+    "empty": "Nothing planned yet.",
+    "gone": "This link is no longer active",
+    "goneHint": "Ask the person who sent it to you for a new link."
+  },
   "account": {
     "title": "Account & settings",
     "listFollowsMap": "List follows map",
