@@ -53,6 +53,8 @@ WORKDIR /app
 COPY --from=api-deps /out/node_modules ./node_modules
 COPY --from=api-deps /out/package.json ./package.json
 COPY --from=build /src/apps/api/drizzle ./drizzle
+# R-77-02: the fonts of the PDF export, with their license.
+COPY --from=build /src/apps/api/fonts ./fonts
 # Source maps embed the TypeScript sources, so they stay out of the image.
 COPY --from=build /src/apps/api/dist ./dist
 RUN find dist -name '*.map' -delete

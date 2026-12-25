@@ -23,6 +23,15 @@ test.beforeEach(async ({ page }) => {
 const block = (page: Page, file: RegExp) =>
   page.route(file, (route) => route.abort())
 
+// The app sets the class a moment after the system theme changes. Only then do
+// the colours start to fade, which the axe check waits for.
+const expectTheme = (page: Page, theme: 'light' | 'dark') =>
+  expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.classList.contains('dark')),
+    )
+    .toBe(theme === 'dark')
+
 test('T-73-03 a blocked map file leaves the list and an open draft alone', async ({
   page,
 }) => {
@@ -101,6 +110,7 @@ test('T-73-04 the page error has no serious axe issue and leaves the focus on th
   }
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
+    await expectTheme(page, colorScheme)
     await expectNoSeriousViolations(page, `page error ${colorScheme}`)
   }
 
@@ -133,7 +143,11 @@ test('T-73-04 the full-page error has no serious axe issue and moves no focus', 
     await page.screenshot({ path: `test-results/73/app-${width}.png` })
   }
   for (const colorScheme of ['light', 'dark'] as const) {
+    // Nothing of the app is left to follow the system theme, so open it anew.
     await page.emulateMedia({ colorScheme })
+    await page.goto('/admin')
+    await expect(error).toBeVisible()
+    await expectTheme(page, colorScheme)
     await expectNoSeriousViolations(page, `app error ${colorScheme}`)
   }
 
