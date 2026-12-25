@@ -121,6 +121,7 @@
     {
       "paths": ["apps/web/src/list/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/spots.spec.ts",
         "e2e/quality.spec.ts",
         "e2e/scroll.spec.ts",
@@ -135,6 +136,7 @@
       "specs": [
         "e2e/live.spec.ts",
         "e2e/trip-updates.spec.ts",
+        "e2e/votes.spec.ts",
         "e2e/move-trip.spec.ts"
       ]
     },
@@ -264,6 +266,7 @@
     {
       "paths": ["apps/web/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
@@ -445,6 +448,7 @@
     {
       "paths": ["apps/api/src/spots/**"],
       "specs": [
+        "e2e/votes.spec.ts",
         "e2e/comments.spec.ts",
         "e2e/delete-icons.spec.ts",
         "e2e/chips.spec.ts",
