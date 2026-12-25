@@ -65,14 +65,15 @@ describe.skipIf(!hasDb)('the database login of the API', () => {
       await run(
         `INSERT INTO ${name} (${col}) SELECT ${col} FROM ${name} WHERE false`,
       )
-      const update = run(`UPDATE ${name} SET ${col} = ${col} WHERE false`)
-      const remove = run(`DELETE FROM ${name} WHERE false`)
-      if (name === 'admin_audit_log') {
-        await expect(update).rejects.toMatchObject(denied)
-        await expect(remove).rejects.toMatchObject(denied)
-      } else {
-        await expect(update, name).resolves.toBeDefined()
-        await expect(remove, name).resolves.toBeDefined()
+      for (const sql of [
+        `UPDATE ${name} SET ${col} = ${col} WHERE false`,
+        `DELETE FROM ${name} WHERE false`,
+      ]) {
+        if (name === 'admin_audit_log') {
+          await expect(run(sql), sql).rejects.toMatchObject(denied)
+        } else {
+          await expect(run(sql), sql).resolves.toBeDefined()
+        }
       }
     }
   })
