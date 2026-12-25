@@ -312,6 +312,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | POST | `/trips` | signed in | Create a trip; the creator becomes owner |
 | GET | `/trips/:id` | visitor | One trip; 404 for non-members |
 | PATCH | `/trips/:id` | planner | Change name, dates or region box |
+| POST | `/trips/:id/shift` | planner | Move the trip, its entries, dated visits and home stays by `days` |
 | DELETE | `/trips/:id` | owner | Delete the trip with its spots, plans and members |
 | GET | `/trips/:id/members` | visitor | Members with their roles |
 | PATCH | `/trips/:id/members/:userId` | owner | Change a member's role to admin, planner or visitor |
@@ -348,7 +349,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/trips/:id/events` | visitor | Live changes as a Server-Sent Events stream (`stream`) |
 | GET | `/trips/:id/plan` | visitor | Plan entries with their spots and homes |
 | POST | `/trips/:id/plan` | planner | Create a bucket or a single |
-| PATCH | `/plan/:id` | planner | Change an entry |
+| PATCH | `/plan/:id` | planner | Change an entry; with `moveVisits` its dated visits move with a new start date |
 | DELETE | `/plan/:id` | planner | Delete an entry; its spots stay |
 | POST | `/plan/:id/spots` | planner | Add a spot to an entry |
 | PATCH | `/plan/:id/spots/:linkId` | planner | Change a visit's date, time or info, or move it to another entry (`planEntryId`) |
