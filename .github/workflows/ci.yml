@@ -451,8 +451,9 @@ jobs:
           SMOKE_PORT: '18080'
           SMOKE_TLS_PORT: '18443'
         run: bash scripts/image-smoke.sh
-      # T-67-05: two 50-megapixel originals within the api's 384 MB.
-      - name: Check the memory of photo processing
+      # T-67-05, T-77-03: two 50-megapixel originals and a 500-spot PDF within
+      # the api's 384 MB.
+      - name: Check the memory of photo processing and the PDF export
         run: bash scripts/image-memory.sh
       # T-69-02: a deploy's dump brings the data back as docs/SERVER_MOVE.md says.
       - name: Restore the dump of a deploy
