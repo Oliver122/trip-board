@@ -1,4 +1,4 @@
-import { ImagePlus, LoaderCircle, Map as MapIcon } from 'lucide-react'
+import { ImagePlus, Images, LoaderCircle, Map as MapIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../components/ui/button'
@@ -6,12 +6,19 @@ import { phoneQuery, useMediaQuery } from '../lib/media'
 import { cn } from '../lib/utils'
 import type { Uploads } from './use-uploads'
 
-/** Day bar, *Add photos* and *Map* above the scrolling book (R-56-05, R-56-06). */
+/** The *Big pictures* button; it takes the focus when a picture is gone (R-57-12). */
+export const picturesButtonId = 'photobook-pictures'
+
+/**
+ * Day bar, *Add photos*, *Big pictures* and *Map* above the scrolling book
+ * (R-56-05, R-56-06, R-57-01).
+ */
 export function Toolbar({
   days,
   currentDay,
   onDay,
   uploads,
+  pictures,
   map,
 }: {
   /** One entry per day page, in order; the day bar shows from two entries on. */
@@ -21,6 +28,8 @@ export function Toolbar({
   onDay: (key: string) => void
   /** Null for visitors: no *Add photos*. */
   uploads: Uploads | null
+  /** The big pictures mode, at every width. */
+  pictures: { open: boolean; onToggle: () => void }
   /** Null below 640 px, where the floating button switches the view. */
   map: { open: boolean; onToggle: () => void } | null
 }) {
@@ -49,8 +58,6 @@ export function Toolbar({
       behavior: reduced ? 'auto' : 'smooth',
     })
   }, [currentDay, keys, phone, reduced])
-
-  if (!showDays && !uploads && !map) return null
 
   const progress = uploads?.running ? uploads.progress : null
   const progressText = progress
@@ -135,6 +142,19 @@ export function Toolbar({
               />
             </>
           ) : null}
+          <Button
+            id={picturesButtonId}
+            variant="outline"
+            size={phone ? 'icon' : 'default'}
+            data-testid="photobook-pictures"
+            aria-pressed={pictures.open}
+            aria-label={phone ? t('photobook.pictures.toggle') : undefined}
+            className={cn(pictures.open && 'border-foreground bg-hover')}
+            onClick={pictures.onToggle}
+          >
+            <Images aria-hidden="true" className="size-5" />
+            {phone ? null : t('photobook.pictures.toggle')}
+          </Button>
           {map ? (
             <Button
               variant="outline"

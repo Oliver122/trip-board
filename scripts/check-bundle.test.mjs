@@ -21,6 +21,7 @@ const base = {
   'BoardPage-1.js': 'console.log("board")',
   'SchedulePage-1.js': 'console.log("schedule")',
   'TripSettingsPage-1.js': 'console.log("settings")',
+  'BigPictures-1.js': 'console.log("pictures")',
   'maplibre-gl-worker-1.js': '(function(){self.onmessage=function(){}})()',
 }
 
@@ -168,4 +169,13 @@ test('T-74-01 the good folder passes, also with another file preloaded', () => {
     'util-1.js',
   ])
   assert.equal(status, 0, out)
+})
+
+test('T-57-12 the big pictures without a file of their own, or in the first load, fail and are named', () => {
+  const missing = run({ 'BigPictures-1.js': null })
+  assert.equal(missing.status, 1)
+  assert.match(missing.out, /Expected a separate chunk .*BigPictures-/)
+  const early = run({}, ['BigPictures-1.js'])
+  assert.equal(early.status, 1)
+  assert.match(early.out, /is part of the first load: BigPictures-1\.js/)
 })

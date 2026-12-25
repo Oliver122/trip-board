@@ -101,7 +101,7 @@ const onePixelPng = Buffer.from(
 )
 
 /** Uploads a photo through the API (no GPS, no date) and returns its id. */
-async function uploadPhoto(
+export async function uploadPhoto(
   page: Page,
   tripId: string,
   fields: Record<string, string> = {},
