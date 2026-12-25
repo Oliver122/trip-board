@@ -23,29 +23,36 @@ const empty: KindsState = {
 }
 const states = new Map<string, KindsState>()
 const listeners = new Map<string, Set<() => void>>()
-const loading = new Map<string, Promise<void>>()
+const loading = new Map<string, Promise<boolean>>()
 
 function set(tripId: string, next: KindsState) {
   states.set(tripId, next)
   for (const listener of listeners.get(tripId) ?? []) listener()
 }
 
-/** Fetches the kinds again. Callers: the hook on mount, live `kind` events, dialog writes. */
-export function reloadKinds(tripId: string): Promise<void> {
+/**
+ * Fetches the kinds again; false when that failed. Callers: the hook on mount,
+ * live `kind` events and full refetches, dialog writes.
+ */
+export function reloadKinds(tripId: string): Promise<boolean> {
   const pending = loading.get(tripId)
   if (pending) return pending
   const run = Promise.all([
     listKinds(tripId)
-      .then((list) => set(tripId, { ...list, error: false }))
+      .then((list) => {
+        set(tripId, { ...list, error: false })
+        return true
+      })
       .catch(() => {
         const previous = states.get(tripId) ?? empty
         set(tripId, { ...previous, error: true })
+        return false
       }),
     // The dialog's request state follows every kind change (a live notice
     // after an admin decision), but only while a dialog watches it.
     requestWatchers.get(tripId) ? reloadKindRequest(tripId) : undefined,
   ])
-    .then(() => undefined)
+    .then(([loaded]) => loaded)
     .finally(() => loading.delete(tripId))
   loading.set(tripId, run)
   return run
@@ -86,10 +93,9 @@ export function useTripKinds(tripId: string | undefined): KindsState & {
   useEffect(() => {
     if (tripId && !states.get(tripId)?.kinds) void reloadKinds(tripId)
   }, [tripId])
-  const reload = useCallback(
-    () => (tripId ? reloadKinds(tripId) : Promise.resolve()),
-    [tripId],
-  )
+  const reload = useCallback(async () => {
+    if (tripId) await reloadKinds(tripId)
+  }, [tripId])
   return { ...state, reload }
 }
 

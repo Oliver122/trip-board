@@ -79,7 +79,6 @@ export function SchedulePage() {
     updateSpots,
     notices,
     dismissNotice,
-    liveError,
   } = useTripData()
   const { kinds } = useTripKinds(trip.id)
   const [dialog, setDialog] = useState<DialogState | null>(null)
@@ -116,13 +115,6 @@ export function SchedulePage() {
   const lang = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const tripId = id ?? trip.id
   const canEdit = trip.role !== 'visitor'
-
-  const seenLiveError = useRef(0)
-  useEffect(() => {
-    if (liveError === seenLiveError.current) return
-    seenLiveError.current = liveError
-    setToast(t('board.loadError'))
-  }, [liveError, t])
 
   useEffect(() => {
     if (notices.length === 0) return
