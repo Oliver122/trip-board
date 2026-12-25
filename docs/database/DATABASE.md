@@ -367,7 +367,7 @@ Single row (`id = true`). Platform defaults and limits, editable in the admin ar
 - `db_capacity_bytes`, `blob_capacity_bytes`: the size of your database plan / storage bucket, entered by the admin. The app cannot resize the database itself; these values drive the usage bars and warnings.
 - `capacity_warn_pct`: warning threshold (default 80 %).
 - `default_max_kinds` (default 12, `CHECK BETWEEN 1 AND 64`): kinds per trip unless the trip has a `trips.max_kinds` override.
-- `uploads_enabled`, `signups_enabled`: kill switches. With uploads off, all uploads return 503. With signups off, unknown Discord accounts can't log in, except with a valid invite code.
+- `uploads_enabled`, `signups_enabled`: kill switches. With uploads off, all uploads return 503. With signups off, unknown Discord accounts can't log in, except with an invite code that is unused, not revoked and not expired.
 
 ### activity_events
 What users do (“who is doing what”). The API writes one row per change **in the same transaction** as the change. Action names are `<entity>.<verb>`:
