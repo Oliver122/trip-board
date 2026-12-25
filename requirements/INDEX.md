@@ -76,6 +76,7 @@ flowchart LR
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
     S70["70 Typing a date in the schedule dialog gives the right date"]
+    S73["73 A page part that fails to load no longer blanks the app"]
     S74["74 Make room in the first page load again"]
     S75["75 Trip settings no longer overwrite someone else's change"]
     S78["78 Background jobs catch up after restarts and outages"]
@@ -245,6 +246,9 @@ flowchart LR
     S50 --> S69
     S11 --> S70
     S64 --> S70
+    S26 --> S73
+    S50 --> S73
+    S51 --> S73
     S15 --> S74
     S65 --> S74
     S19 --> S75
@@ -348,6 +352,7 @@ flowchart LR
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
 | 70 | [Typing a date in the schedule dialog gives the right date](./70-typed-dates-in-the-schedule.md) | integrated 2026-12-23 | C-PLAN-11 | On a browser that shows dates as TT.MM.JJJJ, open *+ Bucket*, type 05042026 into *Start date*: the field shows 05.04.2026 and the saved bucket starts on 5 April. |
+| 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
 | 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 75 | [Trip settings no longer overwrite someone else's change](./75-trip-settings-conflicts.md) | integrated 2026-12-23 | C-TRIP-12 | Open the settings of one trip in two browsers, change the start date in one without saving, rename the trip in the other, then save the first: the conflict dialog appears. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
@@ -452,6 +457,7 @@ Source: [core/app.md](./core/app.md)
 | C-APP-41 | Copying goes through `copyText` (`lib/copy-text.ts`) and `components/copy.tsx`: `navigator.clipboard` where it exists, otherwise a temporary hidden text field and `document.execCommand('copy')`, because browsers offer the clipboard only on HTTPS. | active | 55 | — | T-55-01, T-55-02, T-55-04 | `apps/web/src/lib/copy-text.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/share/bookmarklet.test.tsx`, `apps/web/src/spots/CopyAddress.test.tsx`, `e2e/production/copy.spec.ts` |
 | C-APP-42 | *Account & settings* has a card *Discord notifications* / *Discord-Benachrichtigungen* (C-APP-43) with two `Switch` rows, *Messages* / *Nachrichten* (“A DM for new comments and updates in my trips”) and *Mentions* / *Erwähnungen* (“A DM when someone writes @<own username>”), and one help line saying a Discord server must be shared with the Trip Board bot. | active | 60 | 62 | T-60-04, T-60-12, T-62-03, T-62-05 | `apps/web/src/comments/MentionField.test.tsx`, `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/discord-notifications.spec.ts`, `e2e/settings-page.spec.ts`, `e2e/trip-updates.spec.ts` |
 | C-APP-43 | *Account & settings* is one column of titled cards, at most 720 px wide: an `h1`, a profile card (avatar with initials under low data, display name, `@username`, *Log out* as in C-APP-05), then *Appearance* (language, theme), *Map and data* (low data, *List follows map*, *Compress photos* of C-IMG-34), *Discord notifications* (C-APP-42), *Storage* (meter, quota line, request status, *Request more storage*) and, from 640 px, *Google Maps* (C-APP-34). | active | 62 | 67 | T-62-03, T-62-04, T-62-05, T-62-06, T-62-07, T-67-18 | `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/compress-photos.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/settings-page.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
+| C-APP-44 | A build file that cannot be loaded, or a rendering error, shows a message with a way forward and the rest of the app keeps working. | active | 73 | — | T-73-01, T-73-02, T-73-03, T-73-04 | `apps/web/src/components/ErrorBoundary.test.tsx`, `e2e/failed-loads.spec.ts`, `e2e/production/failed-loads.spec.ts` |
 | C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | — | T-74-03, T-74-04 | `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts` |
 
 ### Auth
@@ -712,7 +718,7 @@ Source: [core/map.md](./core/map.md)
 | C-MAP-02 | Place labels follow the app language: `name:de` / `name_de` in German, `name:en` / `name_en` in English, falling back to the local `name` when the tiles have no translation. | active | 05 | — | T-05-05 | `e2e/map-board.spec.ts` |
 | C-MAP-03 | When a trip has at least one spot, the board's first view fits all spots (48 px padding, at most zoom 15) and the schedule's side map fits the spots of the first entry, else all spots; with no spots the first view fits the trip bbox. | active | 05 | 42 | T-05-01, T-05-02, T-42-05, T-19-08 | `apps/web/src/map/bounds.test.ts`, `apps/web/src/map/trip.test.ts`, `e2e/live.spec.ts`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
 | C-MAP-04 | Attribution links to OpenFreeMap and OpenStreetMap (`rel="noopener noreferrer"`) are always visible in the map's bottom-left corner, and no control overlaps them: *Add new* sits above the attribution line at every width. | active | 05 | 42 | T-05-06, T-42-06 | `apps/web/src/map/Pin.test.tsx`, `e2e/map-board.spec.ts`, `e2e/phone-map.spec.ts` |
-| C-MAP-05 | A map failure shows a non-blocking banner with a *Retry* button that remounts the map; the rest of the page keeps working. | active | 05 | 51 | T-05-07, T-51-04, T-51-05 | `apps/web/src/map/mapError.test.ts`, `e2e/map-board.spec.ts`, `e2e/map-worker.spec.ts` |
+| C-MAP-05 | A map failure shows a non-blocking banner with a *Retry* button that remounts the map; the rest of the page keeps working. | active | 05 | 51, 73 | T-05-07, T-51-04, T-51-05, T-73-03 | `apps/web/src/map/mapError.test.ts`, `e2e/failed-loads.spec.ts`, `e2e/map-board.spec.ts`, `e2e/map-worker.spec.ts` |
 | C-MAP-06 | Zoom in, zoom out and *Locate me* buttons sit bottom-right of the map; *Locate me* uses the browser's geolocation and eases to the position at zoom 12 or more. | active | 05 | 55 | T-05-03, T-55-05, T-55-09 | `apps/web/src/comments/News.test.tsx`, `apps/web/src/comments/SpotDiscussion.delete.test.tsx`, `apps/web/src/components/Preferences.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/import/ImportDialog.test.tsx`, `apps/web/src/map/LocateButton.test.tsx`, `apps/web/src/map/locate.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.delete.test.tsx`, `apps/web/src/plan/ScheduleList.failure.test.tsx`, `apps/web/src/trips/DeleteTripDialog.test.tsx`, `e2e/map-board.spec.ts`, `e2e/photobook.spec.ts` |
 | C-MAP-07 | Every spot is a round pin colored by what it is: the color and symbol of its kind, the *Planned* color with a calendar icon for a planned spot, the *Home* color with a house for a home spot (a filled house for the primary home). | active | 05 | 07, 12, 28 | T-05-04, T-12-08 | `apps/web/src/map/Pin.test.tsx` |
 | C-MAP-08 | A pin has three states: default (28 px), hover (scaled up) and selected (36 px with a white ring). | active | 05 | 07, 42 | T-07-05, T-42-06 | `apps/web/src/map/Pin.test.tsx`, `e2e/phone-map.spec.ts`, `e2e/spots.spec.ts` |
@@ -940,7 +946,7 @@ Source: [core/trips.md](./core/trips.md)
 | Area | Rules | Active | Removed | Active without tests |
 | --- | --- | --- | --- | --- |
 | admin | 36 | 36 | 0 | 1 |
-| app | 44 | 43 | 1 | 0 |
+| app | 45 | 44 | 1 | 0 |
 | auth | 19 | 19 | 0 | 0 |
 | discussions | 30 | 30 | 0 | 0 |
 | export | 12 | 12 | 0 | 0 |
@@ -956,6 +962,6 @@ Source: [core/trips.md](./core/trips.md)
 | planning | 24 | 24 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 456 | 454 | 2 | 5 |
+| **Total** | 457 | 455 | 2 | 5 |
 
 T-IDs in core rules not located (non-manual): **0**
