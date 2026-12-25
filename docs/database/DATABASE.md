@@ -393,7 +393,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 `user.notifications_update` records `{kind: "messages" or "mentions", enabled}`, one event per changed switch; `user.compress_photos_update` records `{enabled}`, only when the value changes; `update.create` records `{trip}`, never the text. For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
 
 ### admin_audit_log
-Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app.
+Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app. On the server the API's login `tripboard_api` may only add and read rows here, so a break-in through the API cannot erase them.
 
 ### quota_requests
 A user can ask for more images or bytes, with a message. At most one pending request per user. An admin approves (sets the user's override in the same transaction) or rejects, with an optional note. `decided_at` is set exactly when the status leaves `pending`.
@@ -559,6 +559,8 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 ## 9. Migrations
 
 `apps/api/drizzle/`, applied in file order by `pnpm db:migrate` (and by the `migrate` container on every deploy). The first two were split from `schema.sql`; the rest add what each step needed. Changes after release are additive first (add column → backfill → enforce), never destructive in one step. CI runs all migrations on an empty Postgres 16, then `checks.sql`. Both must pass.
+
+After the migrations `migrate` gives the API's login its rights again when `API_DB_PASSWORD` is set (`apps/api/src/db/api-role.ts`), so a new table needs nothing extra. A new function that the API calls is added to the list in that file; trigger functions are not. The API tests use such a login: `db.pool` has the rights of the API, `db.owner` those of the owner.
 
 | File | What it does |
 | --- | --- |
