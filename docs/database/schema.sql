@@ -522,6 +522,14 @@ CREATE TRIGGER images_enqueue_blob_deletion
   AFTER DELETE ON images
   FOR EACH ROW EXECUTE FUNCTION enqueue_blob_deletion();
 
+-- Files of uploads in progress, recorded before they are sent to the storage
+-- (step 87). Saving the photo removes them; rows over an hour old are moved to
+-- blob_deletions.
+CREATE TABLE image_uploads (
+  storage_key  text        PRIMARY KEY,
+  started_at   timestamptz NOT NULL DEFAULT now()
+);
+
 -- Photos without their own point (gallery uploads) and web photos go with their
 -- spot, and their blobs are queued above (steps 47 and 67).
 CREATE FUNCTION delete_pointless_spot_images() RETURNS trigger

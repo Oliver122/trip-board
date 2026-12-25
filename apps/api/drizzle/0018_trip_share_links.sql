@@ -1,4 +1,4 @@
--- Trip Board migration 0017_trip_share_links. One read-only link to the
+-- Trip Board migration 0018_trip_share_links. One read-only link to the
 -- schedule per trip, step 85 (R-85-01). No row means the link is off; renewing
 -- replaces the token, so the old link stops working at once.
 
