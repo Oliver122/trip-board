@@ -171,6 +171,7 @@ test.describe('without a connection', () => {
     await expect(address).toHaveJSProperty('readOnly', true)
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
     await expect(page.getByTestId('spot-delete')).toHaveCount(0)
+    await expect(page.getByTestId('vote-button')).toHaveCount(0)
     await expectNoSeriousViolations(page, 'spot offline')
   })
 

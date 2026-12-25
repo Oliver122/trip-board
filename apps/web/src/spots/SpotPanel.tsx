@@ -16,7 +16,14 @@ import {
   MapPin,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorNotice, FieldError } from '../components/notice'
 import { Section } from '../components/phone/Section'
@@ -71,6 +78,7 @@ export function SpotPanel({
   onRemoveFromPlan,
   onToast,
   focusDiscussion = false,
+  vote = null,
 }: {
   mode: 'add' | 'edit' | 'view'
   draft: Draft
@@ -103,6 +111,8 @@ export function SpotPanel({
   onRemoveFromPlan: (entryId: string, linkId: string) => Promise<void>
   onToast: (message: string) => void
   focusDiscussion?: boolean
+  /** The *I want to go* button of a saved spot, for every role (R-83-04). */
+  vote?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const confirm = useConfirm()
@@ -423,6 +433,8 @@ export function SpotPanel({
           ) : null}
 
           {phone ? categoryBlock : null}
+
+          {vote}
 
           <Section
             enabled={phone}

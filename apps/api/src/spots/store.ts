@@ -49,6 +49,8 @@ type SpotRow = {
   creator_avatar: string | null
   comment_count: number
   unread_comments: number
+  vote_count: number
+  voted: boolean
 }
 
 /** Columns and joins for a spot read; `user` is the SQL placeholder for the viewer. */
@@ -85,7 +87,11 @@ SELECT
       AND c.author_id IS DISTINCT FROM ${user}
       AND c.created_at > tm.joined_at
       AND (r.last_read_at IS NULL OR c.created_at > r.last_read_at)
-  ) AS unread_comments
+  ) AS unread_comments,
+  (SELECT count(*)::int FROM spot_votes v WHERE v.spot_id = s.id) AS vote_count,
+  EXISTS (
+    SELECT 1 FROM spot_votes v WHERE v.spot_id = s.id AND v.user_id = ${user}
+  ) AS voted
 FROM spots_view s
 JOIN trips tr ON tr.id = s.trip_id
 LEFT JOIN users u ON u.id = s.created_by
@@ -114,6 +120,7 @@ const sortOrderSql: Record<SpotSort, string> = {
   category: `array_position(ARRAY['kind','planned','home']::display_category[], s.display_category), s.primary_kind_order, ${primaryRank}, lower(s.title), s.id`,
   az: `lower(s.title), s.id`,
   newest: `s.created_at DESC, s.id DESC`,
+  votes: `vote_count DESC, lower(s.title), s.id`,
 }
 
 export async function listSpots(
@@ -720,6 +727,8 @@ function rowToSpot(row: SpotRow): Spot {
       : null,
     commentCount: Number(row.comment_count),
     unreadComments: Number(row.unread_comments),
+    voteCount: Number(row.vote_count),
+    voted: row.voted,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   })

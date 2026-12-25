@@ -33,7 +33,11 @@
     "loading": "Loading…",
     "empty": "Nothing here yet.",
     "error": "Something went wrong. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pageError": "This page could not be loaded.",
+    "appError": "Something went wrong",
+    "appErrorHint": "The page cannot be shown. Reload it to continue.",
+    "reload": "Reload"
   },
   "ui": {
     "close": "Close",
@@ -213,7 +217,8 @@
       "datetime": "Date / time",
       "category": "Category",
       "az": "A–Z",
-      "newest": "Newest"
+      "newest": "Newest",
+      "votes": "Most wanted"
     },
     "spotTitle": "Title",
     "address": "Address",
@@ -260,6 +265,7 @@
     "imageError": "Could not upload the image.",
     "tileError": "Map tiles could not be loaded.",
     "workerError": "The map could not be loaded.",
+    "importLoadError": "The import could not be loaded.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "locate": "Show my location",
@@ -770,6 +776,10 @@
         "quota": {
           "request": "{{actor}} requested more storage"
         },
+        "vote": {
+          "add": "{{actor}} wants to go to {{spot}} in {{trip}}",
+          "remove": "{{actor}} no longer wants to go to {{spot}} in {{trip}}"
+        },
         "comment": {
           "create": "{{actor}} commented on {{spot}} in {{trip}}",
           "update": "{{actor}} edited a comment on {{spot}} in {{trip}}",
@@ -912,6 +922,12 @@
     "editLabel": "Edit comment",
     "hint": "Ctrl + Enter sends",
     "deleteError": "The comment could not be deleted. Try again."
+  },
+  "votes": {
+    "want": "I want to go",
+    "count_one": "{{count}} wants to go",
+    "count_other": "{{count}} want to go",
+    "saveError": "Your vote could not be saved. Please try again."
   },
   "news": {
     "overflow": "99+",

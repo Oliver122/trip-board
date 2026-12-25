@@ -82,6 +82,8 @@ const spot: Spot = {
   createdBy: null,
   commentCount: 0,
   unreadComments: 0,
+  voteCount: 0,
+  voted: false,
   createdAt: '2026-04-01T00:00:00.000Z',
   updatedAt: '2026-04-01T00:00:00.000Z',
 }

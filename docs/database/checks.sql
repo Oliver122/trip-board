@@ -500,6 +500,35 @@ SELECT pg_temp.expect(
   NOT EXISTS (SELECT 1 FROM spot_comment_reads WHERE user_id = '00000000-0000-0000-0000-000000000004'),
   'deleting a user deletes their read rows');
 
+-- Votes (step 83, T-83-02) -----------------------------------------------
+INSERT INTO trip_members (trip_id, user_id, role) VALUES
+  ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'visitor');
+INSERT INTO spots (id, trip_id, title, lat, lng, base_category) VALUES
+  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000009', 'Wanted', 0, 0, 'home');
+INSERT INTO spot_votes (trip_id, spot_id, user_id) VALUES
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000001'),
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000002')$$, 'second vote of a member for one spot rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000003')$$, 'vote of a non-member rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000001')$$, 'vote for a spot of another trip rejected');
+
+DELETE FROM trip_members
+ WHERE trip_id = '10000000-0000-0000-0000-000000000009' AND user_id = '00000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect(
+  (SELECT array_agg(user_id) = ARRAY['00000000-0000-0000-0000-000000000001'::uuid] FROM spot_votes),
+  'leaving the trip removes that member''s votes only');
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000083';
+SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM spot_votes), 'deleting the spot deletes its votes');
+
 -- Kind catalog and limits (step 29) ---------------------------------------
 SELECT pg_temp.expect_error($$
   INSERT INTO spot_kinds (trip_id, preset, color, symbol, sort_order)

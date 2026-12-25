@@ -173,7 +173,7 @@ Two plan entry types; a spot can be in **many** entries (decision #3):
 | --- | --- |
 | **Search** | Text search over title, address, info |
 | **Filter** | Category (multi-select), status (scheduled / unscheduled), plan entry, created by, “only visible on map” toggle (follows the *List follows map* account setting, off by default) |
-| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by kind order, then home. Also: A–Z, newest, category |
+| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by kind order, then home. Also: A–Z, newest, category, most wanted (votes) |
 | **Export** | Opens the export dialog (§8) |
 
 Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=scheduled`) so a filtered view can be shared.
@@ -191,6 +191,7 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 | Delete trip, transfer ownership | ✅ | — | — | — |
 | Create / edit / delete / reorder spot kinds | ✅ | ✅ | — | — |
 | Comment on spots (edit and delete your own; owner deletes any) | ✅ | ✅ | ✅ | ✅ |
+| Vote for spots (*I want to go*) | ✅ | ✅ | ✅ | ✅ |
 
 - Invite code format `JPN-7K3Q`, link `/join/JPN-7K3Q`, **expires 7 days** after creation and works for **one person**: the first new member who joins uses it up (an existing member opening it changes nothing).
 - Each invite carries the role it grants: the owner picks **planner** or **visitor**, default **visitor**. The owner can later make a member **board admin** (planner rights plus managing spot kinds; no members, invites or ownership). Invites never grant board admin.
@@ -336,6 +337,8 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/spots/:id` | visitor | One spot with the plan entries it is in |
 | PATCH | `/spots/:id` | planner | Change a spot; may send `expectedUpdatedAt` |
 | DELETE | `/spots/:id` | planner | Delete a spot |
+| PUT | `/spots/:id/vote` | visitor | Add your vote: you want to go there |
+| DELETE | `/spots/:id/vote` | visitor | Take your vote back |
 | GET | `/spots/:id/comments` | visitor | Comments of a spot, 50 per page |
 | POST | `/spots/:id/comments` | visitor | Add a comment (20 a minute per user) |
 | PATCH | `/comments/:id` | visitor (author) | Edit your own comment |
@@ -411,9 +414,9 @@ Every trip-scoped route runs a role guard (`requireTripRole`); every `/admin/*` 
 
 ## 10. Not built
 
-Voting on spots · route lines with travel times between visits · budget per person · Discord bot · public read-only link · changes made without a connection · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
+Route lines with travel times between visits · budget per person · Discord bot · public read-only link · changes made without a connection · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
 
-Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), the installable app, reading a saved trip without a connection and the photo journal (Photobook).
+Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), votes for spots, the installable app, reading a saved trip without a connection and the photo journal (Photobook).
 
 ---
 

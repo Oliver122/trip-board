@@ -35,6 +35,7 @@ import { usePhoneView } from '../components/phone/use-phone'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
+import { useUnsaved } from '../lib/unsaved'
 import { Button } from '../components/ui/button'
 import { activeLocale } from '../i18n'
 import { useListFollowsMap } from '../list-follows-map'
@@ -52,6 +53,7 @@ import {
   getSpot,
   listSpots,
   reverseAddress,
+  setVote,
   updateSpot,
 } from '../spots/client'
 import {
@@ -67,6 +69,7 @@ import {
 import { placeLinkError, resolvePlaceLink } from '../spots/place-link'
 import { SpotList } from '../spots/SpotList'
 import { SpotPanel } from '../spots/SpotPanel'
+import { SpotVote } from '../spots/SpotVote'
 import { onCommentsChanged } from '../comments/bus'
 import { conflictOf, isAuth, isConflict, isInvalid } from '../api/http'
 import { getTrip } from '../trips/client'
@@ -84,6 +87,8 @@ type Panel = {
   baseline: Draft
   spot: Spot | null
   plans: SpotPlan[]
+  /** Who voted for the spot; missing until its details are loaded. */
+  voterIds?: string[]
   focusDiscussion?: boolean
   /** A link lookup found no point: show the note until a pin is set (R-33-07). */
   unplaced?: boolean
@@ -92,7 +97,7 @@ type Panel = {
 export function BoardPage() {
   const { t, i18n } = useTranslation()
   const confirm = useConfirm()
-  const { reload } = useSession()
+  const { reload, user } = useSession()
   const { enabled: listFollowsMap } = useListFollowsMap()
   const { id } = useParams()
   const {
@@ -187,6 +192,10 @@ export function BoardPage() {
   // Phone: the sheet is hidden while the pin is picked on the full map.
   const [picking, setPicking] = useState(false)
   const detailEpoch = useRef(0)
+  const voteEpoch = useRef(0)
+  const voting = useRef(new Set<string>())
+  // Counts up when votes changed, so a filtered or sorted list is read again.
+  const [voteRevision, setVoteRevision] = useState(0)
   const [saving, setSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -227,6 +236,15 @@ export function BoardPage() {
     for (const notice of notices) {
       const aboutSpot = notice.resource === 'spot' || notice.resource === 'home'
       const open = panel?.spot?.id === notice.id
+      // Votes also change when a member leaves. They are no edit of the spot,
+      // so an unsaved draft stays and there is no banner (R-83-07).
+      if (notice.resource === 'vote' || notice.resource === 'member') {
+        setVoteRevision((value) => value + 1)
+        if (panel?.spot && (open || notice.resource === 'member'))
+          void refreshVotes(panel.spot.id)
+        dismissNotice(notice.token)
+        continue
+      }
       if (!aboutSpot || !open || !panel?.spot) {
         dismissNotice(notice.token)
         continue
@@ -333,7 +351,7 @@ export function BoardPage() {
         setToast(tRef.current('board.loadError'))
       })
     return () => controller.abort()
-  }, [filterKey, id, kindsKey, reload, remote])
+  }, [filterKey, id, kindsKey, reload, remote, voteRevision])
 
   const spots = remote ? (filtered?.spots ?? noSpots) : allSpots
   const total = remote ? (filtered?.total ?? 0) : allTotal
@@ -352,6 +370,7 @@ export function BoardPage() {
     }
   }, [kinds, panel])
   const placing = panel != null && panel.mode !== 'view'
+  useUnsaved(panel != null && !draftsEqual(panel.draft, panel.baseline))
   const scene = useMemo<MapScene>(
     () => ({
       spots: mapSpots,
@@ -641,12 +660,82 @@ export function BoardPage() {
         ...current,
         spot: detail,
         plans: detail.plans,
+        voterIds: detail.voterIds,
         draft: draftsEqual(current.draft, current.baseline)
           ? draft
           : current.draft,
         baseline: draft,
       }
     })
+  }
+
+  /** Puts new votes on the list and the open panel; the draft stays as it is. */
+  function applyVotes(
+    spotId: string,
+    change: (spot: Spot) => Pick<Spot, 'voteCount' | 'voted'>,
+    voters: (ids: string[]) => string[],
+  ) {
+    const patch = (spot: Spot) =>
+      spot.id === spotId ? { ...spot, ...change(spot) } : spot
+    changeSpots((current) => current.map(patch))
+    setPanel((current) =>
+      current?.spot?.id === spotId
+        ? {
+            ...current,
+            spot: patch(current.spot),
+            voterIds: voters(current.voterIds ?? []),
+          }
+        : current,
+    )
+  }
+
+  function applyOwnVote(spotId: string, wanted: boolean) {
+    applyVotes(
+      spotId,
+      ({ voteCount, voted }) => ({
+        voted: wanted,
+        voteCount: voteCount + Number(wanted) - Number(voted),
+      }),
+      (ids) => {
+        const others = ids.filter((voter) => voter !== user?.id)
+        return wanted && user ? [...others, user.id] : others
+      },
+    )
+  }
+
+  async function refreshVotes(spotId: string) {
+    const epoch = ++voteEpoch.current
+    try {
+      const { voteCount, voted, voterIds } = await getSpot(spotId)
+      if (epoch !== voteEpoch.current) return
+      applyVotes(
+        spotId,
+        () => ({ voteCount, voted }),
+        () => voterIds,
+      )
+    } catch (error) {
+      if (isAuth(error)) reload()
+    }
+  }
+
+  // The vote shows at once and goes back when it could not be saved (R-83-04).
+  async function vote(spotId: string, wanted: boolean) {
+    if (voting.current.has(spotId)) return
+    voting.current.add(spotId)
+    voteEpoch.current += 1
+    applyOwnVote(spotId, wanted)
+    try {
+      await setVote(spotId, wanted)
+    } catch (error) {
+      applyOwnVote(spotId, !wanted)
+      if (isAuth(error)) reload()
+      else setToast(t('votes.saveError'))
+      return
+    } finally {
+      voting.current.delete(spotId)
+    }
+    setVoteRevision((value) => value + 1)
+    await refreshVotes(spotId)
   }
 
   function changeDraft(draft: Draft) {
@@ -876,6 +965,7 @@ export function BoardPage() {
             ...current,
             spot: detail,
             plans: detail.plans,
+            voterIds: detail.voterIds,
             draft,
             baseline: draft,
           }
@@ -1034,6 +1124,18 @@ export function BoardPage() {
           }}
           onToast={(message) => setToast(message)}
           focusDiscussion={panel.focusDiscussion}
+          vote={
+            panel.spot && !offline ? (
+              <SpotVote
+                spot={panel.spot}
+                voterIds={panel.voterIds ?? []}
+                members={trip.members}
+                onVote={(wanted) => {
+                  if (panel.spot) void vote(panel.spot.id, wanted)
+                }}
+              />
+            ) : null
+          }
           onRemoveFromPlan={async (entryId, linkId) => {
             if (!panel.spot) return
             const spotId = panel.spot.id
@@ -1274,6 +1376,8 @@ function optimistic(
     createdBy: previous?.createdBy ?? null,
     commentCount: previous?.commentCount ?? 0,
     unreadComments: previous?.unreadComments ?? 0,
+    voteCount: previous?.voteCount ?? 0,
+    voted: previous?.voted ?? false,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   }

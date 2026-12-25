@@ -84,7 +84,10 @@ export function useTripEvents(
           resources.has('spot') ||
           resources.has('home') ||
           resources.has('plan') ||
-          resources.has('kind')
+          resources.has('kind') ||
+          resources.has('vote') ||
+          // A member who left took their votes along (R-83-02).
+          resources.has('member')
         ) {
           const spots = await listSpots(tripId, defaultSpotListQuery)
           if (!closed) refreshRef.current.replaceSpots(spots.spots, spots.total)
