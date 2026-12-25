@@ -182,6 +182,7 @@
     {
       "paths": ["apps/web/src/pages/**"],
       "specs": [
+        "e2e/page-files.spec.ts",
         "e2e/home.spec.ts",
         "e2e/shell.spec.ts",
         "e2e/page-header.spec.ts",

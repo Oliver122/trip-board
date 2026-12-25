@@ -76,6 +76,7 @@ flowchart LR
     S68["68 Nightly backup off the server, with a tested restore"]
     S69["69 Save the database before each deploy changes it"]
     S73["73 A page part that fails to load no longer blanks the app"]
+    S74["74 Make room in the first page load again"]
     S78["78 Background jobs catch up after restarts and outages"]
     S80["80 Library updates that can actually be merged"]
     S86["86 Used invites no longer open closed sign-ups"]
@@ -241,6 +242,8 @@ flowchart LR
     S26 --> S73
     S50 --> S73
     S51 --> S73
+    S15 --> S74
+    S65 --> S74
     S08 --> S78
     S15 --> S78
     S45 --> S78
@@ -326,6 +329,7 @@ flowchart LR
 | 68 | [Nightly backup off the server, with a tested restore](./68-backups-and-restore.md) | integrated 2026-12-23 | C-OPS-70, C-OPS-85, C-OPS-86 | Run the restore command on a laptop with last night's backup and see the same trips, spots, comments and photo count as on the site. |
 | 69 | [Save the database before each deploy changes it](./69-dump-before-migration.md) | integrated 2026-12-23 | C-OPS-27, C-OPS-69 | After a deploy, `sudo ls -l /var/lib/trip-board/dumps` shows a new dump named after the commit that was running before. |
 | 73 | [A page part that fails to load no longer blanks the app](./73-recover-from-failed-page-loads.md) | integrated 2026-12-23 | C-APP-44, C-MAP-05 | Open a board, block network access, click *Photobook*: the header stays and the page says it could not be loaded, with *Try again*; after unblocking, that opens the photobook. |
+| 74 | [Make room in the first page load again](./74-first-load-headroom.md) | integrated 2026-12-23 | C-APP-45, C-OPS-03, C-OPS-17 | `pnpm build && pnpm check:bundle` reports at least 30,000 bytes below the limit, and opening /login loads no file of the board or the schedule. |
 | 78 | [Background jobs catch up after restarts and outages](./78-background-jobs-catch-up.md) | integrated 2026-12-23 | C-ADMIN-25, C-ADMIN-34, C-IMG-09, C-OPS-12 | Set the last run of the invites job three days back, restart the API: within two minutes the Service health panel shows a fresh run. |
 | 80 | [Library updates that can actually be merged](./80-mergeable-dependency-updates.md) | integrated 2026-12-23 | C-OPS-65, C-OPS-83 | The next Dependabot run opens one npm pull request with only minor and patch updates, and `pnpm req:status` lists the open Dependabot pull requests with their CI state. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
@@ -426,6 +430,7 @@ Source: [core/app.md](./core/app.md)
 | C-APP-42 | *Account & settings* has a card *Discord notifications* / *Discord-Benachrichtigungen* (C-APP-43) with two `Switch` rows, *Messages* / *Nachrichten* (“A DM for new comments and updates in my trips”) and *Mentions* / *Erwähnungen* (“A DM when someone writes @<own username>”), and one help line saying a Discord server must be shared with the Trip Board bot. | active | 60 | 62 | T-60-04, T-60-12, T-62-03, T-62-05 | `apps/web/src/comments/MentionField.test.tsx`, `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/discord-notifications.spec.ts`, `e2e/settings-page.spec.ts`, `e2e/trip-updates.spec.ts` |
 | C-APP-43 | *Account & settings* is one column of titled cards, at most 720 px wide: an `h1`, a profile card (avatar with initials under low data, display name, `@username`, *Log out* as in C-APP-05), then *Appearance* (language, theme), *Map and data* (low data, *List follows map*, *Compress photos* of C-IMG-34), *Discord notifications* (C-APP-42), *Storage* (meter, quota line, request status, *Request more storage*) and, from 640 px, *Google Maps* (C-APP-34). | active | 62 | 67 | T-62-03, T-62-04, T-62-05, T-62-06, T-62-07, T-67-18 | `apps/web/src/components/ui/settings-card.test.tsx`, `apps/web/src/pages/AccountPage.test.tsx`, `e2e/compress-photos.spec.ts`, `e2e/phone-more-sheet.spec.ts`, `e2e/settings-page.spec.ts`, `scripts/e2e-theme-controls.test.mjs` |
 | C-APP-44 | A build file that cannot be loaded, or a rendering error, shows a message with a way forward and the rest of the app keeps working. | active | 73 | — | T-73-01, T-73-02, T-73-03, T-73-04 | `apps/web/src/components/ErrorBoundary.test.tsx`, `e2e/failed-loads.spec.ts`, `e2e/production/failed-loads.spec.ts` |
+| C-APP-45 | The board, schedule and trip settings pages are files of their own (`pages/page-files.tsx`) that load on demand, and start loading early. | active | 74 | — | T-74-03, T-74-04 | `apps/web/src/pages/page-files.test.tsx`, `e2e/page-files.spec.ts`, `e2e/production/first-load.spec.ts` |
 
 ### Auth
 
@@ -741,7 +746,7 @@ Source: [core/ops.md](./core/ops.md)
 | --- | --- | --- | --- | --- | --- | --- |
 | C-OPS-01 | `pnpm dev` starts the web app (Vite) and the API (Fastify) together on ports from `WEB_PORT` and `API_PORT` (defaults 5180 and 4080, no fallback to another port), and Vite proxies `/api/*` to the API so the browser uses one origin. | active | 00 | — | T-00-04 | `e2e/smoke.spec.ts` |
 | C-OPS-02 | `docker compose up -d` in the repository starts Postgres 16 and MinIO for local work, each with a healthcheck; `.env.example` lists every variable the API reads and the container passwords `POSTGRES_PASSWORD` and `MINIO_ROOT_PASSWORD` with local defaults, which a deploy refuses (C-OPS-25). | active | 00 | 50 | T-00-05, T-50-06 | `scripts/deploy-env.test.mjs` |
-| C-OPS-03 | The root scripts are `dev`, `dev:local`, `dev:e2e`, `build`, `lint` (eslint plus prettier check), `format`, `typecheck`, `test` (workspace tests plus `test:req`, which runs every `scripts/**/*.test.mjs`), `test:changed`, `test:e2e`, `test:e2e:docker`, `db:migrate`, `db:seed`, `db:check`, `db:metrics`, `check:bundle`, `textures:template`, `textures:manifest`, `req:build`, `req:check`, `req:stack`, `req:queue`, `req:integrate`, `req:agent`, `req:start`, `req:status`, `req:clean`, `req:doctor` and `push`; the README has a row for each `req:` script; every workspace package keeps a `build` script, so `pnpm -r --if-present build` cannot skip one. | active | 00 | 21, 22, 29, 35, 54, 65, 66 | T-65-09, T-66-13 | `scripts/req/command.test.mjs`, `scripts/test-changed.test.mjs` |
+| C-OPS-03 | The root scripts are `dev`, `dev:local`, `dev:e2e`, `build`, `lint` (eslint plus prettier check), `format`, `typecheck`, `test` (workspace tests plus `test:req`, which runs every `scripts/**/*.test.mjs`), `test:changed`, `test:e2e`, `test:e2e:docker`, `db:migrate`, `db:seed`, `db:check`, `db:metrics`, `check:bundle`, `textures:template`, `textures:manifest`, `req:build`, `req:check`, `req:stack`, `req:queue`, `req:integrate`, `req:agent`, `req:start`, `req:status`, `req:clean`, `req:doctor` and `push`; the README has a row for each `req:` script; every workspace package keeps a `build` script, so `pnpm -r --if-present build` cannot skip one. | active | 00 | 21, 22, 29, 35, 54, 65, 66, 74 | T-65-09, T-66-13, T-74-06 | `scripts/req/command.test.mjs`, `scripts/test-changed.test.mjs` |
 | C-OPS-04 | The API reads its configuration from the environment and validates it at startup with Zod: without `DATABASE_URL` it stops with a message naming the missing variable, and with `NODE_ENV=production` it also requires the Discord, `AUTH_SECRET`, `WEB_ORIGIN` and S3 settings. | active | 00 | — | T-00-02 | `apps/api/src/config.test.ts` |
 | C-OPS-05 | `GET /health` answers `{status: "ok", db: "ok"}` with `200`, or `db: "down"` with `503` when the database is unreachable. | active | 00 | — | T-00-01 | `apps/api/src/health.test.ts` |
 | C-OPS-06 | `packages/shared` is imported by both apps; the same Zod schemas validate the same sample in a web test and an API test. | active | 00 | — | T-00-03 | `apps/api/src/health.test.ts`, `apps/web/src/health-schema.test.ts` |
@@ -756,7 +761,7 @@ Source: [core/ops.md](./core/ops.md)
 | C-OPS-15 | Every response has an `x-request-id`, logs are structured JSON carrying that id, and an unexpected error returns `500 {error: "internal", requestId}` without internals. | active | 15 | — | T-15-08 | `apps/api/src/http/hardening.test.ts` |
 | C-OPS-16 | Every API error goes through `sendError` and has the shape `{error: <code>, fields?, ...extra}` (described by `apiErrorBodySchema`), and malformed id path parameters are `400 invalid_request` with the standard body; `apps/api/src/http/params.ts` is the only place that defines id parameters. | active | 26 | 53 | T-26-12, T-26-13, T-53-06 | `apps/api/src/http/error-shape.test.ts`, `apps/api/src/http/errors.test.ts`, `apps/api/src/http/id-params.test.ts`, `apps/api/src/http/params.test.ts` |
 | C-OPS-72 | Every `2xx` JSON reply and the live `change` event are described by a schema in `packages/shared` that lists all fields, so parsing returns the same value, and the web clients take their request body types from shared schemas. | active | 53 | — | T-53-01, T-53-05, T-53-07 | `apps/api/src/http/contract.test.ts`, `apps/web/src/live/use-trip-events.test.tsx`, `requirements/reports/53-report.md` |
-| C-OPS-17 | The first route's JavaScript stays within 250 kB gzip, with the map library and the import dialog as separate lazy chunks; `pnpm check:bundle` fails the build otherwise. | active | 15 | 21 | T-15-07, T-21-01 | `e2e/perf.spec.ts` |
+| C-OPS-17 | The first route's JavaScript stays within 250 kB gzip, with the map library, the import dialog and the board, schedule and trip settings pages as separate chunks that load on demand (C-APP-45); `pnpm check:bundle` fails the build otherwise, also when one of those pages has no file of its own or its file is part of the first load, and names it. | active | 15 | 21, 74 | T-15-07, T-21-01, T-74-01, T-74-02, T-74-03, T-74-05 | `apps/web/src/pages/page-files.test.tsx`, `e2e/perf.spec.ts`, `e2e/production/first-load.spec.ts`, `requirements/reports/74-report.md`, `scripts/check-bundle.test.mjs` |
 | C-OPS-18 | One workflow, `.github/workflows/ci.yml`, runs on every pull request (any base branch), on pushes to `main` and `dev` and on a manual `workflow_dispatch`, which runs the full pipeline without skipping; a newer push to the same pull request cancels the older run, a running push run (`main` or `dev`) is never cancelled, and of the pushes waiting behind it only the newest runs. | active | 00 | 21, 36, 50, 65 | T-21-01, T-21-20, T-36-02, T-36-05, T-50-01, T-65-04 | `requirements/reports/36-report.md`, `requirements/reports/50-report.md`, `scripts/ci-passed.test.mjs`, `scripts/ci-workflow.test.mjs`, `scripts/web-nginx.test.mjs` |
 | C-OPS-19 | `static` runs against Postgres 16 and MinIO with the CI environment and no secrets: `db:migrate`, `db:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. | active | 21 | — | T-21-01, T-21-13 | — |
 | C-OPS-20 | `build` runs `pnpm build`, fails if `texture-manifest.json` differs from what the atlas produces, and then runs `pnpm check:bundle`, which also fails when a built script imports a file by relative path that is not in the build, when there is not exactly one self-contained `maplibre-gl-worker-*.js`, or when there is any `.mjs` file. | active | 21 | 29, 50, 51 | T-21-01, T-29-19, T-51-03 | `requirements/reports/29-report.md`, `scripts/check-bundle.test.mjs` |
@@ -910,7 +915,7 @@ Source: [core/trips.md](./core/trips.md)
 | Area | Rules | Active | Removed | Active without tests |
 | --- | --- | --- | --- | --- |
 | admin | 36 | 36 | 0 | 2 |
-| app | 44 | 43 | 1 | 0 |
+| app | 45 | 44 | 1 | 0 |
 | auth | 19 | 19 | 0 | 0 |
 | discussions | 30 | 30 | 0 | 0 |
 | export | 12 | 12 | 0 | 0 |
@@ -926,6 +931,6 @@ Source: [core/trips.md](./core/trips.md)
 | planning | 24 | 24 | 0 | 1 |
 | spots | 29 | 29 | 0 | 0 |
 | trips | 13 | 13 | 0 | 0 |
-| **Total** | 453 | 451 | 2 | 6 |
+| **Total** | 454 | 452 | 2 | 6 |
 
 T-IDs in core rules not located (non-manual): **0**
