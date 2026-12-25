@@ -1,5 +1,5 @@
 # Test report — Step 74 (2026-12-23)
-**Verdict:** PASS (local checks). T-74-02, T-74-03 and T-74-05 passed in CI; T-74-04 waits for the next CI run.
+**Verdict:** PASS (local checks). T-74-02 to T-74-05 passed in CI.
 **Core:** C-OPS-17, C-APP-45, C-OPS-03; `pnpm req:check` pass
 
 Tested: the tree of commit `891b2a5`. The run began seconds before that commit, on `a91b3c1`; the two differ only in the T-74-05 tag in the title of the Lighthouse test and its line in `requirements/INDEX.md`. Browser tests were not run on this laptop.
@@ -23,7 +23,7 @@ Run 51701951284 on pull request #79 was red. What it proved and what changed aft
 - T-18-13 was flaky in Chromium: with a slow board file the map opened on the region and then jumped to the spots. Fixed in `apps/web/src/pages/TripLayout.tsx`; a second T-74-04 test covers it.
 - T-15-06 and T-11-09 failed in Chromium: they looked for a title that the map can show too. They now look in the panel.
 
-The fixes are proven by the next CI run of the pull request, not by this report.
+The second run, 51705497757 on `2a0228f`, was green without a flaky test: Chromium 405, Firefox 16, WebKit 16 and mobile 9 passed, 215,277 bytes in the build job.
 
 ## Definition of Done
 | ID | Type | Result | Note |
@@ -31,7 +31,7 @@ The fixes are proven by the next CI run of the pull request, not by this report.
 | T-74-01 | unit | pass | `scripts/check-bundle.test.mjs` |
 | T-74-02 | ci | pass (CI) | The build job printed 215,220 bytes; the local build gave 216,900 |
 | T-74-03 | e2e | pass (CI) | `e2e/production/first-load.spec.ts`. Its unit tests in `page-files.test.tsx` pass locally |
-| T-74-04 | e2e | CI | `e2e/page-files.spec.ts`: passed in Chromium and WebKit, the fix for Firefox and the second test wait for the next run. Its unit test in `page-files.test.tsx` passes locally |
+| T-74-04 | e2e | pass (CI) | `e2e/page-files.spec.ts`, in Chromium, Firefox and WebKit. Its unit test in `page-files.test.tsx` passes locally |
 | T-74-05 | e2e | pass (CI) | T-15-07 in `e2e/perf.spec.ts` |
 | T-74-06 | unit | pass | `scripts/test-changed.test.mjs` |
 
@@ -39,7 +39,7 @@ The fixes are proven by the next CI run of the pull request, not by this report.
 None locally; for CI see *After the first CI run*.
 
 ## Global DoD (G-1..G-10)
-- G-1: gap — T-74-04 has no complete CI result yet.
+- G-1: ok — every step test passed locally or in CI.
 - G-2: ok — lint and typecheck pass; tests were limited to `test:changed`, the full `pnpm test` is left to CI.
 - G-3: ok — no new route.
 - G-4: ok — no new visible text; lint passes.
