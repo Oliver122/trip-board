@@ -31,10 +31,15 @@ const written = [
   '/etc/sudoers.d/trip-board-admin',
   '/etc/sudoers.d/trip-board-deploy',
   '/usr/local/bin/trip-board-deploy',
+  '/usr/local/bin/trip-board-backup',
   '/etc/docker/daemon.json',
   '/etc/systemd/journald.conf.d/trip-board.conf',
   '/etc/systemd/system/trip-board-security-updates.service',
   '/etc/systemd/system/trip-board-security-updates.timer',
+  '/etc/systemd/system/trip-board-backup.service',
+  '/etc/systemd/system/trip-board-backup.timer',
+  '/etc/systemd/system/trip-board-backup-check.service',
+  '/etc/systemd/system/trip-board-backup-check.timer',
   '/etc/fail2ban/jail.d/trip-board.local',
 ]
 
@@ -81,9 +86,11 @@ before(
     tmp = mkdtempSync(join(tmpdir(), 'host-setup-'))
     adminKey = makeKey('admin')
     deployKey = makeKey('deploy')
-    // A stub: this test is about host-setup.sh, not about the deploy script.
-    writeFileSync(join(tmp, 'trip-board-deploy'), '#!/bin/bash\necho stub\n')
-    chmodSync(join(tmp, 'trip-board-deploy'), 0o755)
+    // Stubs: this test is about host-setup.sh, not about the two scripts it installs.
+    for (const file of ['trip-board-deploy', 'trip-board-backup']) {
+      writeFileSync(join(tmp, file), '#!/bin/bash\necho stub\n')
+      chmodSync(join(tmp, file), 0o755)
+    }
     copyFileSync(script, join(tmp, 'host-setup.sh'))
     name = `tb50-host-setup-${process.pid}`
     docker([
@@ -281,6 +288,21 @@ test(
       'live-restore': true,
       'no-new-privileges': true,
     })
+    // T-68-01 (R-68-01): a nightly timer runs the backup, an hourly one the check.
+    const unit = (file) => sh(`cat /etc/systemd/system/${file}`).stdout
+    assert.match(
+      unit('trip-board-backup.service'),
+      /^ExecStart=\/usr\/local\/bin\/trip-board-backup run$/m,
+    )
+    assert.match(
+      unit('trip-board-backup.timer'),
+      /^OnCalendar=\*-\*-\* 02:30:00$/m,
+    )
+    assert.match(
+      unit('trip-board-backup-check.service'),
+      /^ExecStart=\/usr\/local\/bin\/trip-board-backup check$/m,
+    )
+    assert.match(unit('trip-board-backup-check.timer'), /^OnCalendar=hourly$/m)
     const jail = sh('cat /etc/fail2ban/jail.d/trip-board.local').stdout
     assert.match(jail, /maxretry = 5/)
     assert.match(jail, /findtime = 10m/)
@@ -396,6 +418,12 @@ test(
     )
     const systemctl = log.filter((l) => l.startsWith('systemctl'))
     assert.equal(systemctl.at(-1), 'systemctl reload sshd')
+    // T-68-01: the nightly backup and its check are switched on.
+    assert.ok(
+      log.includes(
+        'systemctl enable --now trip-board-backup.timer trip-board-backup-check.timer',
+      ),
+    )
   },
 )
 
