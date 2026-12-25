@@ -302,20 +302,23 @@ async function openPlannedTrip(page: Page) {
   await page.goto(`${preview}/trips/${tripId}/schedule`)
   await expect(page.getByTestId('schedule-list')).toContainText('Ryokan Gion')
   await workerActive(page)
-  // The first saved trip has the worker keep the files of both trip pages.
+  // The first saved trip has the worker keep the files of both trip pages, also
+  // the parts they share. The build wrote their list into the worker.
   await expect
     .poll(() =>
       page.evaluate(async () => {
+        const worker = await (await fetch('/sw.js')).text()
+        const list = /const build = (\{.*\})/.exec(worker)?.[1] ?? '{}'
+        const { trip = [] } = JSON.parse(list) as { trip?: string[] }
+        if (trip.length === 0) return ['no trip files in sw.js']
         const cache = await caches.open('app-files')
-        const paths = (await cache.keys()).map(
+        const kept = (await cache.keys()).map(
           (request) => new URL(request.url).pathname,
         )
-        return ['BoardPage', 'SchedulePage'].filter((name) =>
-          paths.some((path) => path.startsWith(`/assets/${name}-`)),
-        )
+        return trip.filter((file) => !kept.includes(file))
       }),
     )
-    .toEqual(['BoardPage', 'SchedulePage'])
+    .toEqual([])
   return { tripId, spotId, entryId, name }
 }
 
