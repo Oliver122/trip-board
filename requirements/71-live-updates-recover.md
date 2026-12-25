@@ -3,8 +3,8 @@
 **Goal:** After any connection loss an open trip shows all missed changes and returns to live updates by itself.
 **Depends on:** 19, 24, 47, 53, 60
 **Result:** With a board open, stop the network for 10 s while someone else adds a spot and a comment, then restore it: both appear within a few seconds, and the next change arrives in about a second again.
-**Core:** —
-**Status:** planned
+**Core:** C-LIVE-07, C-LIVE-08, C-LIVE-14, C-LIVE-17, C-LIVE-18
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: The browser's stream, retry and polling logic, and what a full refetch covers. On the server: releasing streams of clients that left early.
