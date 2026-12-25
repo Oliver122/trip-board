@@ -1,4 +1,4 @@
-import { inflateSync } from 'node:zlib'
+import { extractText, getDocumentProxy } from 'unpdf'
 import { expect, test, type Page } from './fixtures'
 import { api, apiResponse, testLogin } from './api'
 import { focusByKeyboard } from './keyboard'
@@ -98,7 +98,7 @@ test('T-15-06 a markup title stays literal text in the list, panel, CSV, and PDF
   )
   if (!pdfResponse.ok()) throw new Error(await pdfResponse.text())
   const pdf = await pdfResponse.body()
-  expect(pdfPlainText(pdf)).toContain(xss)
+  expect(await pdfPlainText(pdf)).toContain(xss)
 })
 
 test('T-15-10 T-70-03 keyboard creates a spot, adds it to a bucket, and exports CSV', async ({
@@ -207,28 +207,10 @@ function tokyoDate(now = new Date()): string {
   return `${pick('year')}-${pick('month')}-${pick('day')}`
 }
 
-function pdfPlainText(pdf: Buffer): string {
-  const raw = pdf.toString('latin1')
-  const parts: string[] = []
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    const chunk = Buffer.from(match[1] ?? '', 'latin1')
-    try {
-      parts.push(inflateSync(chunk).toString('latin1'))
-    } catch {
-      parts.push(match[1] ?? '')
-    }
-  }
-  return parts
-    .join('\n')
-    .replace(/<([0-9a-fA-F]+)>\s*(?:-?\d+\s*)?/g, (_match, hex: string) => {
-      let text = ''
-      for (let index = 0; index < hex.length; index += 2) {
-        text += String.fromCharCode(
-          Number.parseInt(hex.slice(index, index + 2), 16),
-        )
-      }
-      return text
-    })
+async function pdfPlainText(pdf: Buffer): Promise<string> {
+  const document = await getDocumentProxy(new Uint8Array(pdf))
+  const { text } = await extractText(document, { mergePages: true })
+  return text
 }
 
 function escapeRegExp(value: string) {
