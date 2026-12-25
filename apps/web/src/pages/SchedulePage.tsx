@@ -16,6 +16,7 @@ import { Toast, type ToastMessage } from '../components/Toast'
 import { Button } from '../components/ui/button'
 import { EmptyState, ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
+import { useUnsaved } from '../lib/unsaved'
 import { activeLocale } from '../i18n'
 import { boundsForPoints, type LngLatBounds } from '../map/bounds'
 import type { MapSpot } from '../map/clusters'
@@ -102,6 +103,9 @@ export function SchedulePage() {
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [spotPanel, setSpotPanel] = useState<SpotPanelState | null>(null)
+  useUnsaved(
+    spotPanel != null && !draftsEqual(spotPanel.draft, spotPanel.baseline),
+  )
   const [spotSaving, setSpotSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [spotError, setSpotError] = useState<string | null>(null)

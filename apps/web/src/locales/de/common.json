@@ -33,7 +33,11 @@
     "loading": "Wird geladen…",
     "empty": "Hier ist noch nichts.",
     "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "pageError": "Diese Seite konnte nicht geladen werden.",
+    "appError": "Etwas ist schiefgelaufen",
+    "appErrorHint": "Die Seite kann nicht angezeigt werden. Lade sie neu, um weiterzumachen.",
+    "reload": "Neu laden"
   },
   "ui": {
     "close": "Schließen",
@@ -261,6 +265,7 @@
     "imageError": "Das Bild konnte nicht hochgeladen werden.",
     "tileError": "Die Kartenkacheln konnten nicht geladen werden.",
     "workerError": "Die Karte konnte nicht geladen werden.",
+    "importLoadError": "Der Import konnte nicht geladen werden.",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "locate": "Meinen Standort zeigen",

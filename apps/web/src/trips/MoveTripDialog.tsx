@@ -4,6 +4,7 @@ import {
   maxShiftDays,
   shiftDate,
   tripSchema,
+  type Trip,
 } from '@tripboard/shared'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,9 +24,12 @@ import { useTripData } from './trip-context'
 /** Moves the whole trip to a new start date, with a preview first (R-81-05). */
 export function MoveTripDialog({
   onClose,
+  onMoved,
   onUnauthorized,
 }: {
   onClose: () => void
+  /** The `updatedAt` the move started from, and the moved trip. */
+  onMoved: (from: string | undefined, moved: Trip) => void
   onUnauthorized: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -65,7 +69,9 @@ export function MoveTripDialog({
     setSaving(true)
     setError('')
     try {
-      setTrip(await shiftTrip(trip.id, days, trip.updatedAt))
+      const moved = await shiftTrip(trip.id, days, trip.updatedAt)
+      onMoved(trip.updatedAt, moved)
+      setTrip(moved)
     } catch (caught) {
       setSaving(false)
       if (isAuth(caught)) {

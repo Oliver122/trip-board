@@ -1,5 +1,7 @@
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PartBoundary } from '../components/ErrorBoundary'
+import { ErrorState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { phoneQuery, useMediaQuery } from '../lib/media'
 import { useMapGate } from './map-gate'
@@ -44,17 +46,28 @@ export function MapView({
     )
   }
   return (
-    <Suspense
-      fallback={
+    <PartBoundary
+      fallback={(retry) => (
         <div
-          data-testid="map-loading"
-          className="grid h-full min-h-40 place-items-center text-muted"
+          data-testid="map-load-error"
+          className="grid h-full min-h-40 place-items-center p-6"
         >
-          {t('board.map')}
+          <ErrorState message={t('board.workerError')} retry={retry} />
         </div>
-      }
+      )}
     >
-      <TripMap {...props} />
-    </Suspense>
+      <Suspense
+        fallback={
+          <div
+            data-testid="map-loading"
+            className="grid h-full min-h-40 place-items-center text-muted"
+          >
+            {t('board.map')}
+          </div>
+        }
+      >
+        <TripMap {...props} />
+      </Suspense>
+    </PartBoundary>
   )
 }

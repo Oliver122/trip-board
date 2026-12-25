@@ -26,3 +26,6 @@ const apiDir = findApiDir(dirname(fileURLToPath(import.meta.url)))
 export const repoRoot = resolve(apiDir, '../..')
 
 export const migrationsDir = join(apiDir, 'drizzle')
+
+// R-77-02: the PDF export's fonts and their license.
+export const fontsDir = join(apiDir, 'fonts')
