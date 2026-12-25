@@ -34,7 +34,7 @@ Real-time collaboration: a Server-Sent Events stream per trip that tells open bo
 
 | ID | Rule | Status | Since | Changed by | Tests |
 | --- | --- | --- | --- | --- | --- |
-| C-LIVE-19 | `PATCH` and `DELETE` of a spot, a plan entry and a trip accept the `updatedAt` the client last saw (`If-Unmodified-Since` header or `expectedUpdatedAt` field, invalid value 400) and answer 409 with the current version and who changed it when the row changed since. <!-- R-19-15, R-26-08 --> | active | 19 | 26 | T-19-06 |
+| C-LIVE-19 | `PATCH` and `DELETE` of a spot, a plan entry and a trip accept the `updatedAt` the client last saw (`If-Unmodified-Since` header or `expectedUpdatedAt` field, invalid value 400) and answer 409 with the current version and who changed it when the row changed since. <!-- R-19-15, R-26-08 --> | active | 19 | 26 | T-19-06, T-75-04 |
 | C-LIVE-20 | Requests without the check (old tabs, API clients) and reordering inside a bucket are last-write-wins, and other users see the new order through the event. <!-- R-19-17, R-19-18 --> | active | 19 | — | T-19-06, T-19-09 |
 | C-LIVE-21 | On a 409 the client shows a conflict dialog naming who changed it with their values against the user's for the differing fields, and the user picks "use mine" (resend without the check) or "use theirs". <!-- R-19-16, R-26-08 --> | active | 19 | 26 | T-19-10 |
 
