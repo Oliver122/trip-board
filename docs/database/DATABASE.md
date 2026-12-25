@@ -372,7 +372,7 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | Entity | Actions |
 | --- | --- |
 | `user` | `login`, `locale_update`, `notifications_update`, `compress_photos_update` |
-| `trip` | `create`, `update`, `delete`, `transfer` |
+| `trip` | `create`, `update`, `shift`, `delete`, `transfer` |
 | `member` | `join`, `role_update`, `remove`, `leave` |
 | `invite` | `create`, `revoke` |
 | `spot` | `create`, `update`, `delete`, `import` |
