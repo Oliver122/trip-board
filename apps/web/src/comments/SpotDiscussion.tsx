@@ -24,6 +24,7 @@ import {
   updateComment,
 } from './client'
 import { commentEdit, useCommentEdit, useKeptText } from './drafts'
+import { keepInView } from './keep-in-view'
 import { fullDate, relativeTime } from './time'
 
 const pageSize = 50
@@ -132,7 +133,8 @@ export function SpotDiscussion({
   }, [comments])
 
   useEffect(() => {
-    if (focusOnMount) sectionRef.current?.scrollIntoView({ block: 'start' })
+    if (focusOnMount && sectionRef.current)
+      return keepInView(sectionRef.current)
   }, [focusOnMount])
 
   function markRead() {
