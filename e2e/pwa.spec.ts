@@ -297,6 +297,20 @@ async function openPlannedTrip(page: Page) {
   await page.goto(`${preview}/trips/${tripId}/schedule`)
   await expect(page.getByTestId('schedule-list')).toContainText('Ryokan Gion')
   await workerActive(page)
+  // The first saved trip has the worker keep the files of both trip pages.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const cache = await caches.open('app-files')
+        const paths = (await cache.keys()).map(
+          (request) => new URL(request.url).pathname,
+        )
+        return ['BoardPage', 'SchedulePage'].filter((name) =>
+          paths.some((path) => path.startsWith(`/assets/${name}-`)),
+        )
+      }),
+    )
+    .toEqual(['BoardPage', 'SchedulePage'])
   return { tripId, spotId, entryId, name }
 }
 

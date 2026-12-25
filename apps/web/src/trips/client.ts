@@ -44,6 +44,18 @@ export async function updateTrip(
   })
 }
 
+/** Moves the trip with its plan and stays by whole days (R-81-01). */
+export async function shiftTrip(
+  id: string,
+  days: number,
+  expectedUpdatedAt?: string,
+): Promise<Trip> {
+  return requestJson(`/api/trips/${id}/shift`, tripSchema, {
+    method: 'POST',
+    body: JSON.stringify({ days, expectedUpdatedAt }),
+  })
+}
+
 export async function deleteTrip(id: string): Promise<void> {
   await request(`/api/trips/${id}`, { method: 'DELETE' })
 }

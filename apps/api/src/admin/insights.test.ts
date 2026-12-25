@@ -62,7 +62,7 @@ describe.skipIf(!hasDb)('admin insights', () => {
 
   beforeEach(async () => {
     posts.length = 0
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM webhook_notices;
       DELETE FROM metrics_daily;
       DELETE FROM quota_requests;

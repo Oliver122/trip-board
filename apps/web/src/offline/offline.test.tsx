@@ -19,7 +19,7 @@ import { TripsPage } from '../pages/TripsPage'
 import { RequireAuth } from '../RequireAuth'
 import { SessionProvider } from '../session'
 import { ThemeProvider } from '../theme'
-import { useTripData } from '../trips/trip-context'
+import { useMapScene, useTripData, type MapScene } from '../trips/trip-context'
 import { forgetAll, savedTrip, savedUser, saveTrip, saveUser } from './saved'
 
 vi.mock('../map/MapView', () => ({ MapView: () => <div data-testid="map" /> }))
@@ -122,7 +122,20 @@ const online = {
   [`/api/trips/${tripId}/spots`]: { spots: [], total: 0 },
 }
 
+const scene: MapScene = {
+  spots: [],
+  selectedId: null,
+  hoverId: null,
+  placing: false,
+  draft: null,
+  highlightIds: [],
+  focus: null,
+  flyTo: null,
+}
+
 function Probe() {
+  // The map opens once the page has given its spots (C-APP-45).
+  useMapScene(scene, { onSelect: () => undefined, onHover: () => undefined })
   const data = useTripData()
   return (
     <p data-testid="trip">{`${data.trip.name} ${data.trip.role} ${data.entries?.length ?? 'no plan'}`}</p>

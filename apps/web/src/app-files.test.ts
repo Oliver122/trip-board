@@ -13,7 +13,7 @@ type Handler = (event: Record<string, unknown>) => void
 
 /** Runs `sw.js` with an in-memory cache and the given network. */
 function worker(
-  build: { core: string[]; files: string[] },
+  build: { core: string[]; trip: string[]; files: string[] },
   network: (path: string) => Response | Promise<Response>,
   stored = new Map<string, Response>(),
 ) {
@@ -40,7 +40,7 @@ function worker(
   }
   runInNewContext(
     source.replace(
-      'const build = { core: [], files: [] }',
+      'const build = { core: [], trip: [], files: [] }',
       `const build = ${JSON.stringify(build)}`,
     ),
     {
@@ -61,9 +61,9 @@ function worker(
     stored,
     fetchStub,
     /** Dispatches an event and waits for its `waitUntil` promises. */
-    run: async (type: string) => {
+    run: async (type: string, data?: unknown) => {
       const waits: unknown[] = []
-      handlers.get(type)!({ waitUntil: (p: unknown) => waits.push(p) })
+      handlers.get(type)!({ data, waitUntil: (p: unknown) => waits.push(p) })
       await Promise.all(waits)
     },
     /** The worker's answer, or null when it leaves the request alone. */
@@ -93,7 +93,8 @@ function worker(
 
 const files = {
   core: ['/assets/a.js'],
-  files: ['/assets/a.js', '/assets/b.js'],
+  trip: ['/assets/board.js'],
+  files: ['/assets/a.js', '/assets/b.js', '/assets/board.js'],
 }
 const html = '<script src="/assets/a.js"></script>'
 const online = (path: string) =>
@@ -131,6 +132,29 @@ describe('service worker (R-84-01)', () => {
     expect(sw.fetchStub).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the trip pages only once a trip was saved, then for every build', async () => {
+    const sw = worker(files, online)
+    await sw.run('install')
+    expect(sw.stored.has('/assets/board.js')).toBe(false)
+    await sw.run('message', 'keep-trip-pages')
+    expect(sw.stored.has('/assets/board.js')).toBe(true)
+
+    const next = {
+      ...files,
+      trip: ['/assets/b.js'],
+      files: ['/assets/a.js', '/assets/b.js'],
+    }
+    const deployed = worker(next, online, sw.stored)
+    await deployed.run('install')
+    await deployed.run('activate')
+    expect([...sw.stored.keys()].sort()).toEqual([
+      '/assets/a.js',
+      '/assets/b.js',
+      '/index.html',
+      '/trip-pages',
+    ])
+  })
+
   it('leaves the API, other sites and writes alone', async () => {
     const sw = worker(files, online)
     expect(await sw.get('/api/trips')).toBeNull()
@@ -141,7 +165,7 @@ describe('service worker (R-84-01)', () => {
   })
 
   it('does not keep a page of another build', async () => {
-    const sw = worker({ core: [], files: ['/assets/new.js'] }, online)
+    const sw = worker({ core: [], trip: [], files: ['/assets/new.js'] }, online)
     await expect(sw.run('install')).rejects.toThrow('not from this build')
     expect(sw.stored.size).toBe(0)
   })
@@ -159,7 +183,7 @@ describe('service worker (R-84-01)', () => {
 })
 
 describe('files of a build (R-84-01)', () => {
-  it('counts the entry, its imports, styles, fonts and the trip store as core', () => {
+  it('tells what every start needs from what a saved trip needs', () => {
     const chunk = (more: object) => ({ type: 'chunk', imports: [], ...more })
     const bundle = {
       'assets/index.js': chunk({
@@ -174,18 +198,34 @@ describe('files of a build (R-84-01)', () => {
       'assets/store.js': chunk({
         facadeModuleId: '/repo/apps/web/src/offline/store.ts',
       }),
+      'assets/BoardPage.js': chunk({
+        facadeModuleId: '/repo/apps/web/src/pages/BoardPage.tsx',
+        imports: ['assets/panel.js', 'assets/shared.js'],
+      }),
+      'assets/SchedulePage.js': chunk({
+        facadeModuleId: '/repo/apps/web/src/pages/SchedulePage.tsx',
+      }),
+      'assets/panel.js': chunk({}),
+      'assets/TripSettingsPage.js': chunk({
+        facadeModuleId: '/repo/apps/web/src/pages/TripSettingsPage.tsx',
+      }),
       'assets/TripMap.js': chunk({
         facadeModuleId: '/repo/apps/web/src/map/TripMap.tsx',
       }),
       'index.html': { type: 'asset' },
     } as unknown as Rollup.OutputBundle
-    const { core, files } = appFiles(bundle)
+    const { core, trip, files } = appFiles(bundle)
     expect(core).toEqual([
       '/assets/index.css',
       '/assets/index.js',
       '/assets/inter.woff2',
       '/assets/shared.js',
       '/assets/store.js',
+    ])
+    expect(trip).toEqual([
+      '/assets/BoardPage.js',
+      '/assets/SchedulePage.js',
+      '/assets/panel.js',
     ])
     expect(files).toContain('/assets/TripMap.js')
     expect(files).not.toContain('/index.html')

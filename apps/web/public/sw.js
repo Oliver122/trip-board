@@ -4,10 +4,14 @@
 // hashed files. API replies and other sites are never cached here.
 
 // The build fills this in (app-files.ts): `core` is what a start without a
-// connection needs, `files` is every hashed file of this build.
-const build = { core: [], files: [] }
+// connection needs, `trip` is the board and the schedule, `files` is every
+// hashed file of this build.
+const build = { core: [], trip: [], files: [] }
 const cacheName = 'app-files'
 const page = '/index.html'
+// In the cache once a trip was saved on this device. Only then are the files
+// of `trip` kept too: someone who just signs in does not load them (C-APP-45).
+const tripMark = '/trip-pages'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -16,6 +20,11 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(removeOldFiles().then(() => self.clients.claim()))
+})
+
+// The page sends this after it saved a trip (offline/saved.ts).
+self.addEventListener('message', (event) => {
+  if (event.data === 'keep-trip-pages') event.waitUntil(keepTripPages())
 })
 
 self.addEventListener('fetch', (event) => {
@@ -39,20 +48,31 @@ async function install() {
     throw new Error('index.html is not from this build')
   }
   const cache = await caches.open(cacheName)
+  await keep(cache, build.core)
+  if (await cache.match(tripMark)) await keep(cache, build.trip)
+  // Last, so the kept page never names a file that is not kept.
+  await cache.put(page, response)
+}
+
+async function keep(cache, files) {
   await Promise.all(
-    build.core.map(async (file) => {
+    files.map(async (file) => {
       if (!(await cache.match(file, { ignoreVary: true }))) {
         await cache.add(file)
       }
     }),
   )
-  // Last, so the kept page never names a file that is not kept.
-  await cache.put(page, response)
+}
+
+async function keepTripPages() {
+  const cache = await caches.open(cacheName)
+  await cache.put(tripMark, new Response(''))
+  await keep(cache, build.trip)
 }
 
 async function removeOldFiles() {
   const cache = await caches.open(cacheName)
-  const kept = new Set([page, ...build.files])
+  const kept = new Set([page, tripMark, ...build.files])
   for (const request of await cache.keys()) {
     if (!kept.has(new URL(request.url).pathname)) await cache.delete(request)
   }

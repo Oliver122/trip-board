@@ -25,8 +25,21 @@ export const saveUser = (user: MeResponse) =>
 
 export const savedUser = () => attempt((store) => store.readUser(), null)
 
-export const saveTrip = (userId: string, copy: TripCopy) =>
-  attempt((store) => store.saveTrip(userId, copy), undefined)
+export async function saveTrip(userId: string, copy: TripCopy): Promise<void> {
+  await attempt((store) => store.saveTrip(userId, copy), undefined)
+  keepTripPages()
+}
+
+let asked = false
+
+/** Has the service worker keep the files of the board and the schedule too. */
+function keepTripPages() {
+  if (asked || !('serviceWorker' in navigator)) return
+  asked = true
+  void navigator.serviceWorker.ready.then((registration) =>
+    registration.active?.postMessage('keep-trip-pages'),
+  )
+}
 
 export const savedTrips = () =>
   attempt<SavedTrip[]>((store) => store.readTrips(), [])

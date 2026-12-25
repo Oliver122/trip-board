@@ -162,6 +162,11 @@ function TripWorkspace() {
   const heldScope = useRef<ViewportScope>(routeScope ?? 'board')
   if (routeScope) heldScope.current = routeScope
   const scope = heldScope.current
+  // The first view fits the spots (R-42-07), so the map opens once the board or
+  // the schedule, whose file may still be loading (R-74-04), has given them.
+  // From then on it stays.
+  const mapOpen = useRef(false)
+  if (scene || !routeScope || photobook) mapOpen.current = true
   const land = mapLandColor(dark ? 'dark' : 'light')
   const frame = scene?.focus ?? null
 
@@ -222,7 +227,7 @@ function TripWorkspace() {
           >
             {t('offline.map')}
           </p>
-        ) : (
+        ) : mapOpen.current ? (
           <MapView
             key={trip.id}
             bbox={trip.region.bbox}
@@ -263,7 +268,7 @@ function TripWorkspace() {
             hidden={settings != null || mapHidden}
             onCancelLoad={() => setView('list', { replace: true })}
           />
-        )}
+        ) : null}
         <div
           id="trip-map-overlay"
           className="pointer-events-none absolute inset-0 z-10"

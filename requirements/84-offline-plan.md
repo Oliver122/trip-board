@@ -3,7 +3,7 @@
 **Goal:** A trip opened before on this device can be read without a connection: its schedule, addresses and notes.
 **Depends on:** 11, 12, 33, 38, 58
 **Result:** Open a trip on the phone, turn on flight mode, close and reopen the app: the schedule with addresses is there, marked with the time it was saved.
-**Core:** C-APP-33, C-APP-46
+**Core:** C-APP-33, C-APP-45, C-APP-46
 **Status:** integrated 2026-12-25
 
 ## Scope
@@ -44,6 +44,7 @@ Evidence:
 | Core ID | Change | From |
 | --- | --- | --- |
 | C-APP-33 | modify | R-84-01 |
+| C-APP-45 | modify | R-84-01 |
 | C-APP-46 | add | R-84-02, R-84-03, R-84-04, R-84-05, R-84-06 |
 
 ## Definition of Done

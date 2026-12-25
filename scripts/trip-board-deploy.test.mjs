@@ -334,6 +334,27 @@ test('T-50-07 a .env with a key or a line outside the contract is refused', () =
   assert.equal(run({ input: goodTar(quoted) }).status, 0)
 })
 
+test('T-79-03 a missing API_DB_PASSWORD is named and nothing is pulled or installed', () => {
+  seedInstalled()
+  const before = snapshot()
+  const yaml = `${compose}# \${API_DB_PASSWORD:?API_DB_PASSWORD is not set}\n`
+  const label = createHash('sha256').update(yaml).digest('hex')
+  for (const extra of ['', "API_DB_PASSWORD=''", 'API_DB_PASSWORD=']) {
+    const r = run({ input: goodTar(envFile(extra), yaml), label })
+    assert.notEqual(r.status, 0, extra)
+    assert.match(text(r), /API_DB_PASSWORD is missing/)
+    assert.equal(snapshot(), before, extra)
+  }
+  assert.deepEqual(
+    calls().filter((l) => l.startsWith('docker')),
+    [],
+  )
+  // A commit from before step 79 does not use the key and still deploys.
+  assert.equal(run().status, 0)
+  const set = goodTar(envFile("API_DB_PASSWORD='api'"), yaml)
+  assert.equal(run({ input: set, label }).status, 0)
+})
+
 test('T-50-07 empty stdin keeps the installed files and still deploys the SHA', () => {
   mkdirSync(dir)
   writeFileSync(join(dir, 'compose.yaml'), compose)
@@ -433,6 +454,7 @@ test('T-50-07 the .env that write-deploy-env.sh writes passes the key check', ()
       DISCORD_CLIENT_SECRET: 'it\'s $x \\ "q" #h',
       AUTH_SECRET: 'a b ${HOME} $$',
       POSTGRES_PASSWORD: 'pg-secret',
+      API_DB_PASSWORD: 'api-secret',
       MINIO_ROOT_PASSWORD: 'minio-secret',
       GHCR_READ_TOKEN: token,
       ADMIN_DISCORD_IDS: '1,2',

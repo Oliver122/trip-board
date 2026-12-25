@@ -74,6 +74,10 @@ export function useTripEvents(
 
     async function apply(folded: FoldedChanges) {
       const resources = new Set(folded.resources)
+      // R-81-06: a shift is one trip event, but it moves the plan and stays too
+      if (folded.changes.some((event) => event.action === 'trip.shift')) {
+        resources.add('plan')
+      }
       try {
         if (resources.has('kind')) await reloadKinds(tripId)
         if (
