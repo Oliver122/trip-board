@@ -444,8 +444,16 @@ export const jobStatusSchema = z.object({
 
 export type JobStatus = z.infer<typeof jobStatusSchema>
 
+/** R-78-05: a photo file that waits longer than this for its deletion is a problem. */
+export const deletionProblemMs = 24 * 60 * 60 * 1000
+
 export const adminOpsSchema = z.object({
   startedAt: z.string().datetime(),
+  /** R-78-05: photo files that wait for deletion, and when the oldest was queued. */
+  waitingDeletions: z.object({
+    count: z.number().int().nonnegative(),
+    oldestAt: z.string().datetime().nullable(),
+  }),
   days: z.array(opsCounterDaySchema),
   jobs: z.array(jobStatusSchema),
 })
