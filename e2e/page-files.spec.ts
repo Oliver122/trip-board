@@ -16,7 +16,8 @@ test('T-74-04 while the schedule file loads, the header and the map stay and the
     await route.continue()
   })
   await login(page, sven)
-  await page.goto(japanTrip)
+  // The file is already asked for here, and Firefox fires `load` only after it.
+  await page.goto(japanTrip, { waitUntil: 'domcontentloaded' })
   await waitForMap(page)
   await expect(page.getByTestId('panel-skeleton')).toHaveCount(0)
   const map = await page.locator('.maplibregl-canvas').elementHandle()
