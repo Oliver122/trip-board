@@ -219,6 +219,34 @@ test('T-66-10 stacked and merged pull requests, no pull request, the candidate',
   assert.match(out[0], /1 merged worktrees can go: pnpm req:clean/)
 })
 
+test('T-80-02 open Dependabot pull requests are listed with age and CI result', (t) => {
+  const { w } = fixture(t)
+  const before = w.collect()
+  assert.deepEqual(before.updates, [])
+  const ago = (days) =>
+    new Date(Date.now() - days * 86_400_000 - 60_000).toISOString()
+  const bot = (number, days, checks) =>
+    w.pr({ branch: `dependabot/npm-${number}` }, number, checks, {
+      ...{ title: `Bump ${number}`, createdAt: ago(days) },
+      author: { is_bot: true, login: 'app/dependabot' },
+    })
+  bot(171, 0, red)
+  bot(170, 8, green)
+  const data = w.collect()
+  assert.deepEqual(data.updates, [
+    { number: 170, title: 'Bump 170', days: 8, ci: 'green' },
+    { number: 171, title: 'Bump 171', days: 0, ci: 'red' },
+  ])
+  // They are no steps: the rows stay as they were.
+  assert.deepEqual(data.rows, before.rows)
+  const out = []
+  const log = (x) => out.push(x)
+  cli([], { exec: w.exec, env: {}, cwd: w.main, home: w.home, log })
+  assert.match(out[0], /^DEPENDABOT +TITLE +DAYS +CI$/m)
+  assert.match(out[0], /^#170 +Bump 170 +8 +green$/m)
+  assert.match(out[0], /^#171 +Bump 171 +0 +red$/m)
+})
+
 test('T-66-10 --json has the same rows', (t) => {
   const { w } = fixture(t)
   const out = []
@@ -255,6 +283,7 @@ test('T-66-10 without gh, hc or the state file the columns are ? and the exit co
     assert.equal(row.pr, '?')
   }
   assert.equal(data.cleanable, null)
+  assert.equal(data.updates, null)
   assert.match(out[0], /\? GitHub: gh is not installed/)
   assert.match(out[0], /\? Herdr app: hc ls failed|\? Herdr app: hc/)
   assert.match(out[0], /\? watchdog: the watchdog has no state file yet/)
