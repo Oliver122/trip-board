@@ -71,6 +71,7 @@ test('T-15-06 a markup title stays literal text in the list, panel, CSV, and PDF
   await expect(page.getByText(xss, { exact: true })).toBeVisible()
   await expect(page.locator('img[src="x"]')).toHaveCount(0)
   await page
+    .getByTestId('spot-list')
     .getByRole('button', { name: new RegExp(escapeRegExp(xss)) })
     .click()
   await expect(

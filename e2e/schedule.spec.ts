@@ -221,7 +221,9 @@ test('T-11-09 schedule passes axe and reorders from the keyboard', async ({
   const firstLink = await addVisit(page, entryId, first, '2026-04-13')
   await addVisit(page, entryId, second, '2026-04-13')
   await page.goto(`/trips/${tripId}/schedule`)
-  await expect(page.getByText('Alpha Spot')).toBeVisible()
+  const firstTitle = page.getByTestId(`visit-title-${firstLink}`)
+  await expect(firstTitle).toBeVisible()
+  await expect(firstTitle).toHaveText('Alpha Spot')
 
   await expectNoSeriousViolations(page)
 
