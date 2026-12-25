@@ -102,7 +102,7 @@ describe('per-user file size limit', () => {
           ? { status: 200, body: served }
           : null,
     } satisfies WebFetchOptions)
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM plan_entry_spots;
       DELETE FROM images;
       DELETE FROM plan_entries;

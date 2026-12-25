@@ -200,7 +200,7 @@ describe('trip shift', () => {
 
   it('T-81-02 rolls everything back when a later write fails', async () => {
     const before = await dates()
-    await db.pool.query(`
+    await db.owner.query(`
       CREATE FUNCTION fail_stays() RETURNS trigger LANGUAGE plpgsql AS
         $$ BEGIN RAISE EXCEPTION 'stays failed'; END $$;
       CREATE TRIGGER fail_stays BEFORE UPDATE OF stay_from ON spots
@@ -209,7 +209,7 @@ describe('trip shift', () => {
     try {
       expect((await shift(owner.cookie, { days: 7 })).statusCode).toBe(500)
     } finally {
-      await db.pool.query('DROP FUNCTION fail_stays() CASCADE')
+      await db.owner.query('DROP FUNCTION fail_stays() CASCADE')
     }
     expect(await dates()).toEqual(before)
     const events = await db.pool.query(
