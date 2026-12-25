@@ -36,9 +36,15 @@ export type PlanDays = {
   anyDay: Record<string, PlanLink[]>
 }
 
+/** What the days need of an entry; the shared plan has no more (R-85-02). */
+type DayEntry = Pick<
+  PlanEntry,
+  'id' | 'startDate' | 'startTime' | 'color' | 'spots'
+>
+
 type Candidate = {
   link: PlanLink
-  entry: PlanEntry
+  entry: DayEntry
   entryIndex: number
 }
 
@@ -48,7 +54,7 @@ type Candidate = {
  * untimed ones in `sort_order`; ties go by the entry's start.
  */
 export function planDays(
-  entries: PlanEntry[],
+  entries: DayEntry[],
   options: { tripStart?: string | null } = {},
 ): PlanDays {
   const byDate = new Map<string, Candidate[]>()

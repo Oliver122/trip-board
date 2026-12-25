@@ -92,7 +92,7 @@ Counts are the active rules and the _Known gaps_ bullets in each core file at th
 
 - **Users can:** open the app in English or German, switch light and dark theme, use it by keyboard and screen reader on desktop and phone, see errors and toasts. Below 640 px a trip has a bottom bar (*Map*, *List*, *Schedule*, *More*) and no setup or bulk screens (step 38), and *Low data* mode (`auto`, `on`, `off`, kept on the device) holds back the map, thumbnails and photos until the user asks for them (steps 38, 47). Not-found, invalid-invite and empty screens share one component, on/off settings one switch (step 42), and every text comes from one locale source (step 39).
 - **Roles:** every logged-in user; `/admin` only for platform admins.
-- **Screens:** `/` (redirects to `/trips`), `/login`, `/join/:code`, `/trips`, `/trips/:id` (board, schedule, photobook, settings), `/share`, `/account`, `/admin/*` (`apps/web/src/App.tsx`).
+- **Screens:** `/` (redirects to `/trips`), `/login`, `/join/:code`, `/shared/:token`, `/trips`, `/trips/:id` (board, schedule, photobook, settings), `/share`, `/account`, `/admin/*` (`apps/web/src/App.tsx`).
 - **Touches:** every area; the single API client is `apps/web/src/api/http.ts`.
 - **Core:** [`app.md`](../requirements/core/app.md) — 42 active rules, 2 Known gaps.
 
@@ -170,9 +170,9 @@ Counts are the active rules and the _Known gaps_ bullets in each core file at th
 
 ### Members
 
-- **Users can:** see who is on a trip, change roles, remove members, leave, transfer ownership, create single-use invite links, open a join page with a Discord link preview.
+- **Users can:** see who is on a trip, change roles, remove members, leave, transfer ownership, create single-use invite links, open a join page with a Discord link preview. The owner can share one read-only link to the schedule that works without an account (step 85).
 - **Roles:** owner, board admin, planner, visitor (four trip roles).
-- **Routes:** `GET /trips/:id/members`, `PATCH`, `DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`, `POST /trips/:id/transfer`, `GET`, `POST /trips/:id/invites`, `DELETE /invites/:id`, `GET`, `POST /join/:code`.
+- **Routes:** `GET /trips/:id/members`, `PATCH`, `DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`, `POST /trips/:id/transfer`, `GET`, `POST /trips/:id/invites`, `DELETE /invites/:id`, `GET`, `POST /join/:code`, `GET`, `POST`, `DELETE /trips/:id/share-link`, `GET /shared/:token` (public).
 - **Touches:** trips, auth, live (member changes), kinds.
 - **Core:** [`members.md`](../requirements/core/members.md) — 22 active rules, 3 Known gaps.
 

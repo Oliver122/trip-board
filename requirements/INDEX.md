@@ -91,6 +91,7 @@ flowchart LR
     S82["82 Schedule opens at today during the trip"]
     S83["83 Vote for the spots you want to visit"]
     S84["84 Read the plan without a connection"]
+    S85["85 Read-only link to the plan without an account"]
     S86["86 Used invites no longer open closed sign-ups"]
     S87["87 Photo uploads do not block the uploader's other actions"]
     S88["88 A smaller requirements index and reference docs that stay true"]
@@ -310,6 +311,10 @@ flowchart LR
     S33 --> S84
     S38 --> S84
     S58 --> S84
+    S10 --> S85
+    S11 --> S85
+    S13 --> S85
+    S63 --> S85
     S28 --> S86
     S08 --> S87
     S34 --> S87
@@ -410,6 +415,7 @@ flowchart LR
 | 82 | [Schedule opens at today during the trip](./82-schedule-today.md) | integrated 2026-12-25 | C-MAP-03, C-PLAN-10, C-PLAN-16, C-PLAN-25 | On a phone, open a trip that is running today: the schedule shows today's stops first, and one tap opens the next stop in Google Maps. |
 | 83 | [Vote for the spots you want to visit](./83-spot-votes.md) | integrated 2026-12-23 | C-LIST-05, C-LIST-09, C-LIST-13, C-LIVE-04, C-MEMB-03, C-SPOT-02, C-SPOT-03, C-SPOT-30 | Two people press *I want to go* on the same spot: both see 2 votes without a reload, and *Most wanted* puts it first. |
 | 84 | [Read the plan without a connection](./84-offline-plan.md) | integrated 2026-12-25 | C-APP-33, C-APP-45, C-APP-46 | Open a trip on the phone, turn on flight mode, close and reopen the app: the schedule with addresses is there, marked with the time it was saved. |
+| 85 | [Read-only link to the plan without an account](./85-read-only-plan-link.md) | integrated 2026-12-25 | C-MEMB-19, C-MEMB-23 | Create the link, open it in a private window without logging in: the schedule is readable. Turn it off and reload: “This link is no longer active”. |
 | 86 | [Used invites no longer open closed sign-ups](./86-closed-signups-stay-closed.md) | integrated 2026-12-23 | C-AUTH-07 | With sign-ups off, open a used invite link in a private window, log in with a new Discord account, and see “New accounts are closed right now.”. |
 | 87 | [Photo uploads do not block the uploader's other actions](./87-upload-without-long-lock.md) | integrated 2026-12-23 | C-IMG-03, C-IMG-04 | With storage slowed to 10 seconds, start an upload and post a comment as the same user: the comment is saved at once. |
 | 88 | [A smaller requirements index and reference docs that stay true](./88-lean-and-current-reference-docs.md) | integrated 2026-12-23 | C-OPS-09, C-OPS-40, C-OPS-41, C-OPS-42, C-OPS-47 | INDEX.md is under 250 kB, and I-04, I-05 and I-38 read "fixed in step 63". |
@@ -815,10 +821,11 @@ Source: [core/members.md](./core/members.md)
 | C-MEMB-16 | Both `GET` and `POST /join/:code` are rate-limited to 10 attempts per minute per IP address of the visitor (an IPv6 address counts as its `/64`), not of the proxy (C-OPS-74) (429) to stop code guessing. | active | 13 | 44, 55, 63 | T-13-09, T-44-03, T-55-06, T-63-03 | `apps/api/src/config.test.ts`, `apps/api/src/http/limit.test.ts`, `apps/api/src/http/proxy.test.ts`, `apps/api/src/http/request-limits.test.ts`, `apps/api/src/members/members.test.ts`, `scripts/compose.test.mjs` |
 | C-MEMB-17 | `GET /join/:code` called by a link-preview bot (by user agent) returns server-rendered HTML with Open Graph tags naming the trip, and expired, revoked, used or unknown codes get a generic preview without the trip name. | active | 13 | 28 | T-13-13, T-28-23 | `apps/api/src/members/members.test.ts` |
 | C-MEMB-18 | The join page shows a trip preview card with a "Join trip" button, offers "Continue with Discord" with `next=/join/:code` when logged out, and shows the expired or "already used" message (en and de) for dead codes. | active | 13 | 28, 55 | T-13-11, T-13-12, T-28-25, T-55-07 | `apps/web/src/components/Header.logout.test.tsx`, `apps/web/src/pages/JoinPage.test.tsx`, `e2e/members.spec.ts` |
-| C-MEMB-19 | The Members dialog has one title row with × (× and Escape close it) and shows every member with avatar, name and role ("Board admin" for `admin`). | active | 13 | 28, 42 | T-28-12, T-13-11, T-42-16 | `e2e/kinds-admin.spec.ts`, `e2e/members-dialog.spec.ts`, `e2e/members.spec.ts` |
+| C-MEMB-19 | The Members dialog has one title row with × (× and Escape close it) and shows every member with avatar, name and role ("Board admin" for `admin`). | active | 13 | 28, 42, 85 | T-28-12, T-13-11, T-42-16, T-85-03, T-85-04 | `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/members/ReadOnlyLinkSection.test.tsx`, `apps/web/src/pages/SharedPlanPage.test.tsx`, `apps/web/src/plan/shared-days.test.ts`, `e2e/kinds-admin.spec.ts`, `e2e/members-dialog.spec.ts`, `e2e/members.spec.ts`, `e2e/shared-plan.spec.ts` |
 | C-MEMB-20 | The invite section of the Members dialog has a role select (default Visitor), a Create button, a copy button that copies `https://<host>/join/CODE`, "expires in n days", revoke, and the note "Each link works for one person". | active | 13 | 28, 55 | T-13-11, T-28-25, T-55-02, T-55-04, T-55-09 | `apps/web/src/comments/News.test.tsx`, `apps/web/src/comments/SpotDiscussion.delete.test.tsx`, `apps/web/src/components/Preferences.test.tsx`, `apps/web/src/images/Gallery.test.tsx`, `apps/web/src/import/ImportDialog.test.tsx`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/pages/BoardPage.delete.test.tsx`, `apps/web/src/plan/ScheduleList.failure.test.tsx`, `apps/web/src/share/bookmarklet.test.tsx`, `apps/web/src/spots/CopyAddress.test.tsx`, `apps/web/src/trips/DeleteTripDialog.test.tsx`, `e2e/members.spec.ts`, `e2e/photobook.spec.ts`, `e2e/production/copy.spec.ts` |
 | C-MEMB-21 | Inside a trip the header shows the members as overlapping 32 px round avatars, at most 4 circles (3 avatars plus `+N` above 4 members), as one button that opens the Members dialog and whose accessible name lists who is on the trip; it is empty outside a trip. | active | 20 | — | T-20-12, T-20-13 | `apps/web/src/trips/MemberAvatars.test.tsx`, `e2e/polish.spec.ts` |
 | C-MEMB-22 | My trips cards show the same `MemberAvatars` component with the same maximum, and the header group updates without reload when members join, leave or are removed. | active | 04 | 20 | T-20-12, T-20-14 | `apps/web/src/trips/MemberAvatars.test.tsx`, `e2e/polish.spec.ts` |
+| C-MEMB-23 | A trip has at most one read-only link, `/shared/<token>`, that shows its current schedule to anyone without a login until the owner renews it or turns it off. | active | 85 | — | T-85-01, T-85-02, T-85-03, T-85-04 | `apps/api/src/members/share-link.test.ts`, `apps/web/src/members/MembersDialog.test.tsx`, `apps/web/src/members/ReadOnlyLinkSection.test.tsx`, `apps/web/src/pages/SharedPlanPage.test.tsx`, `apps/web/src/plan/shared-days.test.ts`, `e2e/shared-plan.spec.ts` |
 
 ### Ops
 
@@ -1012,11 +1019,11 @@ Source: [core/trips.md](./core/trips.md)
 | list | 16 | 16 | 0 | 0 |
 | live | 21 | 21 | 0 | 2 |
 | map | 23 | 23 | 0 | 0 |
-| members | 22 | 22 | 0 | 0 |
+| members | 23 | 23 | 0 | 0 |
 | ops | 79 | 78 | 1 | 0 |
 | planning | 25 | 25 | 0 | 1 |
 | spots | 30 | 30 | 0 | 0 |
 | trips | 14 | 14 | 0 | 0 |
-| **Total** | 461 | 459 | 2 | 4 |
+| **Total** | 462 | 460 | 2 | 4 |
 
 T-IDs in core rules not located (non-manual): **0**

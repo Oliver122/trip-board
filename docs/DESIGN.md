@@ -26,7 +26,7 @@ Pins: circle with the kind color + the kind's white symbol (`!` must go, `?` may
 
 ## 2. Screen map
 
-Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
+Every route of `apps/web/src/App.tsx` is in the diagram: `/` (Home), `/login`, `/join/:code`, `/shared/:token` (read-only schedule, no login), `/trips`, `/trips/:id` (board), `/trips/:id/schedule`, `/trips/:id/photos`, `/trips/:id/settings`, `/share`, `/account`, the admin routes (`/admin`, `/admin/users`, `/admin/users/:id`, `/admin/trips`, `/admin/trips/:id`, `/admin/activity`, `/admin/storage`, `/admin/requests`, `/admin/settings`, `/admin/audit`) and `*` (Not found).
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,7 @@ flowchart LR
     Join["/join/CODE"] -->|not logged in| Login
     Join -->|valid code| Board
     Join -->|expired / revoked| Expired["Invite expired page"]
+    Shared["/shared/TOKEN<br/>read-only schedule, no login"]
     Trips --> Create["Create trip dialog"]
     Create --> Board
     Trips --> Board["Trip board<br/>map + list"]
@@ -185,10 +186,13 @@ The category chips are the trip's own spot kinds (any number can be on), followe
 │ │ JPN-7K3Q     expires in 6 days   [⧉]  │ │
 │ │ https://…/join/JPN-7K3Q  Visitor  [🗑] │ │
 │ └───────────────────────────────────────┘ │
+│ Read-only link                            │
+│ https://…/shared/x7Gk…                    │
+│ [⧉ Copy] [ Renew ] [ Turn off ]           │
 └───────────────────────────────────────────┘
 ```
 
-Only the owner sees role dropdowns, remove buttons and the invite section. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
+Only the owner sees role dropdowns, remove buttons, the invite section and the read-only link. Without a link that section has one button, *Create read-only link*; *Renew* and *Turn off* ask first. The role dropdown offers Board admin, Planner and Visitor; an invite can grant Planner or Visitor.
 
 ### 3.6 Export dialog
 

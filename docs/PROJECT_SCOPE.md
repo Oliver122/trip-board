@@ -188,6 +188,7 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 | Upload images | ✅ | ✅ | ✅ | — |
 | Edit trip name, dates, map scope, home base | ✅ | ✅ | ✅ | — |
 | Create / revoke invite codes | ✅ | — | — | — |
+| Create / renew / turn off the read-only link | ✅ | — | — | — |
 | Change roles, remove members | ✅ | — | — | — |
 | Delete trip, transfer ownership | ✅ | — | — | — |
 | Create / edit / delete / reorder spot kinds | ✅ | ✅ | — | — |
@@ -199,6 +200,7 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 - Exactly one owner per trip. Ownership can be transferred; the old owner becomes planner.
 - Joining: Discord login → membership created with the invite's role → redirect to board.
 - Expired/revoked/used codes show a friendly “ask the owner for a new link” page.
+- One **read-only link** per trip (`/shared/<token>`) shows the current schedule to anyone without an account, until the owner renews it or turns it off. It never shows people, comments, photos, unplanned spots or home spots.
 
 ### 5.7 Image uploads & quotas
 - Images are sent to the API, checked (type, size, at most 50,331,648 pixels), resized to max 2048 px, converted to WebP, then stored in blob storage. Only the object keys + metadata go into Postgres. Every normal view shows this 2048 px file.
@@ -323,6 +325,10 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/trips/:id/invites` | owner | Invites that are unused, unrevoked and unexpired |
 | POST | `/trips/:id/invites` | owner | Create an invite for planner or visitor |
 | DELETE | `/invites/:id` | owner | Revoke an invite |
+| GET | `/trips/:id/share-link` | owner | Token of the read-only link, `null` when it is off |
+| POST | `/trips/:id/share-link` | owner | Create the read-only link, or renew it; the old one stops working |
+| DELETE | `/trips/:id/share-link` | owner | Turn the read-only link off |
+| GET | `/shared/:token` | public | Trip name, dates and plan entries with their visits, without home spots |
 | GET | `/join/:code` | public | Invite preview as JSON; HTML with Open Graph tags for link-preview bots |
 | POST | `/join/:code` | signed in | Join with the code; the code is used up |
 | GET | `/trips/:id/kinds` | visitor | The trip's spot kinds with spot counts and the kind limit |
@@ -415,9 +421,9 @@ Every trip-scoped route runs a role guard (`requireTripRole`); every `/admin/*` 
 
 ## 10. Not built
 
-Route lines with travel times between visits · budget per person · Discord bot · public read-only link · changes made without a connection · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
+Route lines with travel times between visits · budget per person · Discord bot · changes made without a connection · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
 
-Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), votes for spots, the installable app, reading a saved trip without a connection and the photo journal (Photobook).
+Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), votes for spots, the installable app, reading a saved trip without a connection, the photo journal (Photobook) and the public read-only link to the schedule.
 
 ---
 

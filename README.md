@@ -146,6 +146,8 @@ The spot panel’s **In plans** section lists the entries that include the spot.
 
 The join page shows that preview and a **Join trip** button. Signed-out visitors get **Continue with Discord** with `next=/join/<code>`. A link-preview bot (for example `Discordbot`) that requests `GET /join/:code` receives HTML with Open Graph tags: the trip name as `og:title` and “Join on Trip Board” as the description. An expired code’s HTML omits the trip name. In development, the Vite server forwards those bot requests to the API. A production host that serves the static app should do the same for `GET /join/:code` when the user agent is a crawler, or Discord will preview the empty app shell.
 
+`/shared/<token>` is the read-only link to a trip's schedule, for people without an account. The owner creates, renews and turns it off in the Members dialog (`GET`, `POST`, `DELETE /trips/:id/share-link`). `GET /shared/:token` is public, limited to 10 requests per minute per IP and never returns people, ids, comments, photos, unplanned spots or home spots.
+
 ## Export
 
 **Export** on the board opens a dialog. **Full list** is the default. **Current view** sends the same search, category, status, added-by, plan entry, and sort parameters as the list, and the label shows how many of those filters are on (each selected category counts as one). The map’s “only visible” toggle stays on the board.
