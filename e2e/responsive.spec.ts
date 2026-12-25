@@ -71,7 +71,9 @@ test('T-15-06 a markup title stays literal text in the list, panel, CSV, and PDF
   await page.goto(`/trips/${tripId}`)
   await expect(page.getByText(xss, { exact: true })).toBeVisible()
   await expect(page.locator('img[src="x"]')).toHaveCount(0)
+  // The map's pin carries the same title, so the click names the list's card.
   await page
+    .getByTestId('spot-list')
     .getByRole('button', { name: new RegExp(escapeRegExp(xss)) })
     .click()
   await expect(
