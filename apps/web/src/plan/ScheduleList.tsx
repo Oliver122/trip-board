@@ -48,6 +48,7 @@ import { MoveDialog } from './MoveDialog'
 import { formatDayLabel } from './plan-scene'
 import { RowStrip, RowSymbol } from './RowKind'
 import { VisitDatePicker } from './VisitDatePicker'
+import { VisitMapsLink, VisitTitle } from './VisitLinks'
 
 const inputClass =
   'w-full min-h-11 rounded-[8px] border border-border bg-card px-3 text-foreground'
@@ -68,6 +69,7 @@ export function ScheduleList({
   showAddress = false,
   selectedId,
   tripStart = null,
+  today = null,
   focusedDate = null,
   selectedLinkId = null,
   onSelect,
@@ -88,6 +90,8 @@ export function ScheduleList({
   selectedId: string | null
   /** The trip's start date, so a day has the same colour as on the map. */
   tripStart?: string | null
+  /** Today while the trip is running, its day header is marked (R-82-05). */
+  today?: string | null
   focusedDate?: string | null
   selectedLinkId?: string | null
   onSelect: (entryId: string) => void
@@ -228,6 +232,7 @@ export function ScheduleList({
     showAddress,
     locale,
     planned,
+    today,
     focusedDate,
     selectedLinkId,
     dragRef,
@@ -424,6 +429,7 @@ type Shared = {
   showAddress: boolean
   locale: AppLocale
   planned: PlanDays
+  today: string | null
   focusedDate: string | null
   selectedLinkId: string | null
   dragRef: { current: DragSource | null }
@@ -440,6 +446,7 @@ function BucketSpots({
   showAddress,
   locale,
   planned,
+  today,
   focusedDate,
   selectedLinkId,
   dragRef,
@@ -593,6 +600,14 @@ function BucketSpots({
                     day: formatDayLabel(group.date, locale),
                     stops: t('schedule.stops', { count: group.rows.length }),
                   })}
+                  {group.date === today ? (
+                    <span
+                      data-testid="today-mark"
+                      className="rounded-full border border-foreground px-2 text-sm"
+                    >
+                      {t('schedule.today')}
+                    </span>
+                  ) : null}
                 </button>
               </h3>
             ) : (
@@ -809,12 +824,11 @@ function VisitRow({
           </span>
         ) : null}
         <div className="min-w-0 flex-1">
-          <span
-            data-testid={`visit-title-${link.id}`}
-            className="block font-medium"
-          >
-            {link.title}
-          </span>
+          <VisitTitle
+            spot={rowSpot}
+            title={link.title}
+            testId={`visit-title-${link.id}`}
+          />
           <span className="block text-sm text-muted">
             <VisitLabel link={link} locale={locale} />
           </span>
@@ -826,6 +840,7 @@ function VisitRow({
           ) : null}
         </div>
         <RowSymbol spot={rowSpot} />
+        <VisitMapsLink spot={rowSpot} testId={`visit-maps-${link.id}`} />
         {canEdit ? (
           <Menu
             label={t('schedule.rowActions', { spot: link.title })}

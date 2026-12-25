@@ -41,6 +41,9 @@ importers:
       typescript-eslint:
         specifier: ^8.75.0
         version: 8.76.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      unpdf:
+        specifier: ^3.1.0
+        version: 3.1.0
 
   apps/api:
     dependencies:
@@ -62,6 +65,9 @@ importers:
       fastify:
         specifier: ^5.12.9
         version: 5.12.10
+      fontkit:
+        specifier: ^3.1.1
+        version: 3.1.1
       pdfkit:
         specifier: ^0.21.0
         version: 0.21.0
@@ -5450,7 +5456,7 @@ snapshots:
 
   png-js@3.0.0:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
 
   postcss@8.5.29:
     dependencies:
@@ -5865,7 +5871,7 @@ snapshots:
 
   unicode-trie@3.0.0:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
 
   union-value@1.0.1:
     dependencies:
