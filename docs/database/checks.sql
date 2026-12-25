@@ -359,6 +359,14 @@ DELETE FROM images WHERE storage_key = 'trips/1/o.webp';
 SELECT pg_temp.expect(
   (SELECT count(*) = 3 FROM blob_deletions WHERE storage_key LIKE 'trips/1/o%'),
   'deleting a photo queues all its files');
+-- Uploads in progress (step 87, T-87-04)
+INSERT INTO image_uploads (storage_key) VALUES ('trips/1/upload.webp');
+SELECT pg_temp.expect(
+  (SELECT started_at = now() FROM image_uploads WHERE storage_key = 'trips/1/upload.webp'),
+  'an upload in progress is recorded with its start');
+SELECT pg_temp.expect_error($$
+  INSERT INTO image_uploads (storage_key) VALUES ('trips/1/upload.webp')$$,
+  'a file is recorded as an upload only once');
 INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height, lat, lng, from_web) VALUES
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003',
    'trips/1/web.webp', 1, 1, 1, 35.0, 135.7, true);

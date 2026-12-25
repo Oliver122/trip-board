@@ -32,7 +32,6 @@ import {
 } from 'react-router'
 import { usePhoneView } from '../components/phone/use-phone'
 import { Toast, type ToastMessage } from '../components/Toast'
-import { ErrorState, PanelSkeleton } from '../components/states'
 import { useConfirm } from '../components/ui/confirm'
 import { useUnsaved } from '../lib/unsaved'
 import { Button } from '../components/ui/button'
@@ -50,7 +49,6 @@ import {
   createSpot,
   deleteSpot,
   getSpot,
-  listSpots,
   reverseAddress,
   setVote,
   updateSpot,
@@ -69,6 +67,7 @@ import { placeLinkError, resolvePlaceLink } from '../spots/place-link'
 import { SpotList } from '../spots/SpotList'
 import { SpotPanel } from '../spots/SpotPanel'
 import { SpotVote } from '../spots/SpotVote'
+import { useSpotList } from '../spots/use-spot-list'
 import { onCommentsChanged } from '../comments/bus'
 import { commentEditChanged, dropCommentEdit } from '../comments/drafts'
 import { conflictOf, isAuth, isConflict, isInvalid } from '../api/http'
@@ -79,7 +78,6 @@ import type { TFunction } from 'i18next'
 import { useMapScene, useTripData, type MapScene } from '../trips/trip-context'
 
 const searchDebounceMs = 250
-const noSpots: Spot[] = []
 
 type Panel = {
   mode: 'add' | 'edit' | 'view'
@@ -103,7 +101,8 @@ export function BoardPage() {
   const {
     trip,
     spots: allSpots,
-    total: allTotal,
+    total,
+    spotsRevision,
     entries,
     setEntries,
     setTrip,
@@ -161,7 +160,6 @@ export function BoardPage() {
   )
   const [query, setQuery] = useState(urlQuery)
   const queryRef = useRef(query)
-  const keepList = useRef(false)
   queryRef.current = query
   const setParamsRef = useRef(setParams)
   setParamsRef.current = setParams
@@ -170,16 +168,7 @@ export function BoardPage() {
   }, [trip.id])
   const followsRef = useRef(listFollowsMap)
   followsRef.current = listFollowsMap
-  const tRef = useRef(t)
-  tRef.current = t
   const lang = activeLocale(i18n.resolvedLanguage ?? i18n.language)
-  const [filtered, setFiltered] = useState<{
-    spots: Spot[]
-    total: number
-  } | null>(null)
-  const [listStatus, setListStatus] = useState<'ready' | 'loading' | 'error'>(
-    'ready',
-  )
   const [bounds, setBounds] = useState<LngLatBounds | null>(null)
   const [searchDraft, setSearchDraft] = useState(query.q)
   const searchDraftRef = useRef(searchDraft)
@@ -192,8 +181,6 @@ export function BoardPage() {
   const detailEpoch = useRef(0)
   const voteEpoch = useRef(0)
   const voting = useRef(new Set<string>())
-  // Counts up when votes changed, so a filtered or sorted list is read again.
-  const [voteRevision, setVoteRevision] = useState(0)
   const [saving, setSaving] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -235,9 +222,9 @@ export function BoardPage() {
       const aboutSpot = notice.resource === 'spot' || notice.resource === 'home'
       const open = panel?.spot?.id === notice.id
       // Votes also change when a member leaves. They are no edit of the spot,
-      // so an unsaved draft stays and there is no banner (R-83-07).
+      // so an unsaved draft stays and there is no banner (R-83-07). The lists
+      // were already fetched again before the notice came (R-72-01).
       if (notice.resource === 'vote' || notice.resource === 'member') {
-        setVoteRevision((value) => value + 1)
         if (panel?.spot && (open || notice.resource === 'member'))
           void refreshVotes(panel.spot.id)
         dismissNotice(notice.token)
@@ -306,12 +293,6 @@ export function BoardPage() {
     return () => window.clearTimeout(timer)
   }, [searchDraft])
 
-  const filterKey = `${query.q}\n${query.cat.join(',')}\n${query.status}\n${query.by ?? ''}\n${query.entry ?? ''}\n${query.sort}`
-  const remote = needsRemoteList(query)
-  const kindsKey = (kinds ?? [])
-    .map((kind) => `${kind.id}:${kind.name}:${kind.color}:${kind.symbol}`)
-    .join('|')
-
   useEffect(() => {
     if (!id) return
     const controller = new AbortController()
@@ -324,35 +305,15 @@ export function BoardPage() {
     return () => controller.abort()
   }, [id, reload, setEntries])
 
-  useEffect(() => {
-    if (!id || !remote) {
-      setFiltered(null)
-      setListStatus('ready')
-      return
-    }
-    const controller = new AbortController()
-    setListStatus('loading')
-    const listQuery = queryRef.current
-    void listSpots(id, listQuery, controller.signal)
-      .then((result) => {
-        setFiltered(result)
-        setListStatus('ready')
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        if (isAuth(error)) {
-          reload()
-          return
-        }
-        setListStatus('error')
-        setToast(tRef.current('board.loadError'))
-      })
-    return () => controller.abort()
-  }, [filterKey, id, kindsKey, reload, remote, voteRevision])
-
-  const spots = remote ? (filtered?.spots ?? noSpots) : allSpots
-  const total = remote ? (filtered?.total ?? 0) : allTotal
   const tripId = id ?? trip.id
+  const list = useSpotList({
+    tripId,
+    query,
+    allSpots,
+    revision: spotsRevision,
+    onAuthError: reload,
+  })
+  const spots = list.spots
   const canEdit = trip.role !== 'visitor'
   const mapSpots = useMemo(() => toMapSpots(spots), [spots])
   const draftPin = useMemo(() => {
@@ -750,7 +711,7 @@ export function BoardPage() {
     } finally {
       voting.current.delete(spotId)
     }
-    setVoteRevision((value) => value + 1)
+    list.refetch()
     await refreshVotes(spotId)
   }
 
@@ -762,16 +723,13 @@ export function BoardPage() {
 
   function changeSpots(fn: (current: Spot[]) => Spot[]) {
     updateSpots(fn)
-    setFiltered((current) => {
-      if (!current) return current
-      const next = fn(current.spots)
-      return { spots: next, total: next.length }
-    })
+    list.setResult((current) => (current ? fn(current) : current))
   }
   changeSpotsRef.current = changeSpots
 
   function onImported(imported: Spot[]) {
     changeSpots((current) => [...current, ...imported])
+    list.refetch()
     setToast(t('board.importSuccess', { count: imported.length }), 'info')
     const next = boundsForPoints(imported)
     if (next) setImportFocus({ key: `import-${Date.now()}`, bounds: next })
@@ -819,7 +777,7 @@ export function BoardPage() {
       stayTo: draft.baseCategory === 'home' ? blank(draft.stayTo) : null,
       primary: draft.baseCategory === 'home' && draft.primary,
     }
-    const snapshot = spots
+    const snapshot = list.result
     const fullSnapshot = allSpots
     const mode = panel.mode
     const existing = panel.spot
@@ -858,6 +816,7 @@ export function BoardPage() {
         const saved = await updateSpot(spotId, body, existing.updatedAt)
         changeSpots((current) => placeSaved(current, saved, spotId))
       }
+      list.refetch()
       setPanel(null)
       if (createdId && draft.photos.length > 0) {
         void sendPhotos(createdId, draft.photos)
@@ -868,7 +827,8 @@ export function BoardPage() {
         return
       }
       updateSpots(() => fullSnapshot)
-      setFiltered(remote ? { spots: snapshot, total: snapshot.length } : null)
+      list.setResult(snapshot)
+      list.refetch()
       if (isConflict(error) && existing) {
         const { current, updatedBy } = conflictOf(error, spotSchema)
         setConflict({
@@ -908,7 +868,7 @@ export function BoardPage() {
   async function remove() {
     if (!panel?.spot) return
     const spotId = panel.spot.id
-    const snapshot = spots
+    const snapshot = list.result
     const fullSnapshot = allSpots
     setSaving(true)
     setPanel(null)
@@ -916,13 +876,15 @@ export function BoardPage() {
     if (selectedId === spotId) setSelectedId(null)
     try {
       await deleteSpot(spotId)
+      list.refetch()
     } catch (error) {
       if (isAuth(error)) {
         reload()
         return
       }
       updateSpots(() => fullSnapshot)
-      setFiltered(remote ? { spots: snapshot, total: snapshot.length } : null)
+      list.setResult(snapshot)
+      list.refetch()
       setToast(t('board.deleteError'))
     } finally {
       setSaving(false)
@@ -936,6 +898,7 @@ export function BoardPage() {
     try {
       const saved = await updateSpot(spotId, conflict.body)
       changeSpots((current) => placeSaved(current, saved, spotId))
+      list.refetch()
       setConflict(null)
       setBanner(null)
       setPanel(null)
@@ -1058,20 +1021,11 @@ export function BoardPage() {
       </Button>
     ) : null
 
-  if (!remote || listStatus === 'ready') keepList.current = true
-  const blockList = remote && !filtered && !keepList.current
-
   return (
     <>
       {overlay && addButton ? createPortal(addButton, overlay) : null}
       {overlay && picker ? createPortal(picker, overlay) : null}
-      {listStatus === 'error' && blockList ? (
-        <div className="p-4">
-          <ErrorState retry={() => setListStatus('loading')} />
-        </div>
-      ) : listStatus === 'loading' && blockList ? (
-        <PanelSkeleton />
-      ) : phone && view === 'map' ? null : (
+      {phone && view === 'map' ? null : (
         <SpotList
           tripId={tripId}
           tripName={trip.name}
@@ -1081,6 +1035,9 @@ export function BoardPage() {
           existingSpots={allSpots}
           canImport={canEdit}
           total={total}
+          status={list.status}
+          pending={list.pending}
+          onRetry={list.refetch}
           bounds={bounds}
           query={query}
           members={trip.members}
@@ -1129,6 +1086,7 @@ export function BoardPage() {
                 visitDate: input.visitDate,
                 visitTime: input.visitTime,
               })
+              list.refetch()
               await refreshDetail(spotId)
             } catch (error) {
               if (isAuth(error)) {
@@ -1158,6 +1116,7 @@ export function BoardPage() {
             const spotId = panel.spot.id
             try {
               await removePlanSpot(entryId, linkId)
+              list.refetch()
               await refreshDetail(spotId)
             } catch (error) {
               if (isAuth(error)) {
@@ -1281,17 +1240,6 @@ function onlyPlaced(draft: Draft, baseline: Draft): boolean {
       address: baseline.address,
     },
     baseline,
-  )
-}
-
-function needsRemoteList(query: SpotListQuery): boolean {
-  return (
-    query.q.trim().length > 0 ||
-    query.cat.length > 0 ||
-    query.status !== 'all' ||
-    query.by != null ||
-    query.entry != null ||
-    query.sort !== 'scheduled'
   )
 }
 

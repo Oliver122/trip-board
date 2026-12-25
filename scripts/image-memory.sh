@@ -2,6 +2,8 @@
 # T-67-05 (R-67-06): the built api image, with the 384 MB limit of
 # deploy/compose.yaml, takes two uncompressed 8192 x 6144 JPEGs sent at once,
 # one with EXIF orientation 6: both answer 201 and api has not restarted.
+# T-77-03 (R-77-02, R-77-03): then the same api exports a trip of 500 spots with
+# Japanese names as PDF, with the fonts of the image.
 # IMAGE_TAG (required): the tag of both images, already loaded locally.
 # MEMORY_PROJECT (default trip-board-memory): compose project, never trip-board.
 # MEMORY_PORT (default 18081): host port of web.
@@ -143,6 +145,11 @@ INSERT INTO trip_members (trip_id, user_id, role)
 VALUES ('$trip', '67000000-0000-4000-8000-000000000002', 'owner');
 INSERT INTO sessions (id, user_id, expires_at)
 VALUES ('$hash', '67000000-0000-4000-8000-000000000002', now() + interval '1 hour');
+INSERT INTO spots (trip_id, title, address, lat, lng, base_category, created_by)
+SELECT '$trip', '伏見稲荷大社 ' || i || chr(19968 + i * 31) || chr(20000 + i * 37),
+  '京都府京都市伏見区深草薮之内町' || i, 35, 137, 'home',
+  '67000000-0000-4000-8000-000000000002'
+FROM generate_series(1, 500) AS i;
 SQL
 
 base=http://127.0.0.1:$port
@@ -169,6 +176,16 @@ for name in upright.jpg turned.jpg; do
     failed=1
   fi
 done
+
+read -r code seconds < <(curl -sS --max-time 60 -o "$tmp/trip.pdf" \
+  -w '%{http_code} %{time_total}\n' -H "Cookie: tb_session=$token" \
+  "$base/api/trips/$trip/export?format=pdf" || true) || true
+if [[ ${code:-} == 200 ]] && grep -aq 'NotoSansCJKjp' "$tmp/trip.pdf"; then
+  echo "ok   500 spots with Japanese names as PDF: 200 in $seconds s"
+else
+  echo "FAIL 500 spots with Japanese names as PDF (got ${code:-nothing})"
+  failed=1
+fi
 
 state=$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}} {{.State.Running}}' "$api_id")
 if [[ $state == '0 false true' ]]; then

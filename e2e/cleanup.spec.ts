@@ -278,9 +278,8 @@ test('T-26-08 board and schedule show the shared skeleton while loading', async 
     await new Promise((resolve) => setTimeout(resolve, 1200))
     await route.continue()
   }
-  // BoardPage never renders its skeleton on first load (keepList is set on the
-  // first render because listStatus starts 'ready'), so only the schedule is
-  // asserted here.
+  // The board shows its skeleton only when it is opened from a filtered link
+  // (T-72-02), so only the schedule is asserted here.
   await page.route(`**/api/trips/${tripId}/plan*`, slow)
   await page.goto(`/trips/${tripId}/schedule`)
   const skeleton = page.getByTestId('panel-skeleton')
