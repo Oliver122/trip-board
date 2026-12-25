@@ -3,8 +3,8 @@
 **Goal:** Text a person has typed is still there, or they were asked, before it goes away.
 **Depends on:** 24, 25, 26, 38, 60
 **Result:** Write half a comment, open another spot, come back: the text is still in the field.
-**Core:** —
-**Status:** planned
+**Core:** C-DISC-15, C-DISC-28, C-SPOT-17, C-SPOT-24, C-PLAN-11
+**Status:** integrated 2026-12-25
 
 ## Scope
 - In: New comments, comment edits, trip updates and the schedule entry dialog.
