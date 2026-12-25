@@ -99,10 +99,10 @@ describe.skipIf(!hasDb)('housekeeping', () => {
     )
     await db.pool.query(
       `
-      INSERT INTO blob_deletions (storage_key, attempts, enqueued_at)
+      INSERT INTO blob_deletions (storage_key, attempts, next_try_at)
       VALUES
         ('ready', 0, $1),
-        ('waiting', 2, $1),
+        ('waiting', 2, $1::timestamptz + interval '1 minute'),
         ('due', 2, $1::timestamptz - interval '3 minutes')
       `,
       [now],

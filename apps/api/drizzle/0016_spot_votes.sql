@@ -1,4 +1,4 @@
--- Trip Board migration 0015_spot_votes. Votes, step 83 (R-83-02): one row per
+-- Trip Board migration 0016_spot_votes. Votes, step 83 (R-83-02): one row per
 -- member who wants to visit a spot. It goes away with the spot and with the
 -- membership, so only current members count.
 

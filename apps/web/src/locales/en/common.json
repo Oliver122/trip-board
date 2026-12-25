@@ -679,6 +679,11 @@
           "blobs": "Orphaned images",
           "metrics": "Daily metrics"
         },
+        "deletions": {
+          "waiting": "Photo files waiting for deletion: {{number}}",
+          "oldest": "Oldest queued: {{when}}",
+          "problem": "Problem: older than 24 hours"
+        },
         "dm": {
           "chart": "Discord DMs per day",
           "empty": "No Discord DMs in this period.",

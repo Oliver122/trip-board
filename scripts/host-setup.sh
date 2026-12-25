@@ -11,14 +11,16 @@
 #                            docker checks; still write and validate every file
 #                            (used by scripts/host-setup.test.mjs, T-50-08)
 #
-# Copy this script and deploy/trip-board-deploy to the host (there is no checkout
-# there). The script looks for the deploy script next to itself or in ../deploy/.
+# Copy this script, deploy/trip-board-deploy and deploy/trip-board-backup to the host
+# (there is no checkout there). The script looks for the two next to itself or in
+# ../deploy/.
 set -euo pipefail
 
 # useradd, sshd and visudo live in the sbin directories.
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 DEPLOY_BIN=/usr/local/bin/trip-board-deploy
+BACKUP_BIN=/usr/local/bin/trip-board-backup
 SSHD_DROPIN=/etc/ssh/sshd_config.d/00-trip-board.conf
 NO_SYSTEMD=${HOST_SETUP_NO_SYSTEMD:-0}
 
@@ -31,14 +33,18 @@ die() {
 [[ $(id -u) -eq 0 ]] || die 'run this script as root'
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-deploy_src=
-for candidate in "$here/trip-board-deploy" "$here/../deploy/trip-board-deploy"; do
-  if [[ -f $candidate ]]; then
-    deploy_src=$candidate
-    break
-  fi
-done
-[[ -n $deploy_src ]] || die "trip-board-deploy not found next to this script or in ../deploy/"
+find_source() {
+  local candidate
+  for candidate in "$here/$1" "$here/../deploy/$1"; do
+    if [[ -f $candidate ]]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  die "$1 not found next to this script or in ../deploy/"
+}
+deploy_src=$(find_source trip-board-deploy)
+backup_src=$(find_source trip-board-backup)
 
 # ---------------------------------------------------------------- helpers
 
@@ -138,12 +144,12 @@ install_packages() {
   say "installing packages with $PM"
   if [[ $PM == zypper ]]; then
     zypper --non-interactive install --no-recommends \
-      openssh sudo shadow python3 fail2ban firewalld docker docker-compose
+      openssh sudo shadow python3 fail2ban firewalld docker docker-compose age
   else
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq openssh-server sudo passwd python3 fail2ban ufw \
-      unattended-upgrades docker.io
+      unattended-upgrades docker.io age
     # Compose v2 plugin: package name differs between releases.
     if ! docker compose version >/dev/null 2>&1; then
       apt-get install -y -qq docker-compose-v2 ||
@@ -329,7 +335,68 @@ APT::Periodic::Unattended-Upgrade "1";
 APT
 fi
 
-# ------------------------------------------------------------- 10. fail2ban
+# ------------------------------------------------- 10. nightly backup (R-68-01)
+# The timers are always on. Until an admin has written /etc/trip-board/backup.env
+# (docs/BACKUP.md) both commands do nothing.
+write_file "$BACKUP_BIN" 755 root:root <"$backup_src"
+ensure_dir /etc/trip-board 700 root:root
+ensure_dir /etc/systemd/system 755 root:root
+units_changed=0
+write_file /etc/systemd/system/trip-board-backup.service 644 root:root <<UNIT
+[Unit]
+Description=Back up the Trip Board database and photos
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# A run that hangs would keep the timer from starting the next one.
+TimeoutStartSec=6h
+ExecStart=$BACKUP_BIN run
+UNIT
+[[ $CHANGED == 0 ]] || units_changed=1
+write_file /etc/systemd/system/trip-board-backup.timer 644 root:root <<'UNIT'
+[Unit]
+Description=Back up the Trip Board database and photos every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+[[ $CHANGED == 0 ]] || units_changed=1
+write_file /etc/systemd/system/trip-board-backup-check.service 644 root:root <<UNIT
+[Unit]
+Description=Report when Trip Board has no backup from the last 36 hours
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$BACKUP_BIN check
+UNIT
+[[ $CHANGED == 0 ]] || units_changed=1
+write_file /etc/systemd/system/trip-board-backup-check.timer 644 root:root <<'UNIT'
+[Unit]
+Description=Check every hour that Trip Board has a recent backup
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+[[ $CHANGED == 0 ]] || units_changed=1
+if [[ $NO_SYSTEMD != 1 ]]; then
+  [[ $units_changed == 0 ]] || systemctl daemon-reload
+  systemctl enable --now trip-board-backup.timer trip-board-backup-check.timer >/dev/null 2>&1
+fi
+
+# ------------------------------------------------------------- 11. fail2ban
 ensure_dir /etc/fail2ban/jail.d 755 root:root
 if [[ $PM == zypper ]]; then
   banaction='firewallcmd-rich-rules'
@@ -356,7 +423,7 @@ if [[ $NO_SYSTEMD != 1 ]]; then
   fi
 fi
 
-# ------------------------------------------------------------ 11. firewall
+# ------------------------------------------------------------ 12. firewall
 # Only ssh and http. Keep ssh before the firewall is switched on.
 # HTTPS (step 58) needs no rule here: Docker publishes 80 and 443 through its own
 # firewall rules, which go past firewalld and ufw.
@@ -417,7 +484,7 @@ if [[ $NO_SYSTEMD != 1 ]]; then
   fi
 fi
 
-# --------------------------------------------------------------- 12. sshd
+# --------------------------------------------------------------- 13. sshd
 # Last, on purpose: root and password logins go off only after the keys are in
 # place and sshd accepts the new file. If anything fails the old file comes back.
 [[ -s /home/admin/.ssh/authorized_keys ]] || die 'admin key file is missing; not touching sshd'
@@ -486,7 +553,7 @@ if [[ $sshd_changed == 1 && $NO_SYSTEMD != 1 ]]; then
   systemctl reload sshd 2>/dev/null || systemctl reload ssh
 fi
 
-# ------------------------------------------- 13. published ports (Docker)
+# ------------------------------------------- 14. published ports (Docker)
 # Docker publishes ports through its own firewall rules, so the firewall above
 # cannot see them. Only ports 80 and 443 may be reachable from outside.
 if [[ $NO_SYSTEMD != 1 ]] && command -v docker >/dev/null && docker info >/dev/null 2>&1; then

@@ -292,7 +292,8 @@ describe.skipIf(!process.env.DATABASE_URL)('original photos', () => {
       )
       expect(queued.rows.map((entry) => entry.storage_key).sort()).toEqual(keys)
 
-      expect(await drainBlobDeletions(db.pool, storage, now)).toBe(3)
+      // A new row is due at the time of the database, not of the test clock.
+      expect(await drainBlobDeletions(db.pool, storage, new Date())).toBe(3)
       expect(await storage.list()).toEqual([])
     },
   )

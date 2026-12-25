@@ -700,7 +700,7 @@ SELECT pg_temp.expect(
 -- Cascades ----------------------------------------------------------------
 DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000001';
 SELECT pg_temp.expect(
-  (SELECT count(*) = 1 FROM blob_deletions WHERE storage_key = 'trips/1/a.webp')
+  (SELECT count(*) = 1 FROM blob_deletions WHERE storage_key = 'trips/1/a.webp' AND next_try_at <= now())
   AND NOT EXISTS (SELECT 1 FROM plan_entry_spots WHERE spot_id = '20000000-0000-0000-0000-000000000001'),
   'deleting spot removes plan links and queues blob deletion');
 
