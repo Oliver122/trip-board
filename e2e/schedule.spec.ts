@@ -222,9 +222,9 @@ test('T-11-09 schedule passes axe and reorders from the keyboard', async ({
   await addVisit(page, entryId, second, '2026-04-13')
   await page.goto(`/trips/${tripId}/schedule`)
   // The map's day card shows the same title, so this names the visit's row.
-  await expect(page.getByTestId(`visit-title-${firstLink}`)).toHaveText(
-    'Alpha Spot',
-  )
+  const firstTitle = page.getByTestId(`visit-title-${firstLink}`)
+  await expect(firstTitle).toBeVisible()
+  await expect(firstTitle).toHaveText('Alpha Spot')
 
   await expectNoSeriousViolations(page)
 

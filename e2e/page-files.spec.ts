@@ -1,36 +1,23 @@
-import { login } from './low-data'
-import { expect, test, type Page } from './fixtures'
+import { login, recordRequests } from './low-data'
+import { expect, test } from './fixtures'
 import { waitForMap } from './map'
 
 const sven = '100000000000000001'
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
 
-/** Holds a page file back until the returned function is called. */
-async function holdFile(page: Page, file: RegExp) {
-  let arrive = () => {}
-  const held = new Promise<void>((resolve) => (arrive = resolve))
-  await page.route(file, async (route) => {
-    await held
-    await route.continue()
-  })
-  return () => arrive()
-}
-
-/**
- * Opens the trip while a page file is held. Firefox fires `load` only after
- * the imports that started before it, so waiting for `load` would never end.
- */
-async function openTrip(page: Page) {
-  await page.goto(japanTrip, { waitUntil: 'domcontentloaded' })
-}
-
 test('T-74-04 while the schedule file loads, the header and the map stay and the panel shows the loading state', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const arrive = await holdFile(page, /\/src\/pages\/SchedulePage\.tsx/)
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => (arrive = resolve))
+  await page.route(/\/src\/pages\/SchedulePage\.tsx/, async (route) => {
+    await held
+    await route.continue()
+  })
   await login(page, sven)
-  await openTrip(page)
+  // The file is already asked for here, and Firefox fires `load` only after it.
+  await page.goto(japanTrip, { waitUntil: 'domcontentloaded' })
   await waitForMap(page)
   await expect(page.getByTestId('panel-skeleton')).toHaveCount(0)
   const map = await page.locator('.maplibregl-canvas').elementHandle()
@@ -63,30 +50,41 @@ test('T-74-04 while the schedule file loads, the header and the map stay and the
   expect(await sameMap()).toBe(true)
 })
 
-test('T-74-04 the map opens on the spots while the board file loads, and stays there', async ({
+test('T-74-04 the map waits for a slow board file and then opens on the spots', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const arrive = await holdFile(page, /\/src\/pages\/BoardPage\.tsx/)
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => (arrive = resolve))
+  await page.route(/\/src\/pages\/BoardPage\.tsx/, async (route) => {
+    await held
+    await route.continue()
+  })
   await login(page, sven)
-  await openTrip(page)
-  await waitForMap(page)
+  const urls = recordRequests(page)
+  const mapCode = () => urls.filter((url) => url.includes('/src/map/TripMap'))
+  await page.goto(japanTrip, { waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('panel-skeleton')).toBeVisible()
-  const opened = await zoom(page)
-  // The whole region of the trip is zoom 4 to 5, its spots are at 7.
-  expect(opened).toBeGreaterThan(6)
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'Board', exact: true }),
+  ).toBeVisible()
+  // Without the spots it would open on the region and jump to them later.
+  expect(mapCode()).toEqual([])
 
   arrive()
-  await expect(page.getByTestId('spot-list')).toBeVisible()
+  await waitForMap(page)
+  expect(mapCode()).not.toEqual([])
   await expect(page.getByTestId('panel-skeleton')).toHaveCount(0)
-  expect(await zoom(page)).toBeCloseTo(opened, 1)
+  // The seeded spots lie between Kyoto and Tokyo; the region is all of Japan.
+  const width = await page.evaluate(() => {
+    const bounds = (
+      window as unknown as {
+        __tripboardMap: {
+          getBounds: () => { getEast: () => number; getWest: () => number }
+        }
+      }
+    ).__tripboardMap.getBounds()
+    return bounds.getEast() - bounds.getWest()
+  })
+  expect(width).toBeLessThan(10)
 })
-
-function zoom(page: Page) {
-  return page.evaluate(
-    () =>
-      (
-        window as unknown as { __tripboardMap?: { getZoom: () => number } }
-      ).__tripboardMap?.getZoom() ?? 0,
-  )
-}
