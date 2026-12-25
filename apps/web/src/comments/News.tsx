@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { ErrorNotice } from '../components/notice'
 import { ErrorState, LoadingState } from '../components/states'
 import { Button } from '../components/ui/button'
 import { hoverClass } from '../components/ui/hover'
@@ -11,10 +12,12 @@ import { cn } from '../lib/utils'
 import { categoryColor, kindsBarBackground } from '../components/category'
 import { Dialog } from '../spots/Dialog'
 import { isAuth } from '../api/http'
+import { getTrip } from '../trips/client'
 import { useSession } from '../session'
 import { emitCommentsChanged, onCommentsChanged } from './bus'
 import { getNews, markTripRead } from './client'
 import { relativeTime } from './time'
+import { Updates } from './Updates'
 
 /** Header button with the trip's unread total; opens the News panel. */
 export function NewsButton({
@@ -75,7 +78,23 @@ export function NewsPanel({
   const locale = activeLocale(i18n.resolvedLanguage ?? i18n.language)
   const [entries, setEntries] = useState<NewsEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // Marking failed: the list stays, unlike a failed load.
+  const [markFailed, setMarkFailed] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
+  const [canPost, setCanPost] = useState(false)
+
+  // The panel also opens outside the trip context, so it asks for the role.
+  useEffect(() => {
+    let cancelled = false
+    getTrip(tripId)
+      .then((trip) => {
+        if (!cancelled) setCanPost(trip.role !== 'visitor')
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [tripId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -103,11 +122,12 @@ export function NewsPanel({
   async function markAll() {
     try {
       await markTripRead(tripId)
+      setMarkFailed(false)
       emitCommentsChanged(null)
       setReloadToken((value) => value + 1)
     } catch (error) {
       if (isAuth(error)) reload()
-      else setFailed(true)
+      else setMarkFailed(true)
     }
   }
 
@@ -126,6 +146,7 @@ export function NewsPanel({
       layer="top"
     >
       <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-4">
+        <Updates tripId={tripId} canPost={canPost} />
         {failed && entries === null ? (
           <ErrorState
             message={t('news.loadError')}
@@ -139,6 +160,9 @@ export function NewsPanel({
           </p>
         ) : (
           <>
+            {markFailed ? (
+              <ErrorNotice>{t('news.markError')}</ErrorNotice>
+            ) : null}
             <ul className="m-0 list-none space-y-2 p-0">
               {entries.map((entry) => (
                 <li key={entry.id}>

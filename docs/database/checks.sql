@@ -157,6 +157,19 @@ SELECT pg_temp.expect_error($$
   VALUES ('10000000-0000-0000-0000-000000000001', 'single', 'x', '2026-04-01', '2026-04-03')$$,
   'single entry cannot span days');
 
+-- Entry colour: automatic (null) or 1..8 (R-64-07).
+SELECT pg_temp.expect(
+  (SELECT bool_and(color IS NULL) FROM plan_entries),
+  'plan entries start without a colour');
+UPDATE plan_entries SET color = 8 WHERE id = '30000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect_error($$
+  UPDATE plan_entries SET color = 0 WHERE id = '30000000-0000-0000-0000-000000000002'$$,
+  'entry colour 0 rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE plan_entries SET color = 9 WHERE id = '30000000-0000-0000-0000-000000000002'$$,
+  'entry colour 9 rejected');
+UPDATE plan_entries SET color = NULL WHERE id = '30000000-0000-0000-0000-000000000002';
+
 SELECT pg_temp.expect(
   (SELECT display_category = 'kind' AND kinds -> 0 ->> 'preset' = 'must_go' AND primary_kind_order = 0
      FROM spots_view WHERE id = '20000000-0000-0000-0000-000000000001'),
@@ -312,9 +325,52 @@ SELECT pg_temp.expect(
   AND to_regclass('commons_cache_created_at_idx') IS NOT NULL,
   'images have source columns and commons_cache has its index');
 
+-- Originals, zoom files and web photos (step 67) ---------------------------
+SAVEPOINT step67;
+SELECT pg_temp.expect(
+  (SELECT compress_photos FROM users WHERE username = 'aiko'),
+  'compress_photos is on by default');
+SELECT pg_temp.expect(
+  (SELECT default_max_file_bytes = 26214400 FROM app_settings),
+  'the default file limit is 25 MiB');
+INSERT INTO images (trip_id, spot_id, uploaded_by, storage_key, bytes, width, height,
+                    original_key, original_bytes, original_mime, zoom_key, zoom_bytes, full_width, full_height) VALUES
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000002', 'trips/1/o.webp', 1000, 2048, 1365,
+   'trips/1/o-original.jpg', 30000, 'image/jpeg', 'trips/1/o-zoom.jpg', 20000, 6000, 4000);
+SELECT pg_temp.expect(
+  (SELECT used_images = 3 AND used_bytes = 851000 FROM user_quota_usage
+    WHERE user_id = '00000000-0000-0000-0000-000000000002'),
+  'quota counts every file of a photo, as one image');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET original_mime = NULL WHERE storage_key = 'trips/1/o.webp'$$,
+  'a half-set original is rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET full_height = NULL WHERE storage_key = 'trips/1/o.webp'$$,
+  'a half-set zoom file is rejected');
+SELECT pg_temp.expect_error($$
+  UPDATE images SET from_web = true WHERE storage_key = 'trips/1/o.webp'$$,
+  'a web photo has no original and no zoom file');
+SELECT pg_temp.expect_error($$
+  INSERT INTO images (trip_id, storage_key, bytes, width, height, from_web) VALUES
+  ('10000000-0000-0000-0000-000000000001', 'trips/1/web-free.webp', 1, 1, 1, true)$$,
+  'a web photo without a spot is rejected');
+DELETE FROM images WHERE storage_key = 'trips/1/o.webp';
+SELECT pg_temp.expect(
+  (SELECT count(*) = 3 FROM blob_deletions WHERE storage_key LIKE 'trips/1/o%'),
+  'deleting a photo queues all its files');
+INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height, lat, lng, from_web) VALUES
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003',
+   'trips/1/web.webp', 1, 1, 1, 35.0, 135.7, true);
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000003';
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM images WHERE storage_key = 'trips/1/web.webp'),
+  'deleting a spot deletes its web photo that has a point');
+ROLLBACK TO SAVEPOINT step67;
+
 -- Admin: quotas & settings ------------------------------------------------
 SELECT pg_temp.expect(
-  (SELECT max_images = 100 AND max_bytes = 209715200 AND NOT has_override FROM user_quota_usage
+  (SELECT max_images = 100 AND max_bytes = 2147483648 AND NOT has_override FROM user_quota_usage
     WHERE user_id = '00000000-0000-0000-0000-000000000002'),
   'quota falls back to platform defaults');
 UPDATE users SET max_images = 500 WHERE id = '00000000-0000-0000-0000-000000000002';
@@ -444,6 +500,35 @@ SELECT pg_temp.expect(
   NOT EXISTS (SELECT 1 FROM spot_comment_reads WHERE user_id = '00000000-0000-0000-0000-000000000004'),
   'deleting a user deletes their read rows');
 
+-- Votes (step 83, T-83-02) -----------------------------------------------
+INSERT INTO trip_members (trip_id, user_id, role) VALUES
+  ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'visitor');
+INSERT INTO spots (id, trip_id, title, lat, lng, base_category) VALUES
+  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000009', 'Wanted', 0, 0, 'home');
+INSERT INTO spot_votes (trip_id, spot_id, user_id) VALUES
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000001'),
+  ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083', '00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000002')$$, 'second vote of a member for one spot rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000083',
+          '00000000-0000-0000-0000-000000000003')$$, 'vote of a non-member rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO spot_votes (trip_id, spot_id, user_id)
+  VALUES ('10000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000001')$$, 'vote for a spot of another trip rejected');
+
+DELETE FROM trip_members
+ WHERE trip_id = '10000000-0000-0000-0000-000000000009' AND user_id = '00000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect(
+  (SELECT array_agg(user_id) = ARRAY['00000000-0000-0000-0000-000000000001'::uuid] FROM spot_votes),
+  'leaving the trip removes that member''s votes only');
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000083';
+SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM spot_votes), 'deleting the spot deletes its votes');
+
 -- Kind catalog and limits (step 29) ---------------------------------------
 SELECT pg_temp.expect_error($$
   INSERT INTO spot_kinds (trip_id, preset, color, symbol, sort_order)
@@ -503,6 +588,14 @@ SELECT pg_temp.expect_error($$
   INSERT INTO ops_counters (day, http_429) VALUES ('2026-01-02', -1)$$, 'negative http_429 rejected');
 SELECT pg_temp.expect_error($$
   INSERT INTO ops_counters (day, api_starts) VALUES ('2026-01-02', -1)$$, 'negative api_starts rejected');
+SELECT pg_temp.expect(
+  (SELECT image_reads = 0 AND image_bytes_served = 0
+     FROM ops_counters WHERE day = '2026-01-01'),
+  'ops_counters photo traffic defaults to 0');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, image_reads) VALUES ('2026-01-02', -1)$$, 'negative image_reads rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, image_bytes_served) VALUES ('2026-01-02', -1)$$, 'negative image_bytes_served rejected');
 INSERT INTO job_runs (job, last_started_at) VALUES ('sessions', now());
 SELECT pg_temp.expect_error($$
   INSERT INTO job_runs (job, last_started_at) VALUES ('sessions', now())$$, 'job_runs has one row per job');
@@ -517,6 +610,52 @@ VALUES ('invites', now(), now(), 'error', repeat('x', 1000));
 SELECT pg_temp.expect(
   (SELECT last_result = 'error' FROM job_runs WHERE job = 'invites'),
   'job_runs accepts a failed run with a 1000 character error');
+
+-- Discord notifications (step 60, T-60-19) --------------------------------
+SELECT pg_temp.expect(
+  (SELECT bool_and(NOT notify_messages AND NOT notify_mentions) FROM users),
+  'notify_messages and notify_mentions default to false');
+SELECT pg_temp.expect(
+  (SELECT discord_dm_sent = 0 AND discord_dm_refused = 0 AND discord_dm_failed = 0
+     FROM ops_counters WHERE day = '2026-01-01'),
+  'ops_counters Discord DM counts default to 0');
+SELECT pg_temp.expect_error($$
+  INSERT INTO ops_counters (day, discord_dm_refused) VALUES ('2026-01-02', -1)$$, 'negative discord_dm_refused rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_updates (trip_id, author_id, body)
+  VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', '   ')$$,
+  'blank trip update rejected');
+SELECT pg_temp.expect_error($$
+  INSERT INTO trip_updates (trip_id, author_id, body)
+  VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', repeat('x', 1001))$$,
+  'trip update over 1000 characters rejected');
+INSERT INTO trip_updates (trip_id, author_id, body)
+VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', repeat('x', 1000));
+INSERT INTO users (id, discord_id, username) VALUES
+  ('00000000-0000-0000-0000-000000000007', '100000000000000007', 'kai');
+INSERT INTO spots (id, trip_id, title, lat, lng, base_category, stay_from, stay_to) VALUES
+  ('20000000-0000-0000-0000-000000000091', '10000000-0000-0000-0000-000000000001', 'Gion House', 35.003, 135.775, 'home', '2026-04-20', '2026-04-21');
+SELECT pg_temp.expect_error($$
+  INSERT INTO notification_sends (user_id, thread_key, trip_id, sent_at)
+  VALUES ('00000000-0000-0000-0000-000000000003', 'trip:10000000-0000-0000-0000-000000000001',
+          '10000000-0000-0000-0000-000000000001', now())$$,
+  'notification_sends thread_key is spot: or updates:');
+INSERT INTO notification_sends (user_id, thread_key, trip_id, spot_id, sent_at) VALUES
+  ('00000000-0000-0000-0000-000000000007', 'spot:20000000-0000-0000-0000-000000000003',
+   '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003', now()),
+  ('00000000-0000-0000-0000-000000000003', 'spot:20000000-0000-0000-0000-000000000091',
+   '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000091', now()),
+  ('00000000-0000-0000-0000-000000000003', 'updates:10000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000001', NULL, now());
+DELETE FROM users WHERE id = '00000000-0000-0000-0000-000000000007';
+DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000091';
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM notification_sends
+              WHERE user_id = '00000000-0000-0000-0000-000000000007'
+                 OR spot_id = '20000000-0000-0000-0000-000000000091')
+  AND EXISTS (SELECT 1 FROM notification_sends
+              WHERE thread_key = 'updates:10000000-0000-0000-0000-000000000001'),
+  'deleting a user or a spot removes its notification_sends rows');
 
 -- Photobook (step 47, T-47-01) ---------------------------------------------
 INSERT INTO images (trip_id, spot_id, storage_key, bytes, width, height) VALUES
@@ -561,7 +700,7 @@ SELECT pg_temp.expect(
 -- Cascades ----------------------------------------------------------------
 DELETE FROM spots WHERE id = '20000000-0000-0000-0000-000000000001';
 SELECT pg_temp.expect(
-  (SELECT count(*) = 1 FROM blob_deletions WHERE storage_key = 'trips/1/a.webp')
+  (SELECT count(*) = 1 FROM blob_deletions WHERE storage_key = 'trips/1/a.webp' AND next_try_at <= now())
   AND NOT EXISTS (SELECT 1 FROM plan_entry_spots WHERE spot_id = '20000000-0000-0000-0000-000000000001'),
   'deleting spot removes plan links and queues blob deletion');
 
@@ -572,6 +711,10 @@ SELECT pg_temp.expect(
   AND (SELECT count(*) = 5 FROM blob_deletions)
   AND NOT EXISTS (SELECT 1 FROM kind_limit_requests WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
   'deleting trip cascades and queues all blobs');
+SELECT pg_temp.expect(
+  NOT EXISTS (SELECT 1 FROM trip_updates WHERE trip_id = '10000000-0000-0000-0000-000000000001')
+  AND NOT EXISTS (SELECT 1 FROM notification_sends WHERE trip_id = '10000000-0000-0000-0000-000000000001'),
+  'deleting trip removes its trip_updates and notification_sends rows (T-60-19)');
 SELECT pg_temp.expect(
   (SELECT trip_id IS NULL AND metadata->>'trip' = 'Japan 2026' FROM activity_events WHERE action = 'spot.create'),
   'activity history survives trip deletion');

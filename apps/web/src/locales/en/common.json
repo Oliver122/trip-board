@@ -22,7 +22,9 @@
     "membersAnd": "and",
     "membersMore": "and {{count}} more",
     "admin": "Admin",
-    "devLogin": "Dev login"
+    "devLogin": "Dev login",
+    "logoutError": "Could not log out. Try again.",
+    "localeError": "The language could not be saved. Try again."
   },
   "toast": {
     "close": "Close"
@@ -31,7 +33,11 @@
     "loading": "Loading…",
     "empty": "Nothing here yet.",
     "error": "Something went wrong. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pageError": "This page could not be loaded.",
+    "appError": "Something went wrong",
+    "appErrorHint": "The page cannot be shown. Reload it to continue.",
+    "reload": "Reload"
   },
   "ui": {
     "close": "Close",
@@ -45,7 +51,8 @@
       "all": "All",
       "clear": "Clear",
       "more": "{{first}} +{{count}}"
-    }
+    },
+    "copyFailed": "Could not copy. Select the text and copy it yourself."
   },
   "confirm": {
     "discardTitle": "Discard changes?",
@@ -54,12 +61,6 @@
     "clearStayAction": "Change",
     "deleteCommentTitle": "Delete comment?",
     "deleteAction": "Delete"
-  },
-  "home": {
-    "placeholder": "Placeholder. The map board comes in a later step.",
-    "healthOk": "api ok",
-    "healthDown": "api down",
-    "healthUnreachable": "api unreachable"
   },
   "login": {
     "title": "Log in",
@@ -104,7 +105,8 @@
     },
     "errors": {
       "load": "Could not load trips.",
-      "save": "Could not save the trip."
+      "save": "Could not save the trip.",
+      "delete": "The trip could not be deleted. Try again."
     },
     "fields": {
       "empty": "Enter a name.",
@@ -115,7 +117,22 @@
       "invalid_date": "Enter a real date.",
       "required": "Choose a region."
     },
-    "actionsFor": "Actions for {{name}}"
+    "actionsFor": "Actions for {{name}}",
+    "move": {
+      "open": "Move trip…",
+      "title": "Move trip",
+      "start": "New start date",
+      "range": "New dates: {{range}}",
+      "entries_one": "{{count}} entry moves",
+      "entries_other": "{{count}} entries move",
+      "visits_one": "{{count}} dated visit moves",
+      "visits_other": "{{count}} dated visits move",
+      "stays_one": "{{count}} stay moves",
+      "stays_other": "{{count}} stays move",
+      "submit": "Move trip",
+      "changed": "The trip was changed meanwhile. Check the new dates.",
+      "error": "Could not move the trip."
+    }
   },
   "board": {
     "title": "Board",
@@ -200,7 +217,8 @@
       "datetime": "Date / time",
       "category": "Category",
       "az": "A–Z",
-      "newest": "Newest"
+      "newest": "Newest",
+      "votes": "Most wanted"
     },
     "spotTitle": "Title",
     "address": "Address",
@@ -247,6 +265,7 @@
     "imageError": "Could not upload the image.",
     "tileError": "Map tiles could not be loaded.",
     "workerError": "The map could not be loaded.",
+    "importLoadError": "The import could not be loaded.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "locate": "Show my location",
@@ -256,7 +275,14 @@
     "attributionOfm": "OpenFreeMap",
     "pickOnMap": "Pick on map",
     "usePoint": "Use this point",
-    "pickHint": "Move the map so the cross is on the spot"
+    "pickHint": "Move the map so the cross is on the spot",
+    "locateInsecure": "Your location only works over a secure connection (HTTPS).",
+    "locateDenied": "Allow location access in your browser.",
+    "locateFailed": "Your location could not be found.",
+    "deleteError": "The spot could not be deleted. Try again.",
+    "importError": "The spots could not be imported. Try again.",
+    "imagesLoadError": "The photos could not be loaded.",
+    "imageDeleteError": "The photo could not be deleted. Try again."
   },
   "schedule": {
     "title": "Schedule",
@@ -297,6 +323,7 @@
     "down": "Down",
     "remove": "Remove",
     "drag": "Drag to reorder {{spot}}",
+    "moveVisits": "Move visits along",
     "clearWarning_one": "{{count}} visit date will be cleared",
     "clearWarning_other": "{{count}} visit dates will be cleared",
     "loadError": "Could not load the schedule.",
@@ -333,7 +360,20 @@
     "movedTo": "Moved to {{day}}, stop {{stop}}",
     "movedToAnyDay": "Moved to {{entry}}, any day",
     "moveError": "The visit could not be moved.",
-    "dropHere": "Drop on {{day}}"
+    "dropHere": "Drop on {{day}}",
+    "color": "Colour",
+    "colorAuto": "Automatic",
+    "colorNames": {
+      "1": "Red",
+      "2": "Orange",
+      "3": "Ochre",
+      "4": "Green",
+      "5": "Teal",
+      "6": "Blue",
+      "7": "Purple",
+      "8": "Pink"
+    },
+    "colorMarker": "Colour: {{color}}"
   },
   "members": {
     "title": "Members",
@@ -373,7 +413,9 @@
     "expiresIn_other": "expires in {{count}} days",
     "expired": "This invite has expired. Ask the trip owner for a new link.",
     "singleUse": "Each link works for one person",
-    "used": "This invite was already used. Ask the trip owner for a new link."
+    "used": "This invite was already used. Ask the trip owner for a new link.",
+    "createError": "Could not create the invite. Try again.",
+    "revokeError": "Could not revoke the invite. Try again."
   },
   "join": {
     "title": "Join a trip",
@@ -384,13 +426,12 @@
     "unknown": "This invite link is not valid.",
     "loadError": "Could not load this invite.",
     "joinError": "Could not join the trip.",
-    "unknownHint": "Ask the person who invited you for a new link."
+    "unknownHint": "Ask the person who invited you for a new link.",
+    "rateLimited": "Too many attempts. Wait a minute and try again."
   },
   "account": {
     "title": "Account & settings",
-    "settings": "Settings",
     "listFollowsMap": "List follows map",
-    "signedIn": "Signed in as {{name}}",
     "storage": "Storage",
     "quota": "{{used}}/{{max}} · {{usedMb}} MB of {{maxMb}} MB",
     "quotaLoading": "Loading storage",
@@ -408,7 +449,35 @@
     "requestError": "Could not send the request.",
     "requestInvalid": "Enter an image count or an amount of storage.",
     "plusImages": "+{{count}} images",
-    "plusMb": "+{{count}} MB"
+    "plusMb": "+{{count}} MB",
+    "notifications": {
+      "title": "Discord notifications",
+      "messages": "Messages",
+      "messagesHint": "A DM for new comments and updates in my trips",
+      "mentions": "Mentions",
+      "mentionsHint": "A DM when someone writes @{{username}}",
+      "help": "You need to share a Discord server with the Trip Board bot.",
+      "unavailable": "Discord notifications are not set up on this server.",
+      "saveError": "The setting could not be saved. Please try again."
+    },
+    "cards": {
+      "profile": "Profile",
+      "nav": "Settings sections",
+      "appearance": "Appearance",
+      "appearanceHint": "How Trip Board looks and which language it speaks.",
+      "language": "Language",
+      "languageHint": "Menus, buttons and messages.",
+      "theme": "Theme",
+      "themeHint": "System follows your device.",
+      "mapData": "Map and data",
+      "mapDataHint": "How much the app downloads and how the list and map work together.",
+      "listFollowsMapHint": "Show only the spots in the visible part of the map.",
+      "discordHint": "Direct messages from the Trip Board bot.",
+      "storageHint": "Your photo storage and how to get more.",
+      "googleMaps": "Google Maps",
+      "profileHint": "The account you are signed in with.",
+      "username": "@{{username}}"
+    }
   },
   "admin": {
     "label": "Admin",
@@ -630,6 +699,18 @@
           "activity": "Activity log",
           "blobs": "Orphaned images",
           "metrics": "Daily metrics"
+        },
+        "deletions": {
+          "waiting": "Photo files waiting for deletion: {{number}}",
+          "oldest": "Oldest queued: {{when}}",
+          "problem": "Problem: older than 24 hours"
+        },
+        "dm": {
+          "chart": "Discord DMs per day",
+          "empty": "No Discord DMs in this period.",
+          "sent": "Sent",
+          "refused": "Refused",
+          "failed": "Failed"
         }
       }
     },
@@ -648,11 +729,13 @@
       "actions": {
         "user": {
           "login": "{{actor}} signed in",
-          "locale_update": "{{actor}} changed the language to {{locale}}"
+          "locale_update": "{{actor}} changed the language to {{locale}}",
+          "notifications_update": "{{actor}} changed their Discord notifications"
         },
         "trip": {
           "create": "{{actor}} created {{trip}}",
           "update": "{{actor}} updated {{trip}}",
+          "shift": "{{actor}} moved {{trip}} by {{days}} day(s)",
           "delete": "{{actor}} deleted {{trip}}",
           "transfer": "{{actor}} transferred {{trip}}"
         },
@@ -693,6 +776,10 @@
         "quota": {
           "request": "{{actor}} requested more storage"
         },
+        "vote": {
+          "add": "{{actor}} wants to go to {{spot}} in {{trip}}",
+          "remove": "{{actor}} no longer wants to go to {{spot}} in {{trip}}"
+        },
         "comment": {
           "create": "{{actor}} commented on {{spot}} in {{trip}}",
           "update": "{{actor}} edited a comment on {{spot}} in {{trip}}",
@@ -705,6 +792,9 @@
           "delete": "{{actor}} deleted the kind {{name}} from {{trip}}",
           "deleteMoved": "{{actor}} deleted the kind {{name}} from {{trip}} and moved {{moved}} spots to {{movedTo}}",
           "limit_request": "{{actor}} requested {{count}} kinds for {{trip}}"
+        },
+        "update": {
+          "create": "{{actor}} sent an update to {{trip}}"
         }
       }
     },
@@ -729,7 +819,35 @@
       "biggestUsers": "Biggest users",
       "biggestTrips": "Biggest trips",
       "emptyUsers": "No image storage yet.",
-      "emptyTrips": "No trip is storing images."
+      "emptyTrips": "No trip is storing images.",
+      "backend": {
+        "title": "Photo storage",
+        "refresh": "Refresh",
+        "loadError": "The photo storage could not be checked.",
+        "provider": "Provider",
+        "endpoint": "Endpoint",
+        "bucket": "Bucket",
+        "region": "Region",
+        "reachable": "Reachable · {{latency}} ms",
+        "denied": "Reachable · no permission to check the bucket",
+        "unreachable": "Not reachable · {{error}}",
+        "providers": {
+          "b2": "Backblaze B2",
+          "r2": "Cloudflare R2",
+          "aws": "Amazon S3",
+          "minio": "MinIO (local)",
+          "s3": "S3-compatible"
+        }
+      },
+      "traffic": {
+        "title": "Photo traffic",
+        "photos": "Photos served",
+        "bytes": "Data served",
+        "empty": "No photos served in this range",
+        "loadError": "Photo traffic could not be loaded.",
+        "served": "Served in the last 30 days: {{bytes}}",
+        "servedRatio": "Served in the last 30 days: {{bytes}} · {{ratio}} × stored"
+      }
     },
     "spark": {
       "title": "Activity (30 days)",
@@ -746,7 +864,8 @@
       "clear": "Use default",
       "saved": "Kind limit saved."
     },
-    "phoneTitle": "Admin area"
+    "phoneTitle": "Admin area",
+    "moreError": "Could not load more entries. Try again."
   },
   "live": {
     "changed": "{{name}} changed this spot",
@@ -796,7 +915,14 @@
     "saveError": "Your comment could not be saved. Please try again.",
     "loadError": "The comments could not be loaded.",
     "editLabel": "Edit comment",
-    "hint": "Ctrl + Enter sends"
+    "hint": "Ctrl + Enter sends",
+    "deleteError": "The comment could not be deleted. Try again."
+  },
+  "votes": {
+    "want": "I want to go",
+    "count_one": "{{count}} wants to go",
+    "count_other": "{{count}} want to go",
+    "saveError": "Your vote could not be saved. Please try again."
   },
   "news": {
     "overflow": "99+",
@@ -811,7 +937,22 @@
     "tripNew_one": "{{count}} new comment",
     "tripNew_other": "{{count}} new comments",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
-    "loadError": "News could not be loaded."
+    "loadError": "News could not be loaded.",
+    "markError": "Could not mark everything as read. Try again.",
+    "updates": {
+      "title": "Updates",
+      "empty": "No updates yet",
+      "loadError": "The updates could not be loaded.",
+      "showAll": "Show all",
+      "showFewer": "Show fewer",
+      "compose": "Send update",
+      "label": "Update to the trip",
+      "placeholder": "Write an update to everyone in the trip",
+      "send": "Send",
+      "counter": "{{count}} / 1000",
+      "sendError": "Your update could not be sent. Please try again.",
+      "former": "Former member"
+    }
   },
   "kinds": {
     "title": "Spot kinds",
@@ -1077,13 +1218,23 @@
     "card": "{{day}} · {{stops}}",
     "cardAction": "show on the map",
     "dayCards": "Day cards",
-    "hint": "Give visits a day to see your route on the map"
+    "hint": "Give visits a day to see your route on the map",
+    "popupLabel": "Add {{spot}} to the plan",
+    "addTo": "Add to {{entry}}",
+    "addToDay": "Add to {{entry}}, {{day}}",
+    "moveTo": "Move to {{day}}",
+    "alreadyIn": "Already in {{entry}}",
+    "openEntryHint": "Open an entry in the list to add this spot.",
+    "noEntriesHint": "Create a bucket or single first.",
+    "added": "Added {{spot}} to {{entry}}",
+    "addedDay": "Added {{spot}} to {{entry}}, {{day}}",
+    "movedSpot": "Moved {{spot}} to {{day}}",
+    "closePopup": "Close"
   },
   "photobook": {
     "cluster": "{{count}} photos",
     "toggleMap": "Map",
     "toggleBook": "Book",
-    "title": "Photobook",
     "loadError": "The photobook could not be loaded.",
     "empty": "No photos yet — drop your trip photos here",
     "noDate": "No date",
@@ -1091,8 +1242,6 @@
     "markerLabel": "Photo {{time}}, {{place}}",
     "notPlacedShort": "not placed",
     "notPlaced": "Not placed yet",
-    "notPlacedHint": "These photos have no place. Put them on the map or pick a spot.",
-    "openPhoto": "Open photo",
     "placeOnMap": "Place on map",
     "pickSpot": "Pick a spot",
     "placingHint": "Click where this photo was taken",
@@ -1106,13 +1255,10 @@
     "uploader": "Added by",
     "uploaderGone": "Unknown",
     "caption": "Caption",
-    "captionSave": "Save caption",
     "delete": "Delete photo",
     "spotPickerTitle": "Pick a spot",
     "spotPickerSearch": "Search spots",
     "spotPickerEmpty": "No spot matches.",
-    "dropLabel": "Drop your trip photos here or choose files",
-    "dropHint": "Up to {{max}} photos at once",
     "tooMany": "Only the first {{max}} photos were taken.",
     "upload": {
       "reading": "Reading your photos…",
@@ -1124,9 +1270,64 @@
       "done": "Uploaded",
       "failed": "Failed",
       "start": "Upload",
-      "clear": "Clear list",
       "withSkipped": " · {{count}} skipped",
-      "fileSize": " · {{size}}"
+      "fileSize": " · {{size}}",
+      "progress": "Uploading {{current}} of {{total}}",
+      "added_one": "{{count}} photo added",
+      "added_other": "{{count}} photos added",
+      "busy": "Wait until this upload is done, then add more photos."
+    },
+    "days": "Days",
+    "addPhotos": "Add photos",
+    "dropOverlay": "Drop photos to add them",
+    "cover": {
+      "photos_one": "{{count}} photo",
+      "photos_other": "{{count}} photos",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "places_one": "{{count}} place",
+      "places_other": "{{count}} places"
+    },
+    "withoutPlace_one": "{{count}} photo without a place",
+    "withoutPlace_other": "{{count}} photos without a place",
+    "showUnplaced": "Show",
+    "hideUnplaced": "Hide",
+    "deleteTitle": "Delete this photo?",
+    "deleteMessage": "It is removed for everyone, also from the gallery of its spot.",
+    "viewer": {
+      "previous": "Previous",
+      "next": "Next",
+      "counter": "{{position}} / {{total}}",
+      "announce": "{{position}} of {{total}}: {{label}}",
+      "showOnMap": "Show on map",
+      "editCaption": "Edit caption",
+      "addCaption": "Add caption",
+      "save": "Save"
     }
+  },
+  "mentions": {
+    "listLabel": "Trip members to mention"
+  },
+  "compress": {
+    "label": "Compress photos",
+    "hint": "Saves storage. Switch off to keep originals with full zoom.",
+    "originalsSize": "Originals: {{size}}",
+    "saveFailed": "The setting could not be saved."
+  },
+  "zoom": {
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Loading full detail",
+    "detailFailed": "Full detail could not be loaded",
+    "retry": "Retry",
+    "loadFullDetail": "Load full detail ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Photo",
+    "fullPicture": "Full picture",
+    "exitFullPicture": "Exit full picture",
+    "downloadOriginal": "Download original ({{size}})"
   }
 }

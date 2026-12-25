@@ -2,6 +2,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 
 const WEB_ORIGIN = 'http://127.0.0.1:5180'
@@ -19,7 +20,7 @@ describe('T-43-04 admin file size limit', () => {
         DATABASE_URL: db.url,
         NODE_ENV: 'test',
         WEB_ORIGIN,
-        S3_BUCKET: 'tripboard-test',
+        S3_BUCKET: testBucket('tripboard-test'),
       }),
       now: () => new Date('2026-06-01T00:00:00.000Z'),
     })
@@ -32,7 +33,7 @@ describe('T-43-04 admin file size limit', () => {
   })
 
   beforeEach(async () => {
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM admin_audit_log;
       DELETE FROM sessions;
       DELETE FROM users;

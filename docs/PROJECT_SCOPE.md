@@ -25,13 +25,13 @@ A shared, map-first travel planning board: create a trip (e.g. *Japan 2026*), pi
 | 6 | Invite codes | **Expire after 7 days**; owner can regenerate/revoke any time |
 | 7 | Map scope | One trip, any number of areas: the map scope is a bounding box that **auto-expands to fit all spots** (+ padding) and can be adjusted manually |
 | 8 | Times | Specific times are **optional**; every spot and plan entry has a free-text **info** field (“opens at 12”, “closed Mondays”) |
-| 9 | Images | Uploads (also from a web address or Wikimedia Commons), stored in blob storage (S3-compatible). **Per-user quota** on image count and total MB |
+| 9 | Images | Uploads (also from a web address or Wikimedia Commons), stored in blob storage (S3-compatible). Compressed to 2048 px unless the user keeps originals (step 67). **Per-user quota** on image count and total MB |
 | 10 | Language | **English + German** via translation files |
 | 11 | Design | **Minimal**: neutral surfaces, category color only as accent |
 | 12 | Mobile | **Responsive** from day one; below 640 px a phone layout (bottom tab bar, one view per tab, fewer features) from step 38, with a *Low data* mode and an *Open in Google Maps* link on every spot |
 | 13 | Hosting | Not part of this plan. The app stays provider-agnostic (env-based config, Docker-friendly) |
 | 14 | Invite role | Owner picks the role per invite; **default visitor** |
-| 15 | Quotas | 100 images / 200 MB per user, 10 MB per file by default; the platform admin sets the per-file limit per user and as a platform default (1–50 MB, step 43). No trip-wide cap for now |
+| 15 | Quotas | 100 images / 2 GB per user, 25 MB per file by default (step 67); the platform admin sets the per-file limit per user and as a platform default (1–50 MB, step 43). No trip-wide cap for now |
 | 16 | Owners | **Exactly one owner** per trip, transferable |
 | 17 | Export | **CSV, PDF, iCal**. JSON / GPX / KML are not built |
 | 18 | Extras | Only what is built is described in this document; ideas that are not built are in §10 |
@@ -61,7 +61,7 @@ Only libraries that are in a `package.json` are listed.
 | Images | S3-compatible blob storage (MinIO; `@aws-sdk/client-s3`) + `sharp` for resize/WebP | Small files, quota-friendly |
 | Export and import | CSV, PDF (`pdfkit`, server-rendered), `.ics`; the import parses CSV, GeoJSON and KML in the browser | See §8 |
 | Dev infra | Docker Compose: Postgres + MinIO (`docker-compose.yml`) | One command local setup |
-| Production | Docker Compose on one server (`deploy/compose.yaml`): `web` (nginx), `api`, `migrate`, `postgres`, `minio`; images built by CI | See the README |
+| Production | Docker Compose on one server (`deploy/compose.yaml`): `web` (nginx), `api`, `migrate`, `postgres`, `minio`; images built by CI; HTTPS behind Cloudflare once [`HTTPS.md`](HTTPS.md) is done | See the README |
 | Quality | Vitest, Playwright, ESLint, Prettier, knip, `pnpm req:check` | CI gates |
 | Monorepo | pnpm workspaces | `web`, `api`, `shared` |
 
@@ -89,7 +89,7 @@ trip-board/
 │  │     ├─ map/                   # MapLibre views, pins, clusters, plan layer
 │  │     ├─ members/               # members dialog
 │  │     ├─ pages/                 # one file per screen (login, trips, board, schedule, photobook, ...)
-│  │     ├─ photobook/             # book, collage, lightbox, EXIF reader
+│  │     ├─ photobook/             # book pages, viewer, upload dialog, EXIF reader
 │  │     ├─ plan/                  # schedule entries, days, move dialog
 │  │     ├─ share/                 # Web Share Target page
 │  │     ├─ spots/                 # add/edit panel
@@ -107,7 +107,7 @@ trip-board/
 ├─ packages/shared/src/            # Zod schemas and types: admin, comments, errors, geocode,
 │                                  # google-maps, images, kinds, live, members, places,
 │                                  # plan-days, plans, regions, spot-query, spots, trips
-├─ deploy/                         # compose.yaml, nginx.conf, trip-board-deploy (production)
+├─ deploy/                         # compose.yaml, nginx.conf, nginx/ (site, TLS), trip-board-deploy (production)
 ├─ Dockerfile                      # builds the api and web images
 ├─ docker-compose.yml              # local postgres + minio
 ├─ e2e/                            # Playwright specs
@@ -173,7 +173,7 @@ Two plan entry types; a spot can be in **many** entries (decision #3):
 | --- | --- |
 | **Search** | Text search over title, address, info |
 | **Filter** | Category (multi-select), status (scheduled / unscheduled), plan entry, created by, “only visible on map” toggle (follows the *List follows map* account setting, off by default) |
-| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by kind order, then home. Also: A–Z, newest, category |
+| **Sort** | Default **“Scheduled first”**: scheduled items by date/time, then unscheduled by kind order, then home. Also: A–Z, newest, category, most wanted (votes) |
 | **Export** | Opens the export dialog (§8) |
 
 Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=scheduled`) so a filtered view can be shared.
@@ -191,6 +191,7 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 | Delete trip, transfer ownership | ✅ | — | — | — |
 | Create / edit / delete / reorder spot kinds | ✅ | ✅ | — | — |
 | Comment on spots (edit and delete your own; owner deletes any) | ✅ | ✅ | ✅ | ✅ |
+| Vote for spots (*I want to go*) | ✅ | ✅ | ✅ | ✅ |
 
 - Invite code format `JPN-7K3Q`, link `/join/JPN-7K3Q`, **expires 7 days** after creation and works for **one person**: the first new member who joins uses it up (an existing member opening it changes nothing).
 - Each invite carries the role it grants: the owner picks **planner** or **visitor**, default **visitor**. The owner can later make a member **board admin** (planner rights plus managing spot kinds; no members, invites or ownership). Invites never grant board admin.
@@ -199,16 +200,18 @@ Filters and sort are kept in the URL query (`?q=ramen&cat=<kindId>&sort=schedule
 - Expired/revoked/used codes show a friendly “ask the owner for a new link” page.
 
 ### 5.7 Image uploads & quotas
-- Images are sent to the API, checked (type, size), resized to max 2048 px, converted to WebP, then stored in blob storage. Only the object key + metadata go into Postgres.
+- Images are sent to the API, checked (type, size, at most 50,331,648 pixels), resized to max 2048 px, converted to WebP, then stored in blob storage. Only the object keys + metadata go into Postgres. Every normal view shows this 2048 px file.
+- **Compress or original** (step 67): *Compress photos* in *Account & settings* is on by default and keeps only the 2048 px file. It belongs to the account and applies on every device. The photobook's review dialog, the gallery's drop zone and the *Photos* section of add mode have a switch that starts at the setting and changes only that upload; off, the review dialog and add mode show the size of the originals. Photos uploaded uncompressed additionally keep the file byte for byte and, if the longest side is over 2048 px, a zoom file: full resolution, JPEG quality 90, upright, without GPS or other EXIF except an orientation tag. Photos uploaded before step 67 or compressed have no original.
 - **Per-user quota**: a platform default (set by admins) that an admin can override per user:
   - images (default **100**)
-  - bytes (default **200 MB**, counted after compression)
-  - largest file (default **10 MB** before compression, 1–50 MB; a per-user override and a platform default, step 43). The client checks it before sending and the error names the user's limit.
-- Photos from the web: a Wikimedia original or oversized thumbnail link is fetched as its 2048 px rendition (the image is resized to 2048 px anyway), and a Wikipedia / Commons `File:` page link is stored like a Commons suggestion, with credit and license (step 43).
+  - bytes (default **2 GB**, the sum of all stored files of a photo; a photo still counts as one image)
+  - largest file (default **25 MB** as uploaded, 1–50 MB; a per-user override and a platform default, step 43). The client checks it before sending and the error names the user's limit.
+- Photos from the web: a Wikimedia original or oversized thumbnail link is fetched as its 2048 px rendition (the image is resized to 2048 px anyway), and a Wikipedia / Commons `File:` page link is stored like a Commons suggestion, with credit and license (step 43). Everything added by link, from Commons, or dropped or pasted from a web page as a `data:` image is a web photo (step 67): it is always compressed, has no original, shows in its spot's gallery but not in the photobook, and never exists without a spot. A file or a pasted screenshot is the user's own photo.
+- **Viewer** (step 67): the photobook and the spot gallery share one full-screen viewer with *Previous* / *Next*. It zooms with the wheel, a pinch, a double click or tap, buttons and the keys `+`, `-` and `0`, up to 100 % (one photo pixel per CSS pixel of the largest file) or twice the fitted size; a zoomed photo is moved by dragging or with the arrow keys. The zoom file is loaded at the first zoom only; with low data only after *Load full detail*. *Full picture* (button and `F`) shows only the photo, with the controls over it fading after 3 s. The uploader, and nobody else, can *Download original*.
 - Usage shown in account settings and in the upload control (“42 / 100 images · 63 / 200 MB”).
 - Deleting an image or spot frees quota. Images of a deleted trip are removed by a cleanup job.
 - Upload rate limit per user (e.g. 30/min) on top of the quota.
-- **Photobook** (step 47, `/trips/:id/photos`, tab after *Schedule*, in the phone's *More* sheet): photos that belong to the trip, not only to a spot (`images.spot_id` is nullable). Planners drop up to 50 files; the browser reads GPS and `DateTimeOriginal` with `exifr` and shows a review ("4 with location · 1 without") before the upload. The switch *Use photo locations* (on by default, kept per device) turns GPS off. The server still strips all metadata from the stored file; the point (`lat`, `lng`, `place_source` `exif` or `manual`) and the camera's wall-clock `taken_at` live in the row. A photo within 150 m of a spot is linked to the nearest one and also shows in its gallery. The book has one collage page per day, then *No date*, with a place line (spot title or "Near …"), a lightbox with an editable caption, and *Not placed yet* with *Place on map* and *Pick a spot*. Every placed photo is a round thumbnail marker (clustered, draggable for planners). Low data shows icons and placeholders with *Load all*. Deleting a spot deletes its photos without a point of their own and keeps the others.
+- **Photobook** (steps 47 and 56, `/trips/:id/photos`, tab after *Schedule*, in the phone's *More* sheet): photos that belong to the trip, not only to a spot (`images.spot_id` is nullable). Planners pick files with *Add photos* or drop them anywhere on the book, up to 50 at a time; the browser reads GPS and `DateTimeOriginal` with `exifr` and a review dialog shows them ("4 with location · 1 without") before the upload, which goes on when the dialog is closed. The switch *Use photo locations* (on by default, kept per device) turns GPS off. The server still strips all metadata from the stored file; the point (`lat`, `lng`, `place_source` `exif` or `manual`) and the camera's wall-clock `taken_at` live in the row. A photo within 150 m of a spot is linked to the nearest one and also shows in its gallery. The book has a cover (trip name, dates, counts, one photo), then one page per day and *No date*, each with a place line (spot title or "Near …"), large photos and the captions printed under them; a day bar jumps between the pages. A click on a photo opens the full-screen viewer, which moves through the whole book and where planners edit the caption or delete the photo after a confirmation. Web photos are not part of the book (step 67). The map is closed by default from 640 px and *Map* opens it next to or below the book. Planners see the number of photos without a place under the cover, with *Place on map* and *Pick a spot*. Every placed photo is a round thumbnail marker (clustered, draggable for planners). Low data shows placeholders with *Load photo* and *Load all*. Deleting a spot deletes its photos without a point of their own, and its web photos, and keeps the others.
 
 ### 5.8 Internationalisation
 - `en` and `de` JSON files, namespaced keys (`board.addNew`, `spot.category`, …).
@@ -301,7 +304,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/auth/discord/callback` | public | Finish the login, create the session, redirect to `next` |
 | POST | `/auth/logout` | session | Needs a session (401 and a cleared cookie without one); deletes it and closes its live streams (204) |
 | GET | `/me` | signed in | The current user; 401 means signed out |
-| PATCH | `/me` | signed in | Set the profile language `{locale}` |
+| PATCH | `/me` | signed in | Set the profile language and the Discord notification switches `{locale?, notifyMessages?, notifyMentions?}` |
 | GET | `/me/quota` | signed in | Images and bytes used against the limits |
 | GET | `/me/quota-requests` | signed in | The user's own storage requests and how many are pending |
 | POST | `/me/quota-requests` | signed in | Ask for more storage; one pending request at a time |
@@ -309,6 +312,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | POST | `/trips` | signed in | Create a trip; the creator becomes owner |
 | GET | `/trips/:id` | visitor | One trip; 404 for non-members |
 | PATCH | `/trips/:id` | planner | Change name, dates or region box |
+| POST | `/trips/:id/shift` | planner | Move the trip, its entries, dated visits and home stays by `days` |
 | DELETE | `/trips/:id` | owner | Delete the trip with its spots, plans and members |
 | GET | `/trips/:id/members` | visitor | Members with their roles |
 | PATCH | `/trips/:id/members/:userId` | owner | Change a member's role to admin, planner or visitor |
@@ -333,6 +337,8 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/spots/:id` | visitor | One spot with the plan entries it is in |
 | PATCH | `/spots/:id` | planner | Change a spot; may send `expectedUpdatedAt` |
 | DELETE | `/spots/:id` | planner | Delete a spot |
+| PUT | `/spots/:id/vote` | visitor | Add your vote: you want to go there |
+| DELETE | `/spots/:id/vote` | visitor | Take your vote back |
 | GET | `/spots/:id/comments` | visitor | Comments of a spot, 50 per page |
 | POST | `/spots/:id/comments` | visitor | Add a comment (20 a minute per user) |
 | PATCH | `/comments/:id` | visitor (author) | Edit your own comment |
@@ -340,10 +346,12 @@ Every route the API registers. Paths are written as the API registers them, with
 | PUT | `/spots/:id/comments/read` | visitor | Mark a spot's thread as read |
 | GET | `/trips/:id/news` | visitor | Spots with unread comments |
 | POST | `/trips/:id/news/read` | visitor | Mark all of the trip's threads as read |
+| GET | `/trips/:id/updates` | visitor | The 20 newest trip updates with their mentions |
+| POST | `/trips/:id/updates` | planner | Send a trip update (10 per user, trip and hour) |
 | GET | `/trips/:id/events` | visitor | Live changes as a Server-Sent Events stream (`stream`) |
 | GET | `/trips/:id/plan` | visitor | Plan entries with their spots and homes |
 | POST | `/trips/:id/plan` | planner | Create a bucket or a single |
-| PATCH | `/plan/:id` | planner | Change an entry |
+| PATCH | `/plan/:id` | planner | Change an entry; with `moveVisits` its dated visits move with a new start date |
 | DELETE | `/plan/:id` | planner | Delete an entry; its spots stay |
 | POST | `/plan/:id/spots` | planner | Add a spot to an entry |
 | PATCH | `/plan/:id/spots/:linkId` | planner | Change a visit's date, time or info, or move it to another entry (`planEntryId`) |
@@ -354,15 +362,16 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/geocode/reverse` | signed in | Nominatim reverse lookup, cached |
 | POST | `/trips/:id/places/from-link` | planner | Turn a Google Maps link into a place (20 a minute per user) |
 | GET | `/spots/:id/images` | visitor | A spot's images with signed file URLs |
-| POST | `/spots/:id/images` | planner | Upload one image (multipart `file`) |
+| POST | `/spots/:id/images` | planner | Upload one image (multipart `file`, optional `compress`, `fromWeb`) |
 | POST | `/spots/:id/images/from-url` | planner | Fetch an image from a web address and store it |
 | POST | `/spots/:id/images/from-commons` | planner | Store a Wikimedia Commons suggestion with credit |
 | GET | `/trips/:id/photo-suggestions` | planner | Commons photo suggestions around the `lat` and `lng` in the query |
-| GET | `/trips/:id/photos` | visitor | The photobook: every image of the trip |
-| POST | `/trips/:id/photos` | planner | Upload a photobook photo (multipart `file`, optional point, time, spot, caption) |
+| GET | `/trips/:id/photos` | visitor | The photobook: every image of the trip except web photos |
+| POST | `/trips/:id/photos` | planner | Upload a photobook photo (multipart `file`, optional point, time, spot, caption, `compress`, `fromWeb`) |
 | GET | `/images/:id` | visitor | One image with a signed file URL |
 | PATCH | `/images/:id` | planner | Place, move, link or caption an image |
 | DELETE | `/images/:id` | planner | Delete an image |
+| GET | `/images/:id/original` | visitor | Download the kept original; only the uploader gets it |
 | GET | `/images/:id/file` | signed URL | The image bytes; the signature in the query replaces the session (`file`) |
 | GET | `/admin/streams` | platform admin | Live streams open on this API process |
 | GET | `/admin/stats` | platform admin | Dashboard counts |
@@ -372,6 +381,7 @@ Every route the API registers. Paths are written as the API registers them, with
 | GET | `/admin/activity` | platform admin | The activity feed with filters |
 | GET | `/admin/activity/export` | platform admin | The same feed as CSV |
 | GET | `/admin/storage` | platform admin | Database and image storage against capacity |
+| GET | `/admin/storage/backend` | platform admin | Which S3 storage the API uses and whether it answers |
 | GET | `/admin/users` | platform admin | Users with search, filter and sort |
 | GET | `/admin/users/:id` | platform admin | One user with trips, usage and requests |
 | PATCH | `/admin/users/:id/quota` | platform admin | Set or clear a user's quota override |
@@ -404,9 +414,9 @@ Every trip-scoped route runs a role guard (`requireTripRole`); every `/admin/*` 
 
 ## 10. Not built
 
-Voting on spots · route lines with travel times between visits · budget per person · Discord bot · public read-only link · offline mode · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
+Route lines with travel times between visits · budget per person · Discord bot · public read-only link · offline mode · packing checklist · “visited” marks · per-bucket participants · distance from the home base · JSON / GPX / KML export · trip-wide storage cap.
 
-Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), the installable app and the photo journal (Photobook).
+Built since the first scope and no longer on this list: live updates, pasting a Google Maps link, custom categories (spot kinds), votes for spots, the installable app and the photo journal (Photobook).
 
 ---
 

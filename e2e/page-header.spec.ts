@@ -61,28 +61,82 @@ for (const width of [390, 768, 360]) {
   })
 }
 
-test.describe('T-42-07 avatar menu theme', () => {
-  test.use({ viewport: { width: 390, height: 844 } })
+const sven = '100000000000000001'
+const japan = '/trips/10000000-0000-0000-0000-000000000001'
 
-  test('T-42-07 the avatar menu switches to dark', async ({ page }) => {
-    await signIn(page)
+async function expectNoThemeControls(page: Page) {
+  const header = page.getByRole('banner')
+  await expect(header.getByRole('group', { name: 'Theme' })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'Light' })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'Dark' })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'System' })).toHaveCount(0)
+}
+
+for (const [width, path] of [
+  [1280, '/trips'],
+  [1280, japan],
+  [1280, '/admin'],
+  [1024, '/trips'],
+  [1024, japan],
+] as const) {
+  test(`T-62-01 the header of ${path} at ${width} px has no theme control`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await login(page, sven)
+    await page.goto(path)
+    const header = page.getByRole('banner')
+    // the admin header has no avatar menu, only the way back to the app
+    await expect(
+      path === '/admin'
+        ? header.getByRole('link', { name: 'Back to app' })
+        : header.getByRole('button', { name: 'Account menu' }),
+    ).toBeVisible()
+    if (path === japan) {
+      await expect(
+        header.getByRole('button', { name: /^Members/ }),
+      ).toBeVisible()
+    }
+    await expectNoThemeControls(page)
+    if (path !== '/admin') {
+      const box = await header.boundingBox()
+      expect(box?.height).toBeLessThanOrEqual(56)
+    }
+  })
+}
+
+for (const width of [390, 1024]) {
+  test(`T-62-01 the avatar menu at ${width} px has no theme items`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await login(page, sven)
     await page.goto('/trips')
     await page.getByRole('button', { name: 'Account menu' }).click()
-    await page.getByRole('menuitem', { name: 'Dark' }).click()
-    await expect(page.locator('html')).toHaveClass(/dark/)
+    const menu = page.getByRole('menu')
+    await expect(
+      menu.getByRole('menuitem', { name: 'Account & settings' }),
+    ).toBeVisible()
+    await expect(menu.getByTestId('data-saver-menu-item')).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Admin' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Light' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'Dark' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'System' })).toHaveCount(0)
+    await expect(menu.getByText('Theme', { exact: true })).toHaveCount(0)
   })
-})
+}
 
-test.describe('T-42-07 desktop header', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
-
-  test('T-42-07 the header switch is there at 1280', async ({ page }) => {
-    await signIn(page)
-    await page.goto('/trips')
-    const header = page.getByRole('banner')
-    await expect(header.getByRole('group', { name: 'Theme' })).toBeVisible()
-    await expect(header.getByRole('button', { name: 'Dark' })).toBeVisible()
-  })
+test('T-62-01 the More sheet at 390 px has no theme row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, sven)
+  await page.goto(japan)
+  const bar = page.getByRole('navigation', { name: 'Trip sections' })
+  await bar.getByRole('button', { name: 'More' }).click()
+  const sheet = page.getByRole('dialog', { name: 'More' })
+  await expect(sheet.getByTestId('data-saver-switch')).toBeVisible()
+  await expect(sheet.getByTestId('theme-row')).toHaveCount(0)
+  await expect(sheet.getByText('Theme', { exact: true })).toHaveCount(0)
 })
 
 test.describe('T-42-07 trip card and settings', () => {

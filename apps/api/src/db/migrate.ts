@@ -15,6 +15,13 @@ const MIGRATION_FILES = [
   '0007_file_size_limit.sql',
   '0008_service_health.sql',
   '0009_photobook.sql',
+  '0010_image_traffic.sql',
+  '0011_discord_notifications.sql',
+  '0012_longer_invite_codes.sql',
+  '0013_plan_entry_color.sql',
+  '0014_original_photos.sql',
+  '0015_blob_deletion_retries.sql',
+  '0016_spot_votes.sql',
 ] as const
 
 export async function applyMigrations(pool: Pool): Promise<void> {

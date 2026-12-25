@@ -7,7 +7,7 @@ import {
 } from '@tripboard/shared'
 import { useEffect, useRef } from 'react'
 import { clientId } from '../api/write'
-import { emitCommentsChanged } from '../comments/bus'
+import { emitCommentsChanged, emitUpdatesChanged } from '../comments/bus'
 import { reloadKinds } from '../kinds/store'
 import { listPlan } from '../plan/client'
 import { listSpots } from '../spots/client'
@@ -64,17 +64,25 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
       refreshRef.current.setTrip(trip)
       refreshRef.current.replaceSpots(spots.spots, spots.total)
       refreshRef.current.setEntries(entries)
+      emitUpdatesChanged()
     }
 
     async function apply(folded: FoldedChanges) {
       const resources = new Set(folded.resources)
+      // R-81-06: a shift is one trip event, but it moves the plan and stays too
+      if (folded.changes.some((event) => event.action === 'trip.shift')) {
+        resources.add('plan')
+      }
       try {
         if (resources.has('kind')) await reloadKinds(tripId)
         if (
           resources.has('spot') ||
           resources.has('home') ||
           resources.has('plan') ||
-          resources.has('kind')
+          resources.has('kind') ||
+          resources.has('vote') ||
+          // A member who left took their votes along (R-83-02).
+          resources.has('member')
         ) {
           const spots = await listSpots(tripId, defaultSpotListQuery)
           if (!closed) refreshRef.current.replaceSpots(spots.spots, spots.total)
@@ -95,6 +103,7 @@ export function useTripEvents(tripId: string, refresh: Refresh) {
             if (change.resource === 'comment') emitCommentsChanged(change.id)
           }
         }
+        if (resources.has('update')) emitUpdatesChanged()
         if (
           resources.has('trip') &&
           folded.changes.some((event) => event.action === 'trip.delete')

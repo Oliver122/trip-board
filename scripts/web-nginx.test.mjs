@@ -1,10 +1,12 @@
 /* global fetch, setTimeout, Buffer */
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -19,6 +21,7 @@ import { URL, fileURLToPath } from 'node:url'
 // step 49 site). Runs the pinned nginx-unprivileged image the way compose does
 // (read-only, /tmp tmpfs, 64 MB) with a stub API reachable as `api`.
 const conf = fileURLToPath(new URL('../deploy/nginx.conf', import.meta.url))
+const confDir = fileURLToPath(new URL('../deploy/nginx', import.meta.url))
 const nginx =
   'nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e'
 const node =
@@ -141,6 +144,8 @@ before(
     const mounts = [
       '-v',
       `${conf}:/etc/nginx/conf.d/default.conf:ro`,
+      '-v',
+      `${confDir}:/etc/nginx/trip-board:ro`,
       '-v',
       `${html}:/usr/share/nginx/html:ro`,
     ]
@@ -389,6 +394,8 @@ test(
         '-v',
         `${conf}:/etc/nginx/conf.d/default.conf:ro`,
         '-v',
+        `${confDir}:/etc/nginx/trip-board:ro`,
+        '-v',
         `${html}:/usr/share/nginx/html:ro`,
         nginx,
       ])
@@ -403,5 +410,63 @@ test(
       spawnSync('docker', ['kill', id], { stdio: 'ignore' })
       spawnSync('docker', ['network', 'rm', lonely], { stdio: 'ignore' })
     }
+  },
+)
+
+test(
+  'T-63-06 pages and files carry the security headers once, API replies none of nginx (R-63-06)',
+  { skip },
+  async () => {
+    const html = readFileSync(
+      new URL('../apps/web/index.html', import.meta.url),
+      'utf8',
+    )
+    const inline = /<script>([\s\S]*?)<\/script>/.exec(html)[1]
+    const hash = createHash('sha256').update(inline).digest('base64')
+    const images = 'https://upload.wikimedia.org https://cdn.discordapp.com'
+    const tiles = 'https://tiles.openfreemap.org'
+    const policy = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      `script-src 'self' 'sha256-${hash}'`,
+      "style-src 'self' 'unsafe-inline'",
+      `img-src 'self' blob: data: ${tiles} ${images}`,
+      `connect-src 'self' ${tiles} ${images}`,
+      `font-src 'self' ${tiles}`,
+      "worker-src 'self' blob:",
+    ].join('; ')
+    const person = { 'user-agent': firefox }
+    for (const path of [
+      '/',
+      '/trips/x',
+      '/join/ABC-DEFG',
+      '/join/ABC-DEFGHJKM',
+      '/assets/app-abc.js',
+      '/assets/worker-abc.mjs',
+      '/REVISION',
+    ]) {
+      const res = await get(path, person)
+      // A header sent twice would read "a, b".
+      assert.equal(res.headers.get('content-security-policy'), policy, path)
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff', path)
+      assert.equal(
+        res.headers.get('referrer-policy'),
+        'strict-origin-when-cross-origin',
+        path,
+      )
+    }
+    for (const [path, headers] of [
+      ['/api/health', person],
+      ['/api/trips/t1/events', person],
+      ['/join/ABC-DEFGHJKM', { 'user-agent': 'Discordbot/2.0' }],
+    ]) {
+      const res = await get(path, headers)
+      assert.equal(await res.text(), 'STUB', path)
+      assert.equal(res.headers.get('content-security-policy'), null, path)
+      assert.equal(res.headers.get('x-content-type-options'), null, path)
+    }
+    newRequests()
   },
 )

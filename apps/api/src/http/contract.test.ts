@@ -5,6 +5,7 @@ import {
   adminMetricsSchema,
   adminOpsSchema,
   adminStatsSchema,
+  adminStorageBackendSchema,
   adminStorageSchema,
   adminTripDetailSchema,
   adminTripListSchema,
@@ -55,6 +56,8 @@ import {
   tripListSchema,
   tripSchema,
   adminUserSchema,
+  tripUpdateListSchema,
+  tripUpdateSchema,
 } from '@tripboard/shared'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { LightMyRequestResponse } from 'fastify'
@@ -64,6 +67,7 @@ import type { z } from 'zod'
 import { liveNoticeSchema } from '../activity/record.js'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { createTestStorage } from '../images/test-storage.js'
 
@@ -100,6 +104,7 @@ const contract: Entry[] = [
   { route: 'POST /trips', reply: s(tripSchema) },
   { route: 'GET /trips/:id', reply: s(tripSchema) },
   { route: 'PATCH /trips/:id', reply: s(tripSchema) },
+  { route: 'POST /trips/:id/shift', reply: s(tripSchema) },
   { route: 'DELETE /trips/:id', reply: 'empty' },
   { route: 'GET /trips/:id/members', reply: s(memberListSchema) },
   { route: 'PATCH /trips/:id/members/:userId', reply: s(memberSchema) },
@@ -130,6 +135,8 @@ const contract: Entry[] = [
   { route: 'GET /spots/:id', reply: s(spotDetailSchema) },
   { route: 'PATCH /spots/:id', reply: s(spotSchema) },
   { route: 'DELETE /spots/:id', reply: 'empty' },
+  { route: 'PUT /spots/:id/vote', reply: 'empty' },
+  { route: 'DELETE /spots/:id/vote', reply: 'empty' },
   { route: 'GET /spots/:id/comments', reply: s(commentListSchema) },
   { route: 'POST /spots/:id/comments', reply: s(commentSchema) },
   { route: 'PATCH /comments/:id', reply: s(commentSchema) },
@@ -137,6 +144,8 @@ const contract: Entry[] = [
   { route: 'PUT /spots/:id/comments/read', reply: 'empty' },
   { route: 'GET /trips/:id/news', reply: s(newsSchema) },
   { route: 'POST /trips/:id/news/read', reply: 'empty' },
+  { route: 'GET /trips/:id/updates', reply: s(tripUpdateListSchema) },
+  { route: 'POST /trips/:id/updates', reply: s(tripUpdateSchema) },
   { route: 'GET /trips/:id/events', reply: 'stream' },
   { route: 'GET /trips/:id/plan', reply: s(planListSchema) },
   { route: 'POST /trips/:id/plan', reply: s(planEntrySchema) },
@@ -155,6 +164,8 @@ const contract: Entry[] = [
   { route: 'GET /spots/:id/images', reply: s(imageListSchema) },
   { route: 'GET /images/:id', reply: s(imageSchema) },
   { route: 'GET /images/:id/file', reply: 'file' },
+  { route: 'GET /images/:id/zoom', reply: 'file' },
+  { route: 'GET /images/:id/original', reply: 'file' },
   { route: 'POST /spots/:id/images', reply: s(imageSchema) },
   { route: 'POST /trips/:id/photos', reply: s(photoSchema) },
   { route: 'GET /trips/:id/photos', reply: s(photoListSchema) },
@@ -178,6 +189,7 @@ const contract: Entry[] = [
   { route: 'GET /admin/activity', reply: s(activityListSchema) },
   { route: 'GET /admin/activity/export', reply: 'file' },
   { route: 'GET /admin/storage', reply: s(adminStorageSchema) },
+  { route: 'GET /admin/storage/backend', reply: s(adminStorageBackendSchema) },
   { route: 'GET /admin/users', reply: s(adminUserListSchema) },
   { route: 'GET /admin/users/:id', reply: s(adminUserDetailSchema) },
   { route: 'PATCH /admin/users/:id/quota', reply: s(adminUserSchema) },
@@ -281,7 +293,7 @@ describe('contract table', () => {
         DISCORD_CLIENT_SECRET: 'secret',
         AUTH_SECRET: 'a'.repeat(32),
         S3_ENDPOINT: 'http://127.0.0.1:9000',
-        S3_BUCKET: 'tripboard-test',
+        S3_BUCKET: testBucket('tripboard-test'),
         S3_ACCESS_KEY: 'key',
         S3_SECRET_KEY: 'secret',
       },
@@ -374,7 +386,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
       ADMIN_DISCORD_IDS: '100000000000005301',
     })
     app = await buildApp(db.pool, {
@@ -444,6 +456,9 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     await ok('GET /trips/:id', 'GET', `/trips/${tripId}`, owner)
     await ok('PATCH /trips/:id', 'PATCH', `/trips/${tripId}`, owner, {
       name: 'Japan again',
+    })
+    await ok('POST /trips/:id/shift', 'POST', `/trips/${tripId}/shift`, owner, {
+      days: 7,
     })
 
     // Invites and members
@@ -623,7 +638,23 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       { spotId: importedId },
       201,
     )
+    await ok(
+      'PUT /spots/:id/vote',
+      'PUT',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /spots/:id', 'GET', `/spots/${spotId}`, owner)
+    await ok(
+      'DELETE /spots/:id/vote',
+      'DELETE',
+      `/spots/${spotId}/vote`,
+      owner,
+      undefined,
+      204,
+    )
     await ok('GET /trips/:id/plan', 'GET', `/trips/${tripId}/plan`, owner)
     await ok('PATCH /plan/:id', 'PATCH', `/plan/${entryId}`, owner, {
       title: 'Temples and markets',
@@ -658,7 +689,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       'POST',
       `/spots/${spotId}/comments`,
       planner,
-      { body: 'Worth it' },
+      { body: 'Worth it @u100000000000005302' },
       201,
     )
     await ok(
@@ -673,10 +704,19 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
       `/comments/${comment.id}`,
       planner,
       {
-        body: 'Worth it, really',
+        body: 'Worth it, really @u100000000000005302',
       },
     )
     await ok('GET /trips/:id/news', 'GET', `/trips/${tripId}/news`, owner)
+    await ok(
+      'POST /trips/:id/updates',
+      'POST',
+      `/trips/${tripId}/updates`,
+      planner,
+      { body: 'Booked @u100000000000005302' },
+      201,
+    )
+    await ok('GET /trips/:id/updates', 'GET', `/trips/${tripId}/updates`, owner)
     await ok(
       'PUT /spots/:id/comments/read',
       'PUT',
@@ -705,6 +745,36 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     expect(file.statusCode, file.body).toBe(200)
     expect(file.headers['content-type']).toMatch(/^image\//)
     checked.add('GET /images/:id/file')
+    // Step 67: only a large original has a zoom file.
+    const large = await sharp({
+      create: {
+        width: 2100,
+        height: 100,
+        channels: 3,
+        background: { r: 1, g: 2, b: 3 },
+      },
+    })
+      .jpeg()
+      .toBuffer()
+    const kept = await upload(
+      `/spots/${spotId}/images`,
+      owner,
+      { compress: 'false' },
+      large,
+    )
+    checkJson('POST /spots/:id/images', 201, kept)
+    for (const [route, url] of [
+      [
+        'GET /images/:id/zoom',
+        String(kept.json().zoom.url).replace(/^\/api/, ''),
+      ],
+      ['GET /images/:id/original', `/images/${kept.json().id}/original`],
+    ] as const) {
+      const sent = await call('GET', url, owner)
+      expect(sent.statusCode, sent.body).toBe(200)
+      expect(sent.headers['content-type']).toBe('image/jpeg')
+      checked.add(route)
+    }
     const photo = await upload(`/trips/${tripId}/photos`, owner, {
       lat: '35.0394',
       lng: '135.7292',
@@ -872,6 +942,12 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     expect(csv.headers['content-type']).toMatch(/^text\/csv/)
     checked.add('GET /admin/activity/export')
     await ok('GET /admin/storage', 'GET', '/admin/storage', admin)
+    await ok(
+      'GET /admin/storage/backend',
+      'GET',
+      '/admin/storage/backend',
+      admin,
+    )
     await ok('GET /admin/users', 'GET', '/admin/users', admin)
     await ok('GET /admin/users/:id', 'GET', `/admin/users/${owner.id}`, admin)
     await ok(
@@ -1157,6 +1233,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
     url: string,
     who: Session,
     fields: Record<string, string>,
+    file: Buffer = png,
   ): Promise<LightMyRequestResponse> {
     const boundary = '----tripboard'
     const text = Object.entries(fields)
@@ -1177,7 +1254,7 @@ describe('every JSON reply equals its schema (R-53-07)', () => {
         origin: WEB_ORIGIN,
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
-      payload: Buffer.concat([head, png, tail]),
+      payload: Buffer.concat([head, file, tail]),
     })
   }
 

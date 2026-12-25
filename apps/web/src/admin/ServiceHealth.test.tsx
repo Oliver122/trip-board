@@ -22,7 +22,20 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 function ops(): AdminOps {
   return {
     startedAt: ago(2 * hour),
-    days: [{ day: '2026-11-12', apiStarts: 2, http5xx: 1, http429: 0 }],
+    waitingDeletions: { count: 0, oldestAt: null },
+    days: [
+      {
+        day: '2026-11-12',
+        apiStarts: 2,
+        http5xx: 1,
+        http429: 0,
+        imageReads: 0,
+        imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
+      },
+    ],
     jobs: [
       {
         job: 'sessions',
@@ -122,6 +135,67 @@ describe('ServiceHealth', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Run now' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not run the job.',
+    )
+  })
+
+  it('T-60-14 draws the three DM counters of the shown days', async () => {
+    const data = ops()
+    data.days[0] = {
+      ...data.days[0]!,
+      discordDmSent: 7,
+      discordDmRefused: 2,
+      discordDmFailed: 1,
+    }
+    vi.mocked(client.getOps).mockResolvedValue(data)
+    render(<ServiceHealth range="30d" />)
+    const chart = await screen.findByTestId('chart-dm')
+    expect(chart).toHaveTextContent('Discord DMs per day')
+    expect(chart.querySelectorAll('polyline')).toHaveLength(3)
+    fireEvent.click(within(chart).getByRole('button'))
+    for (const name of ['Sent', 'Refused', 'Failed']) {
+      expect(
+        within(chart).getByRole('columnheader', { name }),
+      ).toBeInTheDocument()
+    }
+    expect(
+      within(chart)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ).toEqual(['7', '2', '1'])
+  })
+
+  it('T-78-04 shows the waiting deletions and marks one older than 24 hours', async () => {
+    vi.mocked(client.getOps).mockResolvedValue(ops())
+    render(<ServiceHealth range="30d" />)
+    const none = await screen.findByTestId('ops-deletions')
+    expect(none).toHaveTextContent(/^Photo files waiting for deletion: 0$/)
+    expect(none).toHaveAttribute('data-problem', 'false')
+    cleanup()
+    vi.mocked(client.getOps).mockResolvedValue({
+      ...ops(),
+      waitingDeletions: { count: 3, oldestAt: ago(23 * hour) },
+    })
+    render(<ServiceHealth range="30d" />)
+    const some = await screen.findByTestId('ops-deletions')
+    expect(some).toHaveTextContent('Oldest queued: 23 hours ago')
+    expect(some).toHaveAttribute('data-problem', 'false')
+    cleanup()
+    vi.mocked(client.getOps).mockResolvedValue({
+      ...ops(),
+      waitingDeletions: { count: 3, oldestAt: ago(25 * hour) },
+    })
+    render(<ServiceHealth range="30d" />)
+    const old = await screen.findByTestId('ops-deletions')
+    expect(old).toHaveAttribute('data-problem', 'true')
+    expect(old).toHaveTextContent('Problem: older than 24 hours')
+  })
+
+  it('T-60-14 says so when there were no DMs', async () => {
+    vi.mocked(client.getOps).mockResolvedValue(ops())
+    render(<ServiceHealth range="30d" />)
+    expect(await screen.findByTestId('chart-dm')).toHaveTextContent(
+      'No Discord DMs in this period.',
     )
   })
 })

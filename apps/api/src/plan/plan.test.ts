@@ -1,4 +1,4 @@
-import { outsideVisitMessage } from '@tripboard/shared'
+import { outsideVisitMessage, type PlanEntryUpdate } from '@tripboard/shared'
 import type { LightMyRequestResponse } from 'fastify'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -415,6 +415,183 @@ describe('plan', () => {
     expect(events.rows).toEqual([
       { action: 'plan.update', plan: 'Tokyo 12–16 Apr' },
     ])
+  })
+
+  it('T-81-03 moves dated visits with the entry only with moveVisits', async () => {
+    const owner = await login('100000000000001052')
+    const tripId = await createTrip(owner.cookie)
+    const spotId = await createSpot(owner.cookie, tripId, tokyo)
+    const bucket = await entryId(
+      postEntry(owner.cookie, tripId, {
+        type: 'bucket',
+        title: 'Tokyo',
+        startDate: '2026-04-12',
+        endDate: '2026-04-16',
+      }),
+    )
+    for (const visit of [
+      { visitDate: '2026-04-13', visitTime: '09:30' },
+      { visitDate: '2026-04-16' },
+      {},
+    ]) {
+      const link = await postLink(owner.cookie, bucket, { spotId, ...visit })
+      expect(link.statusCode).toBe(201)
+    }
+    const move = async (payload: object) => {
+      const response = await patchEntry(owner.cookie, bucket, payload)
+      expect(response.statusCode).toBe(200)
+      const entry = response.json() as PlanEntryUpdate
+      return {
+        cleared: entry.clearedVisitDates,
+        visits: entry.spots.map((visit) => [visit.visitDate, visit.visitTime]),
+      }
+    }
+
+    const invalid = await patchEntry(owner.cookie, bucket, {
+      startDate: '2026-04-13',
+      moveVisits: 'yes',
+    })
+    expect(invalid.statusCode).toBe(400)
+    expect(invalid.json().fields).toEqual({ moveVisits: 'invalid' })
+
+    expect(
+      await move({
+        startDate: '2026-04-19',
+        endDate: '2026-04-23',
+        moveVisits: true,
+      }),
+    ).toEqual({
+      cleared: 0,
+      visits: [
+        ['2026-04-20', '09:30'],
+        ['2026-04-23', null],
+        [null, null],
+      ],
+    })
+    // One day earlier and shorter: the last visit would be on the 22nd.
+    expect(
+      await move({
+        startDate: '2026-04-18',
+        endDate: '2026-04-20',
+        moveVisits: true,
+      }),
+    ).toEqual({
+      cleared: 1,
+      visits: [
+        ['2026-04-19', '09:30'],
+        [null, null],
+        [null, null],
+      ],
+    })
+    expect(
+      await move({ startDate: '2026-04-25', endDate: '2026-04-29' }),
+    ).toEqual({
+      cleared: 1,
+      visits: [
+        [null, null],
+        [null, null],
+        [null, null],
+      ],
+    })
+
+    const single = await entryId(
+      postEntry(owner.cookie, tripId, {
+        type: 'single',
+        title: 'Dinner',
+        date: '2026-04-14',
+      }),
+    )
+    await postLink(owner.cookie, single, {
+      spotId,
+      visitDate: '2026-04-14',
+      visitTime: '19:00',
+    })
+    const moved = await patchEntry(owner.cookie, single, {
+      date: '2026-04-21',
+      moveVisits: true,
+    })
+    expect(moved.json()).toMatchObject({
+      startDate: '2026-04-21',
+      clearedVisitDates: 0,
+      spots: [{ visitDate: '2026-04-21', visitTime: '19:00' }],
+    })
+  })
+
+  it('T-64-06 stores, patches and validates the entry colour', async () => {
+    const owner = await login('100000000000064001')
+    const visitor = await login('100000000000064002')
+    const tripId = await createTrip(owner.cookie)
+    await addMember(tripId, visitor.user.id, 'visitor')
+    const base = {
+      type: 'single',
+      title: 'Nara',
+      date: '2026-04-20',
+    }
+
+    const coloured = await postEntry(owner.cookie, tripId, {
+      ...base,
+      color: 3,
+    })
+    expect(coloured.statusCode).toBe(201)
+    expect(coloured.json().color).toBe(3)
+    const plain = await postEntry(owner.cookie, tripId, {
+      ...base,
+      title: 'Kyoto',
+    })
+    expect(plain.statusCode).toBe(201)
+    expect(plain.json().color).toBeNull()
+
+    const colorsOf = async () => {
+      const listed = await getPlan(owner.cookie, tripId)
+      return Object.fromEntries(
+        (
+          listed.json().entries as { title: string; color: number | null }[]
+        ).map((entry) => [entry.title, entry.color]),
+      )
+    }
+    expect(await colorsOf()).toEqual({ Nara: 3, Kyoto: null })
+
+    const id = plain.json().id as string
+    const recolored = await patchEntry(owner.cookie, id, { color: 5 })
+    expect(recolored.statusCode).toBe(200)
+    expect(recolored.json()).toMatchObject({
+      color: 5,
+      title: 'Kyoto',
+      startDate: '2026-04-20',
+    })
+    const events = await db.pool.query<{ plan: string }>(
+      `SELECT metadata->>'plan' AS plan FROM activity_events
+       WHERE action = 'plan.update' AND entity_id = $1`,
+      [id],
+    )
+    expect(events.rows).toEqual([{ plan: 'Kyoto' }])
+
+    const renamed = await patchEntry(owner.cookie, id, { title: 'Kyoto 2' })
+    expect(renamed.statusCode).toBe(200)
+    expect(renamed.json().color).toBe(5)
+
+    const cleared = await patchEntry(owner.cookie, id, { color: null })
+    expect(cleared.statusCode).toBe(200)
+    expect(cleared.json().color).toBeNull()
+    expect(await colorsOf()).toEqual({ Nara: 3, 'Kyoto 2': null })
+
+    for (const color of [0, 9, 1.5, 'red']) {
+      const created = await postEntry(owner.cookie, tripId, { ...base, color })
+      expect(created.statusCode).toBe(400)
+      expect(created.json().fields.color).toBe('invalid')
+      const patched = await patchEntry(owner.cookie, id, { color })
+      expect(patched.statusCode).toBe(400)
+      expect(patched.json().fields.color).toBe('invalid')
+    }
+    expect(await colorsOf()).toEqual({ Nara: 3, 'Kyoto 2': null })
+
+    expect(
+      (await postEntry(visitor.cookie, tripId, { ...base, color: 2 }))
+        .statusCode,
+    ).toBe(403)
+    expect(
+      (await patchEntry(visitor.cookie, id, { color: 2 })).statusCode,
+    ).toBe(403)
   })
 
   it('T-10-07 leaves spots in place when an entry is deleted', async () => {

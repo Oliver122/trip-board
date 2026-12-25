@@ -6,6 +6,12 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(defaultApiPort),
   // R-50-01: 0.0.0.0 inside the api container, so web reaches it as api:4080.
   API_HOST: z.string().min(1).default('127.0.0.1'),
+  // R-55-05: proxies in front of the api whose X-Forwarded-For is believed.
+  TRUST_PROXY_HOPS: z
+    .string()
+    .trim()
+    .default('0')
+    .transform((value) => Number(value)),
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
@@ -17,6 +23,12 @@ const envSchema = z.object({
   DISCORD_API_ORIGIN: z.string().url().default('https://discord.com'),
   ADMIN_DISCORD_IDS: z.string().default(''),
   DEV_LOGIN: z.enum(['0', '1']).default('0'),
+  // R-60-11: the Trip Board bot's token for DMs; unset means nothing is sent.
+  DISCORD_BOT_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
   ADMIN_DISCORD_WEBHOOK_URL: z
     .union([z.string().url(), z.literal('')])
     .default(''),
@@ -58,6 +70,13 @@ const productionSettings = [
 ] as const
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
+  // R-55-05: checked first so the message names this variable, not DATABASE_URL.
+  const hops = env.TRUST_PROXY_HOPS
+  if (hops !== undefined && !/^\d{1,3}$/.test(hops.trim())) {
+    throw new Error(
+      `TRUST_PROXY_HOPS must be a whole number of 0 or more (got "${hops}").`,
+    )
+  }
   const result = envSchema.safeParse(env)
   if (!result.success) {
     const missing = result.error.issues
@@ -78,6 +97,16 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     if (result.data.NODE_ENV === 'production' || !loopbackHosts.has(host)) {
       throw new Error(
         'DEV_LOGIN=1 is refused when NODE_ENV is production or WEB_ORIGIN is not a loopback host (127.0.0.1, localhost, or [::1]).',
+      )
+    }
+  }
+
+  // R-60-11: tests may only send DMs to a fake Discord on this machine.
+  if (result.data.NODE_ENV === 'test' && result.data.DISCORD_BOT_TOKEN) {
+    const host = new URL(result.data.DISCORD_API_ORIGIN).hostname
+    if (!loopbackHosts.has(host)) {
+      throw new Error(
+        'DISCORD_BOT_TOKEN is refused with NODE_ENV=test unless DISCORD_API_ORIGIN is a loopback host (a fake Discord).',
       )
     }
   }

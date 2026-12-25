@@ -50,7 +50,11 @@ CREATE TABLE users (
   updated_at     timestamptz NOT NULL DEFAULT now(),
   last_login_at  timestamptz,
   last_seen_at   timestamptz, -- updated at most every 5 min by the API
-  max_file_bytes bigint      CHECK (max_file_bytes BETWEEN 1048576 AND 52428800)  -- largest image file override, 1-50 MiB (step 43)
+  max_file_bytes bigint      CHECK (max_file_bytes BETWEEN 1048576 AND 52428800),  -- largest image file override, 1-50 MiB (step 43)
+  -- Discord DM opt-ins (step 60), both off until the user turns them on.
+  notify_messages boolean    NOT NULL DEFAULT false,
+  notify_mentions boolean    NOT NULL DEFAULT false,
+  compress_photos boolean    NOT NULL DEFAULT true  -- uploads keep only the 2048 px file (step 67)
 );
 
 CREATE INDEX users_created_at_idx   ON users (created_at);
@@ -119,7 +123,7 @@ CREATE TRIGGER trips_updated_at BEFORE UPDATE ON trips
 CREATE TABLE trip_invites (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   trip_id     uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  code        text        NOT NULL UNIQUE CHECK (code ~ '^[A-Z0-9]{3}-[A-Z0-9]{4}$'),
+  code        text        NOT NULL UNIQUE CHECK (code ~ '^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$'),
   role        trip_role   NOT NULL DEFAULT 'visitor' CHECK (role IN ('planner', 'visitor')),
   created_by  uuid        REFERENCES users(id) ON DELETE SET NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
@@ -354,6 +358,7 @@ CREATE TABLE plan_entries (
   created_by  uuid            REFERENCES users(id) ON DELETE SET NULL,
   created_at  timestamptz     NOT NULL DEFAULT now(),
   updated_at  timestamptz     NOT NULL DEFAULT now(),
+  color       smallint        CONSTRAINT plan_entries_color_check CHECK (color IS NULL OR color BETWEEN 1 AND 8),
   UNIQUE (trip_id, id),
   CHECK (
     (type = 'single' AND (end_date IS NULL OR end_date = start_date)) OR
@@ -451,6 +456,25 @@ CREATE TABLE images (
   taken_at     timestamp,
   place_source text        CHECK (place_source IN ('exif', 'manual')),
   caption      text        CHECK (char_length(caption) <= 500),
+  -- Step 67: the kept original, the full-size JPEG for zooming, and web photos.
+  original_key   text,
+  original_bytes integer   CHECK (original_bytes > 0),
+  original_mime  text      CHECK (original_mime IN ('image/jpeg', 'image/png', 'image/webp', 'image/heic')),
+  zoom_key       text,
+  zoom_bytes     integer   CHECK (zoom_bytes > 0),
+  full_width     integer   CHECK (full_width > 0),
+  full_height    integer   CHECK (full_height > 0),
+  from_web       boolean   NOT NULL DEFAULT false,
+  total_bytes    bigint    GENERATED ALWAYS AS
+    (bytes::bigint + COALESCE(original_bytes, 0) + COALESCE(zoom_bytes, 0)) STORED,
+  CONSTRAINT images_original_check
+    CHECK (num_nulls(original_key, original_bytes, original_mime) IN (0, 3)),
+  CONSTRAINT images_zoom_check
+    CHECK (num_nulls(zoom_key, zoom_bytes, full_width, full_height) IN (0, 4)),
+  CONSTRAINT images_from_web_files_check
+    CHECK (NOT from_web OR (original_key IS NULL AND zoom_key IS NULL)),
+  CONSTRAINT images_from_web_spot_check
+    CHECK (NOT from_web OR spot_id IS NOT NULL),
   CONSTRAINT images_point_check CHECK ((lat IS NULL) = (lng IS NULL)),
   CONSTRAINT images_trip_id_fkey
     FOREIGN KEY (trip_id) REFERENCES trips (id) ON DELETE CASCADE,
@@ -472,13 +496,17 @@ CREATE TABLE blob_deletions (
   storage_key  text        NOT NULL,
   enqueued_at  timestamptz NOT NULL DEFAULT now(),
   attempts     integer     NOT NULL DEFAULT 0,
-  last_error   text
+  last_error   text,
+  next_try_at  timestamptz NOT NULL DEFAULT now()  -- later after each failure (step 78)
 );
 
 CREATE FUNCTION enqueue_blob_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO blob_deletions (storage_key) VALUES (OLD.storage_key);
+  INSERT INTO blob_deletions (storage_key)
+  SELECT key
+    FROM unnest(ARRAY[OLD.storage_key, OLD.original_key, OLD.zoom_key]) AS key
+   WHERE key IS NOT NULL;
   RETURN OLD;
 END $$;
 
@@ -486,12 +514,12 @@ CREATE TRIGGER images_enqueue_blob_deletion
   AFTER DELETE ON images
   FOR EACH ROW EXECUTE FUNCTION enqueue_blob_deletion();
 
--- Photos without their own point (gallery uploads) go with their spot, and
--- their blobs are queued above (step 47).
+-- Photos without their own point (gallery uploads) and web photos go with their
+-- spot, and their blobs are queued above (steps 47 and 67).
 CREATE FUNCTION delete_pointless_spot_images() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  DELETE FROM images WHERE spot_id = OLD.id AND lat IS NULL;
+  DELETE FROM images WHERE spot_id = OLD.id AND (lat IS NULL OR from_web);
   RETURN OLD;
 END $$;
 
@@ -527,7 +555,7 @@ CREATE INDEX commons_cache_created_at_idx ON commons_cache (created_at);
 CREATE TABLE app_settings (
   id                    boolean     PRIMARY KEY DEFAULT true CHECK (id),
   default_max_images    integer     NOT NULL DEFAULT 100       CHECK (default_max_images >= 0),
-  default_max_bytes     bigint      NOT NULL DEFAULT 209715200 CHECK (default_max_bytes >= 0),  -- 200 MiB
+  default_max_bytes     bigint      NOT NULL DEFAULT 2147483648 CHECK (default_max_bytes >= 0),  -- 2 GiB
   db_capacity_bytes     bigint      NOT NULL DEFAULT 1073741824 CHECK (db_capacity_bytes > 0),  -- 1 GiB, set to the real plan size
   blob_capacity_bytes   bigint      NOT NULL DEFAULT 10737418240 CHECK (blob_capacity_bytes > 0), -- 10 GiB
   capacity_warn_pct     integer     NOT NULL DEFAULT 80 CHECK (capacity_warn_pct BETWEEN 1 AND 100),
@@ -536,7 +564,7 @@ CREATE TABLE app_settings (
   updated_by            uuid        REFERENCES users(id) ON DELETE SET NULL,
   updated_at            timestamptz NOT NULL DEFAULT now(),
   default_max_kinds     integer     NOT NULL DEFAULT 12 CHECK (default_max_kinds BETWEEN 1 AND 64),
-  default_max_file_bytes bigint     NOT NULL DEFAULT 10485760 CHECK (default_max_file_bytes BETWEEN 1048576 AND 52428800)  -- 10 MiB per file (step 43)
+  default_max_file_bytes bigint     NOT NULL DEFAULT 26214400 CHECK (default_max_file_bytes BETWEEN 1048576 AND 52428800)  -- 25 MiB per file (steps 43, 67)
 );
 INSERT INTO app_settings DEFAULT VALUES;
 
@@ -562,12 +590,19 @@ CREATE TABLE webhook_notices (
 );
 
 -- Service health (step 45): per-day API starts and 5xx / 429 counts (UTC day),
--- flushed from memory every 60 s; and the last run of each housekeeping job.
+-- photos sent with their bytes (step 59) and Discord DMs (step 60), flushed from memory every 60 s;
+-- and the last run of each housekeeping job.
 CREATE TABLE ops_counters (
   day        date    PRIMARY KEY,
   http_5xx   integer NOT NULL DEFAULT 0 CHECK (http_5xx >= 0),
   http_429   integer NOT NULL DEFAULT 0 CHECK (http_429 >= 0),
-  api_starts integer NOT NULL DEFAULT 0 CHECK (api_starts >= 0)
+  api_starts integer NOT NULL DEFAULT 0 CHECK (api_starts >= 0),
+  image_reads        bigint NOT NULL DEFAULT 0 CHECK (image_reads >= 0),
+  image_bytes_served bigint NOT NULL DEFAULT 0 CHECK (image_bytes_served >= 0),
+  -- Discord DMs by outcome (step 60).
+  discord_dm_sent    integer NOT NULL DEFAULT 0 CHECK (discord_dm_sent >= 0),
+  discord_dm_refused integer NOT NULL DEFAULT 0 CHECK (discord_dm_refused >= 0),
+  discord_dm_failed  integer NOT NULL DEFAULT 0 CHECK (discord_dm_failed >= 0)
 );
 
 CREATE TABLE job_runs (
@@ -664,7 +699,7 @@ LANGUAGE sql AS $$
     (SELECT count(*) FROM spots),
     (SELECT count(*) FROM plan_entries),
     (SELECT count(*) FROM images),
-    (SELECT COALESCE(sum(bytes), 0) FROM images),
+    (SELECT COALESCE(sum(total_bytes), 0) FROM images),
     pg_database_size(current_database()),
     (SELECT count(*) FROM activity_events WHERE created_at >= d AND created_at < d + 1)
   ON CONFLICT (day) DO UPDATE SET
@@ -734,7 +769,7 @@ SELECT
 FROM users u
 CROSS JOIN app_settings s
 LEFT JOIN (
-  SELECT uploaded_by, count(*)::int AS used_images, sum(bytes) AS used_bytes
+  SELECT uploaded_by, count(*)::int AS used_images, sum(total_bytes) AS used_bytes
   FROM images GROUP BY uploaded_by
 ) i ON i.uploaded_by = u.id;
 
@@ -780,7 +815,7 @@ SELECT
   (SELECT count(*) FROM spots s WHERE s.trip_id = t.id)::int                           AS spots,
   (SELECT count(*) FROM plan_entries p WHERE p.trip_id = t.id)::int                    AS plan_entries,
   (SELECT count(*) FROM images i WHERE i.trip_id = t.id)::int                          AS images,
-  (SELECT COALESCE(sum(i.bytes), 0) FROM images i WHERE i.trip_id = t.id)::bigint      AS image_bytes,
+  (SELECT COALESCE(sum(i.total_bytes), 0) FROM images i WHERE i.trip_id = t.id)::bigint      AS image_bytes,
   (SELECT max(e.created_at) FROM activity_events e WHERE e.trip_id = t.id)             AS last_activity_at
 FROM trips t;
 
@@ -801,11 +836,11 @@ CREATE VIEW admin_storage_summary AS
 SELECT
   pg_database_size(current_database())                         AS db_bytes,
   s.db_capacity_bytes,
-  (SELECT COALESCE(sum(bytes), 0) FROM images)::bigint         AS blob_bytes,
+  (SELECT COALESCE(sum(total_bytes), 0) FROM images)::bigint         AS blob_bytes,
   s.blob_capacity_bytes,
   s.capacity_warn_pct,
   round(100.0 * pg_database_size(current_database()) / s.db_capacity_bytes, 1) AS db_used_pct,
-  round(100.0 * (SELECT COALESCE(sum(bytes), 0) FROM images) / s.blob_capacity_bytes, 1) AS blob_used_pct
+  round(100.0 * (SELECT COALESCE(sum(total_bytes), 0) FROM images) / s.blob_capacity_bytes, 1) AS blob_used_pct
 FROM app_settings s;
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -836,5 +871,48 @@ CREATE TABLE spot_comment_reads (
   PRIMARY KEY (user_id, spot_id),
   FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE
 );
+
+-- Votes (step 83): one row per member who wants to visit a spot. It goes away
+-- with the spot and with the membership, so only current members count.
+CREATE TABLE spot_votes (
+  trip_id    uuid        NOT NULL,
+  spot_id    uuid        NOT NULL,
+  user_id    uuid        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (spot_id, user_id),
+  FOREIGN KEY (trip_id, spot_id) REFERENCES spots (trip_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (trip_id, user_id) REFERENCES trip_members (trip_id, user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX spot_votes_member_idx ON spot_votes (trip_id, user_id);
+
+-- Trip updates (step 60): a short message to the whole trip, shown in the
+-- News panel. @username mentions are matched when the update is read.
+CREATE TABLE trip_updates (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  trip_id    uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  author_id  uuid        REFERENCES users(id) ON DELETE SET NULL,
+  body       text        NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 1000),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX trip_updates_trip_time_idx ON trip_updates (trip_id, created_at DESC, id);
+CREATE INDEX trip_updates_author_time_idx ON trip_updates (author_id, trip_id, created_at);
+
+-- Last Messages DM per user and thread (step 60), for the 10-minute guard.
+-- thread_key is 'spot:<spot id>' or 'updates:<trip id>'; the row goes with
+-- the user, the spot or the trip. No reply exposes it.
+CREATE TABLE notification_sends (
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  thread_key text        NOT NULL CHECK (thread_key ~ '^(spot|updates):[0-9a-f-]{36}$'),
+  trip_id    uuid        NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  spot_id    uuid        REFERENCES spots(id) ON DELETE CASCADE,
+  sent_at    timestamptz NOT NULL,
+  PRIMARY KEY (user_id, thread_key),
+  CHECK ((spot_id IS NULL) = (thread_key LIKE 'updates:%'))
+);
+
+CREATE INDEX notification_sends_trip_idx ON notification_sends (trip_id);
+CREATE INDEX notification_sends_spot_idx ON notification_sends (spot_id);
 
 COMMIT;

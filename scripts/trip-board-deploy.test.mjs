@@ -1,4 +1,4 @@
-// Tests of deploy/trip-board-deploy with stub docker and sudo programs on PATH (R-50-08).
+// Tests of deploy/trip-board-deploy with stub docker and sudo programs on PATH (R-50-08, R-69-01).
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -41,8 +41,17 @@ case "$1" in
       ls) cat "$STUB_IMAGES" ;;
       rm) [ "$STUB_FAIL" = imagerm ] && exit 1 ;;
     esac ;;
+  volume) [ "$STUB_FAIL" = volumes ] && exit 1; echo other_volume; cat "$STUB_DIR/volumes" 2>/dev/null ;;
   compose)
     case " $* " in
+      *" ps "*) [ "$STUB_FAIL" = stopped ] || echo pgcontainer ;;
+      *" pg_dump "*)
+        [ "$STUB_FAIL" = dumpempty ] && exit 0
+        echo "a dump"
+        [ "$STUB_FAIL" = dump ] && { echo "disk full" >&2; exit 1; } ;;
+      *" pg_restore "*)
+        cat > "$STUB_DIR/listed"
+        [ "$STUB_FAIL" = dumpunreadable ] && { echo "not an archive" >&2; exit 1; } ;;
       *" run "*) [ "$STUB_FAIL" = migrate ] && { echo "migration broke" >&2; exit 1; } ;;
       *" up "*) [ "$STUB_FAIL" = up ] && exit 1 ;;
     esac ;;
@@ -325,6 +334,27 @@ test('T-50-07 a .env with a key or a line outside the contract is refused', () =
   assert.equal(run({ input: goodTar(quoted) }).status, 0)
 })
 
+test('T-79-03 a missing API_DB_PASSWORD is named and nothing is pulled or installed', () => {
+  seedInstalled()
+  const before = snapshot()
+  const yaml = `${compose}# \${API_DB_PASSWORD:?API_DB_PASSWORD is not set}\n`
+  const label = createHash('sha256').update(yaml).digest('hex')
+  for (const extra of ['', "API_DB_PASSWORD=''", 'API_DB_PASSWORD=']) {
+    const r = run({ input: goodTar(envFile(extra), yaml), label })
+    assert.notEqual(r.status, 0, extra)
+    assert.match(text(r), /API_DB_PASSWORD is missing/)
+    assert.equal(snapshot(), before, extra)
+  }
+  assert.deepEqual(
+    calls().filter((l) => l.startsWith('docker')),
+    [],
+  )
+  // A commit from before step 79 does not use the key and still deploys.
+  assert.equal(run().status, 0)
+  const set = goodTar(envFile("API_DB_PASSWORD='api'"), yaml)
+  assert.equal(run({ input: set, label }).status, 0)
+})
+
 test('T-50-07 empty stdin keeps the installed files and still deploys the SHA', () => {
   mkdirSync(dir)
   writeFileSync(join(dir, 'compose.yaml'), compose)
@@ -381,7 +411,9 @@ test('T-50-07 the sixth deploy prunes the oldest SHA only and keeps tags like ma
     readFileSync(join(state, 'deployed'), 'utf8'),
     shas.slice(1).join('\n') + '\n',
   )
-  assert.ok(!calls().some((l) => /system prune|volume|\bprune\b/.test(l)))
+  assert.ok(
+    !calls().some((l) => /system prune|volume (rm|prune)|\bprune\b/.test(l)),
+  )
   // Re-deploying an old SHA moves it to the end instead of repeating it.
   run({ args: [shas[3]] })
   assert.equal(
@@ -422,13 +454,118 @@ test('T-50-07 the .env that write-deploy-env.sh writes passes the key check', ()
       DISCORD_CLIENT_SECRET: 'it\'s $x \\ "q" #h',
       AUTH_SECRET: 'a b ${HOME} $$',
       POSTGRES_PASSWORD: 'pg-secret',
+      API_DB_PASSWORD: 'api-secret',
       MINIO_ROOT_PASSWORD: 'minio-secret',
       GHCR_READ_TOKEN: token,
       ADMIN_DISCORD_IDS: '1,2',
+      // T-60-14
+      DISCORD_BOT_TOKEN: 'bot.token-value_1',
     },
   })
   assert.equal(made.status, 0, made.stderr)
   const r = run({ input: goodTar(readFileSync(out, 'utf8')) })
   assert.equal(r.status, 0, text(r))
   assert.equal(readFileSync(join(work, 'login-stdin'), 'utf8'), token)
+})
+
+const oldSha = '0'.repeat(40)
+const dumpsDir = () => join(state, 'dumps')
+const dumps = () =>
+  existsSync(dumpsDir()) ? readdirSync(dumpsDir()).sort() : []
+/** A server that already runs a commit and has the database volume. */
+function seedDatabase() {
+  seedInstalled()
+  writeFileSync(join(work, 'volumes'), 'trip-board_tripboard-postgres\n')
+}
+
+test('T-69-01 a deploy dumps the database between verify and migrate', () => {
+  seedDatabase()
+  const r = run()
+  assert.equal(r.status, 0, text(r))
+  const log = calls()
+  const at = [
+    /^docker image inspect /,
+    /exec -T postgres pg_dump -U tripboard -Fc tripboard$/,
+    /exec -T postgres pg_restore --list$/,
+    / run --rm migrate$/,
+    / up -d --remove-orphans$/,
+  ].map((re) => log.findIndex((l) => re.test(l)))
+  assert.ok(
+    at.every((i) => i >= 0),
+    log.join('\n'),
+  )
+  assert.deepEqual(
+    at,
+    [...at].sort((a, b) => a - b),
+    'in order',
+  )
+  assert.ok(
+    !log.some((l) => /--wait/.test(l)),
+    'a running Postgres is left alone',
+  )
+  const [name, ...rest] = dumps()
+  assert.deepEqual(rest, [])
+  assert.match(name, /^\d{8}T\d{6}Z-0{40}\.dump$/)
+  const file = join(dumpsDir(), name)
+  assert.equal(readFileSync(file, 'utf8'), 'a dump\n')
+  assert.equal(readFileSync(join(work, 'listed'), 'utf8'), 'a dump\n')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.equal(statSync(dumpsDir()).mode & 0o777, 0o700)
+})
+
+test('T-69-01 a failing, empty or unreadable dump stops before migrate and changes nothing', () => {
+  seedDatabase()
+  const before = snapshot()
+  for (const fail of ['volumes', 'dump', 'dumpempty', 'dumpunreadable']) {
+    rmSync(join(work, 'calls'), { force: true })
+    const r = run({ env: { STUB_FAIL: fail } })
+    assert.notEqual(r.status, 0, fail)
+    assert.match(text(r), /step 'dump' failed/, fail)
+    assert.ok(!calls().some((l) => / (run|up) /.test(l)), `${fail}: no migrate`)
+    assert.equal(snapshot(), before, fail)
+    assert.deepEqual(dumps(), [], `${fail}: no half dump stays`)
+  }
+})
+
+test('T-69-01 a new server has nothing to dump and goes on', () => {
+  const r = run()
+  assert.equal(r.status, 0, text(r))
+  assert.match(text(r), /nothing to dump/)
+  assert.ok(!calls().some((l) => /pg_dump/.test(l)))
+  assert.ok(calls().some((l) => /run --rm migrate$/.test(l)))
+  assert.deepEqual(dumps(), [])
+})
+
+test('T-69-01 a stopped Postgres is started for the dump, an unknown commit is "none"', () => {
+  seedDatabase()
+  rmSync(join(dir, 'IMAGE_TAG'))
+  const r = run({ env: { STUB_FAIL: 'stopped' } })
+  assert.equal(r.status, 0, text(r))
+  const log = calls()
+  const start = log.findIndex((l) => / up -d --wait postgres$/.test(l))
+  assert.ok(start >= 0 && start < log.findIndex((l) => /pg_dump/.test(l)))
+  assert.match(dumps()[0], /Z-none\.dump$/)
+})
+
+test('T-69-01 a sixth dump removes the oldest, only after the new version runs', () => {
+  seedDatabase()
+  mkdirSync(dumpsDir(), { recursive: true })
+  const old = [1, 2, 3, 4, 5].map((d) => `2026010${d}T000000Z-${oldSha}.dump`)
+  for (const name of old) writeFileSync(join(dumpsDir(), name), 'old')
+  writeFileSync(join(dumpsDir(), '.killed.dump.partial'), 'half')
+
+  for (const fail of ['migrate', 'up']) {
+    // Failed deploys may pile up dumps of their own; none of the old ones goes.
+    const r = run({ env: { STUB_FAIL: fail } })
+    assert.notEqual(r.status, 0, fail)
+    assert.deepEqual(dumps().slice(0, 5), old, fail)
+  }
+  for (const name of dumps().slice(5)) rmSync(join(dumpsDir(), name))
+
+  // Old images that cannot be removed do not keep old dumps.
+  images([sha(1)])
+  const r = run({ env: { STUB_FAIL: 'imagerm' } })
+  assert.equal(r.status, 0, text(r))
+  assert.equal(dumps().length, 5)
+  assert.deepEqual(dumps().slice(0, 4), old.slice(1))
 })

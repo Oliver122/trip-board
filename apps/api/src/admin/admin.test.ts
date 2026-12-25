@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { startFakeDiscord, type FakeDiscord } from '../auth/fake-discord.js'
 import { loginWithDiscord } from '../auth/login.js'
@@ -38,7 +39,7 @@ describe('admin users and quotas', () => {
       AUTH_SECRET: 'test-auth-secret-value',
       DISCORD_API_ORIGIN: fake.origin,
       ADMIN_DISCORD_IDS: ADMIN_DISCORD_ID,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
     })
     storage = createTestStorage(config, import.meta.url)
     png = await sharp({
@@ -73,7 +74,7 @@ describe('admin users and quotas', () => {
   beforeEach(async () => {
     now = new Date('2026-06-01T00:00:00.000Z')
     failCommit = false
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM quota_requests;
       DELETE FROM admin_audit_log;
       DELETE FROM plan_entry_spots;
@@ -335,6 +336,44 @@ describe('admin users and quotas', () => {
     expect(restored.statusCode).toBe(204)
     const back = await login('100000000000000166')
     expect(back.user.id).toBe(tom.user.id)
+  })
+
+  it('T-75-05 logs one user out of every session and leaves the others alone', async () => {
+    const admin = await adminCookie()
+    const laptop = await login('100000000000000751')
+    const phone = await login('100000000000000751')
+    const other = await login('100000000000000752')
+    expect(phone.user.id).toBe(laptop.user.id)
+    expect(phone.cookie).not.toBe(laptop.cookie)
+    const status = async (cookie: string) =>
+      (await app.inject({ method: 'GET', url: '/me', headers: { cookie } }))
+        .statusCode
+    expect(await status(laptop.cookie)).toBe(200)
+    expect(await status(phone.cookie)).toBe(200)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/admin/users/${laptop.user.id}/logout-all`,
+      headers: { cookie: admin.cookie, origin: WEB_ORIGIN },
+    })
+    expect(response.statusCode).toBe(204)
+
+    expect(await status(laptop.cookie)).toBe(401)
+    expect(await status(phone.cookie)).toBe(401)
+    expect(await status(other.cookie)).toBe(200)
+    expect(await status(admin.cookie)).toBe(200)
+    const audit = await db.pool.query(
+      'SELECT admin_id, action, target_user_id, before, after FROM admin_audit_log',
+    )
+    expect(audit.rows).toEqual([
+      {
+        admin_id: admin.user.id,
+        action: 'user.logout_all',
+        target_user_id: laptop.user.id,
+        before: { sessions: 2 },
+        after: { sessions: 0 },
+      },
+    ])
   })
 
   it('T-16-07 refuses a self-suspend and demoting the last admin', async () => {

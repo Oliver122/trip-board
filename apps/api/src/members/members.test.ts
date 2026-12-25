@@ -20,7 +20,7 @@ const japan = {
   },
 }
 
-const crockfordSuffix = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{4}$/
+const crockfordSuffix = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/
 
 describe('members', () => {
   let db: TestDatabase
@@ -82,6 +82,46 @@ describe('members', () => {
     `)
   })
 
+  it('T-63-08 new codes have 8 characters and a 4-character invite still works', async () => {
+    const owner = await login('100000000000006308')
+    const guest = await login('100000000000006309')
+    const tripId = await createTrip(owner.cookie)
+    const created = await postInvite(owner.cookie, tripId, {})
+    expect(created.json().code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{8}$/)
+
+    await db.pool.query(
+      `INSERT INTO trip_invites (trip_id, code, created_at, expires_at)
+       VALUES ($1, 'JAP-OLD4', $2, $3)`,
+      [tripId, now, new Date(now.getTime() + inviteTtlMs)],
+    )
+    const preview = await app.inject({ method: 'GET', url: '/join/JAP-OLD4' })
+    expect(preview.statusCode).toBe(200)
+    const joined = await app.inject({
+      method: 'POST',
+      url: '/join/JAP-OLD4',
+      headers: { cookie: guest.cookie, origin: WEB_ORIGIN },
+    })
+    expect(joined.statusCode).toBe(200)
+
+    for (const code of ['JAP-FIVE5', 'JAP-NINECHARS']) {
+      const bad = await app.inject({ method: 'GET', url: `/join/${code}` })
+      expect(bad.statusCode).toBe(400)
+    }
+  })
+
+  it('T-63-09 the database takes 4 or 8 characters after the dash, not 5', async () => {
+    const owner = await login('100000000000006310')
+    const tripId = await createTrip(owner.cookie)
+    const insert = (code: string) =>
+      db.pool.query(
+        'INSERT INTO trip_invites (trip_id, code) VALUES ($1, $2)',
+        [tripId, code],
+      )
+    await insert('JAP-ABCD')
+    await insert('JAP-ABCDEFGH')
+    await expect(insert('JAP-ABCDE')).rejects.toThrow('trip_invites_code_check')
+  })
+
   it('T-13-01 creates a visitor invite that expires in 7 days', async () => {
     const owner = await login('100000000000001301')
     const planner = await login('100000000000001302')
@@ -95,7 +135,7 @@ describe('members', () => {
     const invite = created.json()
     expect(invite.role).toBe('visitor')
     expect(invite).not.toHaveProperty('uses')
-    expect(invite.code).toMatch(/^JAP-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{4}$/)
+    expect(invite.code).toMatch(/^JAP-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/)
     expect(crockfordSuffix.test(invite.code.slice(4))).toBe(true)
     expect(new Date(invite.expiresAt).getTime()).toBe(
       now.getTime() + inviteTtlMs,
@@ -699,6 +739,16 @@ describe('members', () => {
             headers: writeHeaders(world.cookies[actor]),
           }),
       },
+      ...(['PUT', 'DELETE'] as const).map((method) => ({
+        name: `${method} /spots/:id/vote`,
+        expected: { owner: 204, planner: 204, visitor: 204, outsider: 404 },
+        run: (world: World, actor: Actor) =>
+          app.inject({
+            method,
+            url: `/spots/${world.spotId}/vote`,
+            headers: writeHeaders(world.cookies[actor]),
+          }),
+      })),
       {
         name: 'POST /trips/:id/plan',
         expected: { owner: 201, planner: 201, visitor: 403, outsider: 404 },

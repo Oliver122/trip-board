@@ -1,6 +1,12 @@
 import type { Trip } from '@tripboard/shared'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useMatch } from 'react-router'
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useSearchParams,
+} from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useTripUnread } from '../comments/useTripUnread'
 import { NewsButton, NewsPanel } from '../comments/News'
@@ -14,6 +20,7 @@ import {
   MemberAvatars,
   memberGroupLabel,
 } from '../trips/TripCard'
+import { PageBoundary } from './ErrorBoundary'
 import { Header } from './Header'
 import { MoreSheet } from './phone/MoreSheet'
 import { TabBar, type PhoneTab } from './phone/TabBar'
@@ -44,6 +51,18 @@ export function AppShell() {
     setMoreOpen(false)
     setNewsOpen(false)
   }, [tripId])
+
+  // R-60-07: `?news=1` (the link in a DM) opens News, then leaves the URL.
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const newsLinked = Boolean(tripId) && params.get('news') === '1'
+  useEffect(() => {
+    if (!newsLinked) return
+    setNewsOpen(true)
+    const next = new URLSearchParams(params)
+    next.delete('news')
+    setParams(next, { replace: true, state: location.state })
+  }, [newsLinked, location.state, params, setParams])
 
   // Leaving the phone layout closes what only the phone has.
   useEffect(() => {
@@ -176,7 +195,9 @@ export function AppShell() {
         <MembersDialog tripId={tripId} onClose={() => setMembersOpen(false)} />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col">
-        <Outlet />
+        <PageBoundary path={location.pathname}>
+          <Outlet />
+        </PageBoundary>
       </div>
       {phone && tripId ? (
         <>
@@ -214,10 +235,11 @@ export function AppShell() {
               }}
             />
           ) : null}
-          {newsOpen ? (
-            <NewsPanel tripId={tripId} onClose={() => setNewsOpen(false)} />
-          ) : null}
         </>
+      ) : null}
+      {/* From the phone's More sheet, or from a `?news=1` link at any width. */}
+      {tripId && newsOpen ? (
+        <NewsPanel tripId={tripId} onClose={() => setNewsOpen(false)} />
       ) : null}
     </div>
   )

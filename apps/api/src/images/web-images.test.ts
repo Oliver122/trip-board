@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
+import { testBucket } from './test-bucket.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { plainText, licenseAllowed } from './commons.js'
 import { type ObjectStorage } from './storage.js'
@@ -95,7 +96,7 @@ describe('web photos', () => {
         const chunk = Buffer.alloc(64 * 1024, 1)
         let sent = 0
         const pump = () => {
-          while (sent < 11 * 1024 * 1024 && !res.destroyed) {
+          while (sent < 26 * 1024 * 1024 && !res.destroyed) {
             sent += chunk.length
             if (!res.write(chunk)) return void res.once('drain', pump)
           }
@@ -123,7 +124,7 @@ describe('web photos', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN,
-      S3_BUCKET: 'tripboard-test',
+      S3_BUCKET: testBucket('tripboard-test'),
     })
     storage = createTestStorage(config, import.meta.url)
 
@@ -298,11 +299,14 @@ describe('web photos', () => {
     const pdf = await fromUrl(owner, spotId, url('/doc.pdf'))
     expect(pdf.statusCode).toBe(415)
 
+    // 25 MiB must arrive before the size stops it, also on a busy machine.
+    web.timeoutMs = 10_000
     const big = await fromUrl(owner, spotId, url('/big'))
+    web.timeoutMs = 500
     expect(big.statusCode).toBe(413)
     expect(big.json()).toEqual({
       error: 'too_large',
-      maxFileBytes: 10 * 1024 * 1024,
+      maxFileBytes: 25 * 1024 * 1024,
     })
     await waitFor(() => bigClosed)
 

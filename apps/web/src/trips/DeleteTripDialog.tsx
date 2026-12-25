@@ -61,7 +61,7 @@ export function DeleteTripDialog({
         onUnauthorized()
         return
       }
-      setError(t('trips.errors.save'))
+      setError(t('trips.errors.delete'))
       setSaving(false)
     }
   }

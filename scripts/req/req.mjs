@@ -18,7 +18,7 @@ const root = path.resolve(
 const model = loadModel(root)
 
 if (args.includes('--check')) {
-  const problems = await runCheck(model)
+  const problems = runCheck(model)
   if (problems.length) {
     for (const p of problems) console.error(p)
     console.error(
@@ -31,7 +31,7 @@ if (args.includes('--check')) {
     )
   }
 } else {
-  const text = await buildIndex(model)
+  const text = buildIndex(model)
   fs.writeFileSync(path.join(root, 'requirements/INDEX.md'), text)
   console.log(
     `wrote requirements/INDEX.md (${model.steps.length} steps, ${model.rules.length} core rules)`,

@@ -1,19 +1,19 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ConfirmProvider } from './components/ui/confirm'
 import { AppShell } from './components/AppShell'
-import { AccountPage } from './pages/AccountPage'
-import { BoardPage } from './pages/BoardPage'
-import { HomePage } from './pages/HomePage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { SchedulePage } from './pages/SchedulePage'
+import {
+  BoardPage,
+  PageFilePreloader,
+  SchedulePage,
+  TripSettingsPage,
+} from './pages/page-files'
 import { TripLayout } from './pages/TripLayout'
-import { TripSettingsPage } from './pages/TripSettingsPage'
 import { TripsPage } from './pages/TripsPage'
 import { DevLoginProvider } from './dev-login'
-import { SharePage } from './share/SharePage'
 import { RequireAuth } from './RequireAuth'
 import { ListFollowsMapProvider } from './list-follows-map'
 import { SessionProvider } from './session'
@@ -53,9 +53,15 @@ const UserPage = lazy(() =>
 const UsersPage = lazy(() =>
   import('./admin/UsersPage').then((m) => ({ default: m.UsersPage })),
 )
-// A page of its own that most visits never open.
+// Pages of their own that most visits never open.
 const PhotobookPage = lazy(() =>
   import('./pages/PhotobookPage').then((m) => ({ default: m.PhotobookPage })),
+)
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })),
+)
+const SharePage = lazy(() =>
+  import('./share/SharePage').then((m) => ({ default: m.SharePage })),
 )
 
 export function App() {
@@ -64,11 +70,15 @@ export function App() {
       <ListFollowsMapProvider>
         <BrowserRouter>
           <SessionProvider>
+            <PageFilePreloader />
             <DevLoginProvider>
               <ConfirmProvider>
                 <Routes>
                   <Route element={<AppShell />}>
-                    <Route path="/" element={<HomePage />} />
+                    <Route
+                      path="/"
+                      element={<Navigate to="/trips" replace />}
+                    />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/join/:code" element={<JoinPage />} />
                     <Route
@@ -103,7 +113,9 @@ export function App() {
                       path="/share"
                       element={
                         <RequireAuth>
-                          <SharePage />
+                          <Suspense fallback={null}>
+                            <SharePage />
+                          </Suspense>
                         </RequireAuth>
                       }
                     />
@@ -111,7 +123,9 @@ export function App() {
                       path="/account"
                       element={
                         <RequireAuth>
-                          <AccountPage />
+                          <Suspense fallback={null}>
+                            <AccountPage />
+                          </Suspense>
                         </RequireAuth>
                       }
                     />

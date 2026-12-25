@@ -5,7 +5,7 @@ PostgreSQL 16. The reference DDL is [`schema.sql`](./schema.sql); [`checks.sql`]
 ```bash
 createdb tripboard_check
 psql -v ON_ERROR_STOP=1 -d tripboard_check -f schema.sql -f checks.sql
-# prints 94 lines "NOTICE:  ok   …", exits 0 (expectedCheckCount in apps/api/src/db/checks.ts)
+# prints 97 lines "NOTICE:  ok   …", exits 0 (expectedCheckCount in apps/api/src/db/checks.ts)
 ```
 
 `schema.sql` is the reference for the finished database; `pnpm db:check` migrates a scratch database and runs the checks. The migrations in `apps/api/drizzle` are plain SQL that `pnpm db:migrate` applies in file order (see §9). The Drizzle schema in `apps/api/src/db/schema.ts` describes the same tables for typed queries. Triggers and views are in the SQL migrations, since Drizzle does not model them.
@@ -49,6 +49,7 @@ erDiagram
         app_locale locale "en | de"
         app_role app_role "user | admin"
         int max_images "override, null = default"
+        bool compress_photos
         bigint max_bytes "override, null = default"
         bigint max_file_bytes "override, null = default"
         timestamptz suspended_at
@@ -153,6 +154,15 @@ erDiagram
         int bytes
         int width
         int height
+        text original_key "kept original"
+        int original_bytes
+        text original_mime
+        text zoom_key "full-size JPEG"
+        int zoom_bytes
+        int full_width
+        int full_height
+        bool from_web
+        bigint total_bytes "generated"
         float lat "photobook point"
         float lng
         timestamp taken_at "no zone"
@@ -247,9 +257,11 @@ All tables also have `created_at` (and `updated_at` where rows are edited), main
 ### users
 One row per Discord account. `discord_id` is the stable identity; `username`, `display_name` and `avatar_url` are refreshed on every login.
 - `app_role`: `admin` grants access to the admin area. Admins listed in the `ADMIN_DISCORD_IDS` env var are promoted on login, so the first admin never needs a manual SQL step.
-- `max_images` / `max_bytes` / `max_file_bytes` are **overrides**. `NULL` means the platform default from `app_settings` (100 images / 200 MiB / 10 MiB per file). Admins extend a user's storage by setting an override. `max_file_bytes` is the largest image file the user may upload or add from the web (`CHECK BETWEEN 1048576 AND 52428800`, 1–50 MiB, step 43).
+- `max_images` / `max_bytes` / `max_file_bytes` are **overrides**. `NULL` means the platform default from `app_settings` (100 images / 2 GiB / 25 MiB per file, step 67). Admins extend a user's storage by setting an override. `max_file_bytes` is the largest image file the user may upload or add from the web (`CHECK BETWEEN 1048576 AND 52428800`, 1–50 MiB, step 43).
 - `suspended_at` / `suspended_reason`: a suspended user cannot log in; a trigger deletes their sessions immediately. Their content stays visible to trip members.
 - `last_seen_at`: updated by the API at most every 5 minutes per user, for “active users” without a write on every request.
+- `compress_photos` (step 67): `boolean NOT NULL DEFAULT true`. Uploads store only the 2048 px WebP unless the user switches it off.
+- **Discord notifications** (step 60): `notify_messages` and `notify_mentions`, both `boolean NOT NULL DEFAULT false`, so every user opts in.
 
 ### sessions
 `id` is the SHA-256 hex of the random token in the HTTP-only cookie, so a database leak does not expose usable sessions. Default lifetime: 30 days, sliding (extended when less than 15 days remain).
@@ -267,7 +279,7 @@ One row per Discord account. `discord_id` is the stable identity; `username`, `d
 - `invited_via` records which invite a member used (audit).
 
 ### trip_invites
-- `code` format `^[A-Z0-9]{3}-[A-Z0-9]{4}$`, e.g. `JPN-7K3Q`. The prefix comes from the trip name, the suffix is random (Crockford alphabet, no `0/O/1/I`).
+- `code` format `^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$`, e.g. `JPN-7K3Q9MPT` (4 characters are codes from before step 63). The prefix comes from the trip name, the suffix is random (Crockford alphabet, no `0/O/1/I`).
 - Default `role = visitor`; `owner` and `admin` are rejected.
 - `expires_at` defaults to and may not exceed `created_at + 7 days`.
 - One code = one new member. `used_at` and `used_by` (FK to `users`, `ON DELETE SET NULL`) are set in the same transaction as the membership row; `CHECK (used_by IS NULL OR used_at IS NOT NULL)` keeps a code used when its user is deleted. The old `uses` counter is gone.
@@ -302,6 +314,17 @@ Discussion thread per spot (step 24). Plain text, 1 to 2000 characters after tri
 ### spot_comment_reads
 One row per user and spot: `last_read_at`, the newest comment the user has seen. Unread = someone else's comment with `created_at` after `last_read_at` and after the member's `trip_members.joined_at`. Deleting the spot or the user removes the rows. Marking as read records **no** `activity_events` row and sends no live event, an intended exception to the rule that every write is recorded.
 
+### spot_votes
+Who wants to visit a spot (step 83): `trip_id`, `spot_id`, `user_id`, `created_at`, primary key `(spot_id, user_id)`, so a member has one vote per spot.
+- `(trip_id, spot_id)` references `spots`, `(trip_id, user_id)` references `trip_members`, both `ON DELETE CASCADE`: a vote goes away with the spot and when the member leaves or is removed.
+- A vote never writes the `spots` row, so `updated_at` stays and nobody's open edit runs into a conflict.
+
+### trip_updates
+Short messages to a whole trip (step 60): `id`, `trip_id` (`ON DELETE CASCADE`), `author_id` (`ON DELETE SET NULL`), `body` (1 to 1000 characters after trimming, `CHECK`) and `created_at`.
+
+### notification_sends
+When a user last got a *Messages* DM for a thread (step 60): primary key `(user_id, thread_key)`, where `thread_key` is `spot:<spot id>` or `updates:<trip id>`, plus `trip_id`, `spot_id` (null for updates) and `sent_at`. The API sends at most one such DM per row in 10 minutes. Mention DMs do not touch it, no reply exposes it, and it is deleted with the user, spot or trip (foreign keys).
+
 ### plan_entries
 | Type | Date rule | Time rule |
 | --- | --- | --- |
@@ -310,6 +333,8 @@ One row per user and spot: `last_read_at`, the newest comment the user has seen.
 
 `end_time` requires `start_time`.
 
+`color` (step 64) is a nullable `smallint`: null is the automatic colour (the day colours, and the value of every entry that existed before step 64), 1–8 is the number of a `--day-N` design token. `plan_entries_color_check` rejects anything else.
+
 ### plan_entry_spots
 - Many-to-many between plan entries and spots. The same spot may appear in several entries **and** more than once in one bucket (e.g. a restaurant on two days).
 - `trip_id` is denormalised; composite FKs to `plan_entries (trip_id, id)` and `spots (trip_id, id)` make cross-trip links impossible.
@@ -317,17 +342,19 @@ One row per user and spot: `last_read_at`, the newest comment the user has seen.
 - `visit_time` requires `visit_date`.
 
 ### images
-- Only processed WebP is stored (`mime = 'image/webp'`, max 2048 px each side). Originals are never kept.
-- `bytes` is the size **after** compression; it is what counts against the quota.
+- Every photo has a processed WebP (`mime = 'image/webp'`, max 2048 px each side) under `storage_key`; `bytes`, `width` and `height` describe that file.
+- **Original and zoom file (step 67).** A photo uploaded with compressing off also keeps the uploaded file byte for byte (`original_key`, `original_bytes`, `original_mime`: JPEG, PNG, WebP or HEIC). Its metadata, GPS included, is untouched, so only the uploader may download it. If its longest side is over 2048 px there is also a full-resolution upright JPEG without metadata (`zoom_key`, `zoom_bytes`, `full_width`, `full_height`). Each group is all null or all set (`images_original_check`, `images_zoom_check`).
+- `from_web` (step 67): added by URL, from Commons or as a `data:` image. Such a photo has no original and no zoom file (`images_from_web_files_check`), always belongs to a spot (`images_from_web_spot_check`) and is left out of the photobook. Older rows with `source_url`, `credit` or `license` were marked by the migration; one that had already lost its spot stayed `false`.
+- `total_bytes` (generated) is `bytes + original_bytes + zoom_bytes`; the quota, the admin storage numbers and `metrics_daily.image_bytes_total` use it. A photo counts as one image.
 - `uploaded_by` is the quota owner. If a user is deleted it becomes null (image stays on the trip).
-- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key` into `blob_deletions`.
+- Deleting an image row, directly or via a spot or trip cascade, inserts its `storage_key`, `original_key` and `zoom_key` into `blob_deletions`. A failed upload deletes the files it had stored.
 - `source_url` (≤ 2000), `credit` (≤ 300) and `license` (≤ 100) are null for uploaded files. A photo added from a URL stores the final URL after redirects in `source_url`; a Wikimedia Commons photo stores the file's description page there, the artist in `credit` and the license short name in `license` (step 34). The same description page is added at most once per spot by the API.
 - **Photobook (step 47).** `spot_id` is nullable: a photo can belong to the trip only (`images_trip_id_fkey` → `trips` `ON DELETE CASCADE`, so deleting a trip removes its photos and queues their blobs). `lat` / `lng` are the photo's own point (both null or both set, −90..90 / −180..180, `images_point_check`), `taken_at` is a `timestamp` **without** time zone: the camera's wall-clock time at the place, read as text (`to_char`) so it is never shifted. `place_source` is `exif` (point read in the browser) or `manual` (placed by hand), `caption` ≤ 500 characters. All are null for gallery uploads. The API links a photo with a point to the nearest spot of the trip within 150 m (`spot_id`), unless the client names a spot.
-- Deleting a spot: the trigger `spots_delete_pointless_images` deletes the spot's images with `lat IS NULL` (their blobs are queued as above); photos with their own point stay in the photobook and only lose the link (`ON DELETE SET NULL (spot_id)`).
-- Blob keys: `trips/<trip>/spots/<spot>/<uuid>.webp` for gallery uploads, `trips/<trip>/photos/<uuid>.webp` for photobook uploads.
+- Deleting a spot: the trigger `spots_delete_pointless_images` deletes the spot's images with `lat IS NULL` and its web photos (their blobs are queued as above); own photos with their own point stay in the photobook and only lose the link (`ON DELETE SET NULL (spot_id)`).
+- Blob keys: `trips/<trip>/spots/<spot>/<uuid>.webp` for gallery uploads, `trips/<trip>/photos/<uuid>.webp` for photobook uploads. Beside it: `<uuid>-original.<jpg|png|webp|heic>` and `<uuid>-zoom.jpg`.
 
 ### blob_deletions
-Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts` and store `last_error`. Retries with backoff, alert after 10 attempts.
+Work queue for the storage cleanup worker: delete object → delete row; on failure increment `attempts`, store `last_error` and move `next_try_at` (step 78) to 1, 2, 4, 8 … minutes later, at most 6 hours, without an end. Rows are taken once `next_try_at` has passed, in that order. The *Service health* panel shows how many files wait and the oldest; one older than 24 hours is marked as a problem and posted to the admin webhook once per UTC day.
 
 ### geocode_cache
 Cached Nominatim responses keyed by normalised query (`search:<locale>:<lowercased q>` or `reverse:<lat 4dp>,<lng 4dp>`). Entries expire after 30 days.
@@ -337,20 +364,20 @@ Cached Wikimedia Commons photo suggestions keyed by the point rounded to 4 decim
 
 ### app_settings
 Single row (`id = true`). Platform defaults and limits, editable in the admin area:
-- `default_max_images`, `default_max_bytes`: quota for users without an override.
-- `default_max_file_bytes` (default 10 MiB, `CHECK BETWEEN 1048576 AND 52428800`): the largest image file for users without a `max_file_bytes` override (step 43).
+- `default_max_images`, `default_max_bytes` (default 2 GiB): quota for users without an override.
+- `default_max_file_bytes` (default 25 MiB, `CHECK BETWEEN 1048576 AND 52428800`): the largest image file for users without a `max_file_bytes` override (step 43).
 - `db_capacity_bytes`, `blob_capacity_bytes`: the size of your database plan / storage bucket, entered by the admin. The app cannot resize the database itself; these values drive the usage bars and warnings.
 - `capacity_warn_pct`: warning threshold (default 80 %).
 - `default_max_kinds` (default 12, `CHECK BETWEEN 1 AND 64`): kinds per trip unless the trip has a `trips.max_kinds` override.
-- `uploads_enabled`, `signups_enabled`: kill switches. With uploads off, all uploads return 503. With signups off, unknown Discord accounts can't log in, except with a valid invite code.
+- `uploads_enabled`, `signups_enabled`: kill switches. With uploads off, all uploads return 503. With signups off, unknown Discord accounts can't log in, except with an invite code that is unused, not revoked and not expired.
 
 ### activity_events
 What users do (“who is doing what”). The API writes one row per change **in the same transaction** as the change. Action names are `<entity>.<verb>`:
 
 | Entity | Actions |
 | --- | --- |
-| `user` | `login`, `locale_update` |
-| `trip` | `create`, `update`, `delete`, `transfer` |
+| `user` | `login`, `locale_update`, `notifications_update`, `compress_photos_update` |
+| `trip` | `create`, `update`, `shift`, `delete`, `transfer` |
 | `member` | `join`, `role_update`, `remove`, `leave` |
 | `invite` | `create`, `revoke` |
 | `spot` | `create`, `update`, `delete`, `import` |
@@ -359,12 +386,14 @@ What users do (“who is doing what”). The API writes one row per change **in 
 | `export` | `download` |
 | `quota` | `request` |
 | `comment` | `create`, `update`, `delete` |
+| `vote` | `add`, `remove` |
+| `update` | `create` |
 | `kind` | `create`, `update`, `reorder`, `delete`, `limit_request` |
 
-For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
+`user.notifications_update` records `{kind: "messages" or "mentions", enabled}`, one event per changed switch; `user.compress_photos_update` records `{enabled}`, only when the value changes; `update.create` records `{trip}`, never the text. For `kind` events the metadata holds the kind's `name`; `kind.limit_request` instead records `count`, the number of kinds asked for (the event's `entity_id` is the request); `kind.delete` also records `movedTo` (the target kind's name) and `moved` (the number of spots moved). `image.upload` / `image.delete` of a photobook photo have `metadata.source = "photobook"` on upload and no `spot` when it has none; `image.update` records `fields` (the changed keys) and the linked `spot` title. `metadata` stores display names (trip name, spot title, file size) so history stays readable after deletion; `actor_id` / `trip_id` then become `NULL`. Retention: 180 days.
 
 ### admin_audit_log
-Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app.
+Every admin write (quota change, suspend, role change, settings change, request decision) with `before` / `after` JSON and an optional reason. Kept permanently; cannot be edited through the app. On the server the API's login `tripboard_api` may only add and read rows here, so a break-in through the API cannot erase them.
 
 ### quota_requests
 A user can ask for more images or bytes, with a message. At most one pending request per user. An admin approves (sets the user's override in the same transaction) or rejects, with an optional note. `decided_at` is set exactly when the status leaves `pending`.
@@ -380,13 +409,13 @@ A trip's owner or board admin asks the platform admin for a higher kind limit (s
 One row per day for the admin graphs: totals (users, trips, spots, plan entries, images, image bytes, database size) plus per-day numbers (new users, active users, events). Filled by `snapshot_daily_metrics(day)`, which is idempotent (upsert). Kept permanently; it's tiny. A job at 00:05 UTC snapshots yesterday. `pnpm db:metrics` fills any missing days from the earliest user or activity event through yesterday.
 
 ### ops_counters
-One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses). All three are non-negative integers defaulting to 0 (`CHECK`). The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
+One row per UTC day for the service-health graph (step 45): `api_starts` (incremented once each time the API boots), `http_5xx` and `http_429` (responses with those statuses), and `image_reads` and `image_bytes_served` (step 59: photos sent by `GET /images/:id/file`, `/zoom` and `/original` (step 67) and their bytes). Step 60 adds `discord_dm_sent`, `discord_dm_refused` (Discord code `50007` or `403`: the user cannot be messaged) and `discord_dm_failed` (any other error or timeout). All are non-negative and default to 0 (`CHECK`); the two photo columns are `bigint`, the others `integer`. The API counts in memory and adds the counts to the day's row (upsert) every 60 seconds and on shutdown. Writes are best-effort: a failed write is logged and never fails a request or the boot. A crash can lose up to a minute of counts.
 
 ### job_runs
 One row per housekeeping job (`sessions`, `invites`, `geocode`, `commons`, `activity`, `blobs`, `metrics`), holding only its last run: `last_started_at`, `last_finished_at`, `last_result` (`ok` or `error`, `CHECK`) and `last_error` (at most 1000 characters, `CHECK`). It is not a history. The timers and the admin "Run now" button upsert it when a run starts and when it ends; a failed write is logged and never fails the job.
 
 ### webhook_notices
-One row per capacity warning (`capacity:db`, `capacity:blob`) and the UTC day it was last posted. When `ADMIN_DISCORD_WEBHOOK_URL` is set, each warning is sent at most once that day.
+One row per warning (`capacity:db`, `capacity:blob`, and `blob_deletions` for photo files that wait more than 24 hours for deletion) and the UTC day it was last posted. When `ADMIN_DISCORD_WEBHOOK_URL` is set, each warning is sent at most once that day.
 
 ---
 
@@ -461,7 +490,7 @@ ORDER BY
 
 ```sql
 SELECT 1 FROM users WHERE id = $1 FOR UPDATE;
-SELECT used_images + 1 <= max_images AND used_bytes + $2 <= max_bytes AS allowed
+SELECT used_images + 1 <= max_images AND used_bytes + $2 <= max_bytes AS allowed  -- $2: all files of the photo
 FROM user_quota_usage WHERE user_id = $1;
 ```
 
@@ -494,6 +523,7 @@ UPDATE trip_invites SET used_at = now(), used_by = $2 WHERE code = $1;
 | `spots` GIN trigram on title+address+info | Search |
 | `plan_entries (trip_id, start_date, start_time)` | Schedule view |
 | `plan_entry_spots (plan_entry_id, sort_order)`, `(spot_id)` | Entry contents, auto *Planned* |
+| `spot_votes (spot_id, user_id)` primary key, `(trip_id, user_id)` | Vote counts, cleanup when a member leaves |
 | `images (spot_id, sort_order)`, `(uploaded_by)` | Panel gallery, quota |
 | `images (trip_id, taken_at)` | Photobook list by capture time |
 | `sessions (expires_at)`, `geocode_cache (created_at)`, `commons_cache (created_at)` | Cleanup jobs |
@@ -510,6 +540,8 @@ Expected size is small (hundreds of spots per trip), so B-tree lat/lng is enough
 
 Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on timers, and an admin can run any of them from the dashboard (`POST /admin/ops/jobs/:job/run`, same function). Every run is recorded in `job_runs` (last start, finish, result, message), and the dashboard flags a job that is overdue.
 
+The timers start again with every process, so one minute after a start each job that is due runs once, one after another (step 78): a job that never finished, whose last run failed, or whose last finish is older than its interval, and `metrics` when yesterday has no row in `metrics_daily`. If the database does not answer, this is tried again a minute later. A timer never starts a job that is still running. The API under test (`NODE_ENV=test`) skips the catch-up, because the browser tests read the seeded job rows.
+
 | Job | Schedule | Action |
 | --- | --- | --- |
 | `sessions` | hourly | `DELETE FROM sessions WHERE expires_at < now()` |
@@ -517,16 +549,18 @@ Seven jobs in `apps/api/src/housekeeping/jobs.ts`. The API process runs them on 
 | `geocode` | daily | delete `geocode_cache` entries older than 30 days |
 | `commons` | daily | delete `commons_cache` entries older than 7 days |
 | `activity` | daily | delete `activity_events` older than 180 days |
-| `blobs` | every minute | drain `blob_deletions` (see above) |
+| `blobs` | every minute | drain `blob_deletions` (see above), then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, at most one message per UTC day about a file that waits more than 24 hours |
 | `metrics` | daily at 00:05 UTC | `snapshot_daily_metrics` for yesterday, then, when `ADMIN_DISCORD_WEBHOOK_URL` is set, the capacity warnings to the webhook (at most one per resource and UTC day, kept in `webhook_notices`) |
 
-The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies.
+The admin banner for a full database or bucket is not a job: it reads `admin_storage_summary` on every admin page. `ops_counters` is not a job either: the API adds one row per UTC day for its starts, `5xx` and `429` replies and photos sent.
 
 ---
 
 ## 9. Migrations
 
 `apps/api/drizzle/`, applied in file order by `pnpm db:migrate` (and by the `migrate` container on every deploy). The first two were split from `schema.sql`; the rest add what each step needed. Changes after release are additive first (add column → backfill → enforce), never destructive in one step. CI runs all migrations on an empty Postgres 16, then `checks.sql`. Both must pass.
+
+After the migrations `migrate` gives the API's login its rights again when `API_DB_PASSWORD` is set (`apps/api/src/db/api-role.ts`), so a new table needs nothing extra. A new function that the API calls is added to the list in that file; trigger functions are not. The API tests use such a login: `db.pool` has the rights of the API, `db.owner` those of the owner.
 
 | File | What it does |
 | --- | --- |
@@ -540,3 +574,8 @@ The admin banner for a full database or bucket is not a job: it reads `admin_sto
 | `0007_file_size_limit.sql` | Per-file upload limit: `users.max_file_bytes`, `app_settings.default_max_file_bytes`, the quota view |
 | `0008_service_health.sql` | `ops_counters` and `job_runs` for the dashboard's service health |
 | `0009_photobook.sql` | Photobook: `images.spot_id` nullable, own point, `taken_at`, `place_source`, `caption`, the trip foreign key |
+| `0010_image_traffic.sql` | `ops_counters.image_reads` and `image_bytes_served` for the photo traffic chart |
+| `0011_discord_notifications.sql` | Discord notifications: `users.notify_messages` and `notify_mentions`, `trip_updates`, `notification_sends`, the three `ops_counters.discord_dm_*` counters |
+| `0014_original_photos.sql` | `original_*`, `zoom_*`, `full_*`, `from_web` and `total_bytes` on `images`; `users.compress_photos`; defaults of 25 MiB and 2 GiB; blob queue, spot deletion, views and metrics count every file |
+| `0015_blob_deletion_retries.sql` | `blob_deletions.next_try_at`: retries without an end; every queued row is due at once |
+| `0016_spot_votes.sql` | `spot_votes`: which members want to visit a spot |

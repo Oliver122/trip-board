@@ -1,25 +1,38 @@
 #!/usr/bin/env node
 // Integration watchdog (step 54): merges finished step and task pull requests
-// into main one after another. Needs no agent as long as nothing goes wrong;
+// into `dev` one after another. Needs no agent as long as nothing goes wrong;
 // for a conflict or a red CI run it starts a fresh Claude worker in its own
-// herdr tab and worktree and goes on with the next pull request meanwhile.
+// tab of the Herdr desktop app and worktree and goes on with the next pull
+// request meanwhile. Everything it tells the user is a notice in state.json,
+// which the integrator mod of the app shows.
+// When nothing is left to merge and the full run of `dev` is green, it offers
+// `dev` as a release candidate pull request to `main` (release.mjs). The user
+// merges that one, which deploys to production; this script never does.
 //
 //   pnpm req:integrate                -> all PRs of `pnpm req:queue`, forever
 //   pnpm req:integrate 54 '#61'       -> only these steps and PR numbers
-//
-// Every merge to main deploys to production.
-import { spawnSync } from 'node:child_process'
+//                                        (and no release candidates)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import {
+  AppError,
+  callerSpace,
+  endTerminal,
+  run as spawn,
+  startAgent,
+  terminals,
+} from './app.mjs'
+import {
+  MissingDev,
   checkState,
   isQueueArg,
   readQueue,
   resolveMechanical,
 } from './queue.mjs'
+import { Releases } from './release.mjs'
 
 const POLL_MS = 30_000
 const CI_LIMIT_MS = 90 * 60_000
@@ -33,54 +46,46 @@ const CHECKS = [
   ['pnpm', 'typecheck'],
   ['pnpm', 'deadcode'],
 ]
-const CLAUDE = [
-  ...['--model', 'claude-opus-5-5', '--effort', 'high'],
-  ...['--permission-mode', 'auto'],
-]
-
-function spawn(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
-  return {
-    ok: r.status === 0,
-    out: r.stdout ?? '',
-    err: r.stderr || r.error?.message || '',
-  }
-}
+const NOTICES = 20
+// Keys of notices already made, so one that fell off the list stays gone.
+const KEEP_KEYS = 200
 
 // Phases of a job (one per pull request):
 //   queued -> updating -> ci -> merged (then the job is dropped)
 //   conflict (waits for a free worker) -> solving -> queued
-//   asking: a person has to decide; the worker's tab stays open
+//   asking: a person has to decide; the worker's terminal stays open
 export class Integrator {
   constructor({
     repo,
     only = [],
-    workspace,
+    space,
     stateFile,
     exec = spawn,
     now = Date.now,
     log = console.log,
+    app = {}, // more options for startAgent: env, now, wait
   }) {
-    Object.assign(this, { repo, only, workspace, stateFile, exec, now, log })
+    Object.assign(this, { repo, only, space, stateFile, exec, now, log, app })
     this.jobs = new Map()
     this.held = []
     this.merged = []
     this.note = ''
+    let saved = {}
+    try {
+      saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+    } catch {
+      // The first start.
+    }
+    this.notices = saved.notices ?? []
+    this.noticeKeys = saved.noticeKeys ?? this.notices.map((n) => n.key)
+    this.noDevs = 0
+    this.release = new Releases(this, saved)
   }
 
   run(cmd, args, cwd = this.repo) {
     const r = this.exec(cmd, args, cwd)
     if (!r.ok) throw new Error(`${cmd} ${args.join(' ')}: ${r.err || r.out}`)
     return r.out.trim()
-  }
-
-  herdr(...args) {
-    const out = this.run('herdr', args)
-    return out ? JSON.parse(out).result : {}
   }
 
   save() {
@@ -92,7 +97,13 @@ export class Integrator {
       worker: job.worker ?? null,
     }))
     const { held, merged, note } = this
-    const text = JSON.stringify({ pid: process.pid, note, jobs, held, merged })
+    const { notices } = this
+    const noticeKeys = this.noticeKeys.slice(-KEEP_KEYS)
+    const state = { pid: process.pid, note, jobs, held, merged }
+    const text = JSON.stringify({
+      ...{ ...state, notices, noticeKeys },
+      ...this.release.snapshot(),
+    })
     fs.mkdirSync(path.dirname(this.stateFile), { recursive: true })
     fs.writeFileSync(`${this.stateFile}.tmp`, text)
     fs.renameSync(`${this.stateFile}.tmp`, this.stateFile)
@@ -105,18 +116,36 @@ export class Integrator {
     this.save()
   }
 
-  notify(title, body, sound = 'request') {
-    this.exec(
-      'herdr',
-      ['notification', 'show', title, '--body', body, '--sound', sound],
-      this.repo,
+  // Tells the user, once per key: the mod shows `notices` of state.json.
+  // A key names the event, so the same event is never told again, also after
+  // a restart or when its notice fell off the list.
+  notify(key, title, body, extra = {}) {
+    if (this.noticeKeys.includes(key)) return
+    this.noticeKeys.push(key)
+    const at = new Date(this.now()).toISOString()
+    this.notices = [{ key, title, body, at, ...extra }, ...this.notices].slice(
+      0,
+      NOTICES,
     )
+    this.log(`${title}: ${body}`)
   }
 
+  // The same question after it was answered is a new event: `asks` counts the
+  // times this job began to ask, and an answer by a push changes the tip. The
+  // count starts again after a restart, so the question itself is in the key.
   ask(job, reason) {
-    if (job.phase !== 'asking')
-      this.notify('Integration needs you', `#${job.pr} ${reason}`)
-    job.askedAt = this.tip(job)
+    const tip = this.tip(job)
+    if (job.phase !== 'asking') {
+      job.asks = (job.asks ?? 0) + 1
+      const extra = { pr: job.pr, ...(job.worker && { worker: job.worker }) }
+      this.notify(
+        `ask #${job.pr} ${tip} ${job.asks} ${reason}`,
+        'Integration needs you',
+        `#${job.pr} ${reason}`,
+        extra,
+      )
+    }
+    job.askedAt = tip
     this.set(job, 'asking', reason)
   }
 
@@ -145,9 +174,28 @@ export class Integrator {
 
   // One round: look at the workers, then move the one PR in the merge lane.
   tick() {
-    let { queue, held } = readQueue(this.only, (cmd, args) =>
-      this.run(cmd, args),
-    )
+    let queue, held
+    try {
+      ;({ queue, held } = readQueue(this.only, (cmd, args) =>
+        this.run(cmd, args),
+      ))
+    } catch (error) {
+      if (!(error instanceof MissingDev)) throw error
+      // Touch nothing; say it once and keep polling for the branch.
+      if (!this.noDev) {
+        this.log(error.message)
+        // A later stretch without dev is a new event.
+        this.notify(
+          `no dev ${++this.noDevs}`,
+          'Integration waits',
+          error.message,
+        )
+        this.save()
+      }
+      this.noDev = true
+      return
+    }
+    this.noDev = false
     this.held = held
     // GitHub may list a PR as open for a moment after its merge.
     const done = new Set(this.merged.map((m) => m.pr))
@@ -172,7 +220,7 @@ export class Integrator {
     for (const job of this.jobs.values())
       if (job.phase === 'solving' || job.phase === 'asking') this.watch(job)
 
-    // One PR at a time: main only takes branches that contain all of main, so
+    // One PR at a time: dev only takes branches that contain all of dev, so
     // a second CI run would be void as soon as the first PR is merged.
     const ready = () => {
       const jobs = [...this.jobs.values()]
@@ -185,10 +233,18 @@ export class Integrator {
     }
     const job = ready()
     if (job?.phase === 'queued') this.update(job)
-    if (job?.phase === 'ci') this.land(job)
+    const landed = job?.phase === 'ci' && this.land(job)
 
     for (const job of this.jobs.values())
       if (job.phase === 'conflict') this.startWorker(job)
+    this.save()
+
+    // After a merge origin/dev is old until the next fetch.
+    if (landed) return
+    this.release.step({
+      idle: [...this.jobs.values()].every((j) => j.phase === 'asking'),
+      offer: this.only.length === 0,
+    })
     this.save()
   }
 
@@ -202,7 +258,7 @@ export class Integrator {
     this.log(`#${job.pr} ${job.branch}: no longer in the queue`)
   }
 
-  // Brings the branch up to date with main in its own worktree and pushes it.
+  // Brings the branch up to date with dev in its own worktree and pushes it.
   update(job) {
     const dir = this.worktree(job)
     const git = (...args) => this.run('git', args, dir)
@@ -218,10 +274,10 @@ export class Integrator {
         git('checkout', '--detach', remote)
       else if (!this.merge(job, dir, remote)) return
     }
-    if (job.base !== 'main')
-      this.run('gh', ['pr', 'edit', String(job.pr), '--base', 'main'])
-    if (!this.isAncestor('origin/main', 'HEAD', dir))
-      if (!this.merge(job, dir, 'origin/main')) return
+    if (job.base !== 'dev')
+      this.run('gh', ['pr', 'edit', String(job.pr), '--base', 'dev'])
+    if (!this.isAncestor('origin/dev', 'HEAD', dir))
+      if (!this.merge(job, dir, 'origin/dev')) return
     if (git('rev-parse', 'HEAD') !== git('rev-parse', remote))
       git('push', 'origin', `HEAD:refs/heads/${job.branch}`)
     const sha = git('rev-parse', 'HEAD')
@@ -273,31 +329,25 @@ export class Integrator {
     return true
   }
 
-  // Merges the PR once the exact commit is green and production is healthy.
+  // Merges the PR once the exact commit, which contains all of dev, is green.
+  // The full run of dev and the deploy of main do not matter here.
+  // Returns true when it merged.
   land(job) {
-    const main = this.run('git', ['rev-parse', 'origin/main'])
-    if (this.tip(job) !== job.sha || !this.isAncestor(main, job.sha))
-      return this.set(job, 'queued', 'the branch or main moved')
+    const dev = this.run('git', ['rev-parse', 'origin/dev'])
+    if (this.tip(job) !== job.sha || !this.isAncestor(dev, job.sha)) {
+      this.set(job, 'queued', 'the branch or dev moved')
+      return false
+    }
     const ci = this.check(job.sha, 'ci-passed', job.after)
-    if (ci.state === 'red')
-      return this.solve(job, `CI is red on ${job.sha}: ${ci.url}`)
+    if (ci.state === 'red') {
+      this.solve(job, `CI is red on ${job.sha}: ${ci.url}`)
+      return false
+    }
     if (ci.state === 'pending') {
       if (this.now() - job.since > CI_LIMIT_MS)
         this.ask(job, 'ci-passed did not finish within 90 minutes')
-      return
+      return false
     }
-    const deploy = this.check(main, 'deploy')
-    if (deploy.state !== 'green') {
-      const note =
-        deploy.state === 'red'
-          ? `the last deploy failed, nothing is merged: ${deploy.url}`
-          : 'waiting for the last deploy'
-      if (deploy.state === 'red' && this.note !== note)
-        this.notify('Deploy failed', 'The integrator merges nothing more.')
-      this.note = deploy.state === 'red' ? note : ''
-      return this.set(job, 'ci', note)
-    }
-    this.note = ''
     this.run('gh', [
       ...['pr', 'merge', String(job.pr), '--merge'],
       ...['--match-head-commit', job.sha],
@@ -305,6 +355,7 @@ export class Integrator {
     this.merged.unshift({ pr: job.pr, branch: job.branch })
     this.set(job, 'merged')
     this.drop(job)
+    return true
   }
 
   solve(job, reason) {
@@ -315,8 +366,11 @@ export class Integrator {
     this.set(job, 'conflict', reason.split('\n')[0])
   }
 
+  // The live terminal with this name. A terminal whose Claude has quit has no
+  // status any more (hc drops it), so it counts as gone.
   agent(name) {
-    return this.herdr('agent', 'list').agents.find((a) => a.name === name)
+    const t = terminals(this.exec).find((x) => x.name === name)
+    return t?.status ? t : null
   }
 
   // A fresh Claude per problem, so no context piles up.
@@ -324,6 +378,12 @@ export class Integrator {
     const busy = [...this.jobs.values()].filter((j) => j.worker).length
     if (busy >= MAX_WORKERS) return
     const dir = this.worktree(job)
+    const name = `solve-${job.pr}`
+    // Its worker from before a restart still sits there: go on with it.
+    if (this.agent(name)?.cwd === dir) {
+      job.worker = name
+      return this.set(job, 'solving', job.note)
+    }
     const notes = path.join(dir, NOTES)
     fs.mkdirSync(notes, { recursive: true })
     fs.rmSync(path.join(notes, 'result'), { force: true })
@@ -331,37 +391,35 @@ export class Integrator {
       path.join(notes, 'brief.md'),
       `Pull request #${job.pr}, branch ${job.branch}\n\n${job.reason}\n`,
     )
-    const name = `solve-${job.pr}`
-    const { tab, root_pane: pane } = this.herdr(
-      ...['tab', 'create', '--workspace', this.workspace, '--cwd', dir],
-      ...['--label', `#${job.pr} ${job.branch}`, '--no-focus'],
-    )
-    job.worker = name
-    job.tab = tab.tab_id
-    const start = ['agent', 'start', name, '--kind', 'claude']
-    for (let i = 0; i < 10 && !this.agent(name); i++)
-      // A new shell needs a moment until its prompt is ready.
-      if (
-        !this.exec(
-          'herdr',
-          [...start, '--pane', pane.pane_id, '--', ...CLAUDE],
-          dir,
-        ).ok
-      )
-        this.exec('sleep', ['1'], dir)
-    if (!this.agent(name)) {
-      this.closeWorker(job)
-      return this.ask(job, 'the worker did not start')
+    const named = () => terminals(this.exec).some((t) => t.name === name)
+    try {
+      const taken = named()
+      try {
+        startAgent(
+          {
+            ...{ name, role: 'solver', dir, space: this.space },
+            ...{ brief: `/req-integrate ${job.pr}` },
+            ...{ label: `#${job.pr} ${job.branch}` },
+          },
+          { ...this.app, exec: this.exec },
+        )
+      } catch (error) {
+        // An agent that started but does not work keeps its terminal: the
+        // user can look at it. One that never started leaves none.
+        if (error instanceof AppError && !taken && named()) job.worker = name
+        throw error
+      }
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error
+      return this.ask(job, `the worker did not start: ${error.message}`)
     }
-    const prompt = `/req-integrate ${job.pr}`
-    if (!this.exec('herdr', ['agent', 'prompt', name, prompt], dir).ok)
-      return this.ask(job, `open the worker's tab and type ${prompt}`)
+    job.worker = name
     this.set(job, 'solving', job.note)
   }
 
   closeWorker(job) {
-    if (job.tab) this.exec('herdr', ['tab', 'close', job.tab], this.repo)
-    job.worker = job.tab = undefined
+    if (job.worker) endTerminal(job.worker, this.exec)
+    job.worker = undefined
   }
 
   // Reads the one-line result the worker leaves in its worktree.
@@ -398,9 +456,13 @@ export class Integrator {
       this.closeWorker(job)
       return this.ask(job, 'the worker ended without a result')
     }
-    if (agent.agent_status === 'blocked')
+    if (agent.status === 'blocked')
       return this.ask(job, 'the worker waits for an answer')
-    if (job.phase === 'asking') this.set(job, 'solving', 'continues')
+    if (agent.status === 'error')
+      return this.ask(job, 'the worker reports an error')
+    // A worker that started but never worked stays a question.
+    if (job.phase === 'asking' && agent.status === 'working')
+      this.set(job, 'solving', 'continues')
   }
 }
 
@@ -420,9 +482,19 @@ async function main(only) {
     console.error(`not a step number or #<pr>: ${bad.join(', ')}`)
     return 1
   }
-  const workspace = process.env.HERDR_WORKSPACE_ID
-  if (!workspace) {
-    console.error('run this in a herdr pane: workers open in its workspace')
+  // Workers open in the space of this terminal.
+  let space
+  try {
+    space = callerSpace()
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error
+    console.error(error.message)
+    return 1
+  }
+  if (!space) {
+    console.error(
+      'run this in a terminal of the Herdr desktop app: workers open in its space',
+    )
     return 1
   }
   const stateFile = path.join(
@@ -442,10 +514,12 @@ async function main(only) {
   const integrator = new Integrator({
     repo: path.dirname(common.out.trim()),
     only,
-    workspace,
+    space,
     stateFile,
   })
-  console.log('Watching for finished pull requests. Every merge deploys.')
+  console.log(
+    'Watching for finished pull requests. They go to dev; releasing is up to you.',
+  )
   for (;;) {
     try {
       integrator.tick()

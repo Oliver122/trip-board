@@ -13,7 +13,7 @@ export function invitePrefix(name: string): string {
 
 export function inviteSuffix(): string {
   let suffix = ''
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 8; index += 1) {
     suffix += crockford[randomInt(crockford.length)]
   }
   return suffix

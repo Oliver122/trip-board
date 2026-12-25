@@ -13,6 +13,7 @@ required=(
   DISCORD_CLIENT_SECRET
   AUTH_SECRET
   POSTGRES_PASSWORD
+  API_DB_PASSWORD
   MINIO_ROOT_PASSWORD
   GHCR_READ_TOKEN
 )
@@ -22,9 +23,12 @@ optional=(
   NOMINATIM_BASE_URL
   NOMINATIM_USER_AGENT
   COMMONS_BASE_URL
+  S3_ENDPOINT
   S3_BUCKET
   S3_REGION
   S3_ACCESS_KEY
+  S3_SECRET_KEY
+  DISCORD_BOT_TOKEN
 )
 
 server_only=0
@@ -78,9 +82,18 @@ for key in POSTGRES_PASSWORD MINIO_ROOT_PASSWORD; do
   fi
 done
 
-# POSTGRES_PASSWORD goes into DATABASE_URL, so it must be safe inside a URL.
-if [[ ! ${POSTGRES_PASSWORD} =~ ^[A-Za-z0-9._~-]+$ ]]; then
-  echo "POSTGRES_PASSWORD may only use A-Z a-z 0-9 . _ ~ - (it is part of a URL)." >&2
+# Both database passwords go into a DATABASE_URL, so they must be safe inside a URL.
+for key in POSTGRES_PASSWORD API_DB_PASSWORD; do
+  if [[ ! ${!key} =~ ^[A-Za-z0-9._~-]+$ ]]; then
+    echo "$key may only use A-Z a-z 0-9 . _ ~ - (it is part of a URL)." >&2
+    exit 1
+  fi
+done
+
+# R-79-01: the API knows its own password. The same one for the owner of the
+# database would give it every right again.
+if [[ $API_DB_PASSWORD == "$POSTGRES_PASSWORD" ]]; then
+  echo "API_DB_PASSWORD must differ from POSTGRES_PASSWORD." >&2
   exit 1
 fi
 

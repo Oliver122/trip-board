@@ -4,7 +4,7 @@ export const inviteRoles = ['planner', 'visitor'] as const
 export const inviteRoleSchema = z.enum(inviteRoles)
 export type InviteRole = z.infer<typeof inviteRoleSchema>
 
-export const inviteCodePattern = /^[A-Z0-9]{3}-[A-Z0-9]{4}$/
+export const inviteCodePattern = /^[A-Z0-9]{3}-(?:[A-Z0-9]{4}|[A-Z0-9]{8})$/
 
 export const createInviteSchema = z
   .object({
@@ -17,6 +17,8 @@ export type CreateInviteBody = z.infer<typeof createInviteSchema>
 export const memberSchema = z.object({
   userId: z.guid(),
   name: z.string(),
+  /** R-60-08: the Discord username, for the `@` mention list. */
+  username: z.string(),
   avatarUrl: z.string().nullable(),
   role: z.enum(['visitor', 'planner', 'admin', 'owner']),
 })

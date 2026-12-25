@@ -41,7 +41,7 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   })
 
   beforeEach(async () => {
-    await db.pool.query(`
+    await db.owner.query(`
       DELETE FROM ops_counters;
       DELETE FROM job_runs;
       DELETE FROM admin_audit_log;
@@ -70,8 +70,28 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
     expect(typeof body.startedAt).toBe('string')
     expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false)
     expect(body.days).toEqual([
-      { day: '2026-06-10', http5xx: 0, http429: 0, apiStarts: 1 },
-      { day: '2026-06-15', http5xx: 1, http429: 2, apiStarts: 3 },
+      {
+        day: '2026-06-10',
+        http5xx: 0,
+        http429: 0,
+        apiStarts: 1,
+        imageReads: 0,
+        imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
+      },
+      {
+        day: '2026-06-15',
+        http5xx: 1,
+        http429: 2,
+        apiStarts: 3,
+        imageReads: 0,
+        imageBytesServed: 0,
+        discordDmSent: 0,
+        discordDmRefused: 0,
+        discordDmFailed: 0,
+      },
     ])
     expect(body.jobs.map((job: { job: string }) => job.job)).toEqual(jobNames)
     for (const job of body.jobs) expect(job.intervalMs).toBeGreaterThan(0)
@@ -127,12 +147,14 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
   it('T-45-11 answers 200 with result error when the job fails', async () => {
     const admin = await login('100000000000000412')
     // The blobs task reads blob_deletions first, so a missing table rejects it.
-    await db.pool.query('ALTER TABLE blob_deletions RENAME TO blob_deletions_x')
+    await db.owner.query(
+      'ALTER TABLE blob_deletions RENAME TO blob_deletions_x',
+    )
     let response: LightMyRequestResponse
     try {
       response = await post('/admin/ops/jobs/blobs/run', admin.cookie)
     } finally {
-      await db.pool.query(
+      await db.owner.query(
         'ALTER TABLE blob_deletions_x RENAME TO blob_deletions',
       )
     }
@@ -151,6 +173,54 @@ describe.skipIf(!process.env.DATABASE_URL)('admin ops', () => {
       `SELECT 1 FROM admin_audit_log WHERE action = 'ops.job_run'`,
     )
     expect(audit.rowCount).toBe(1)
+  })
+
+  it('T-78-03 returns how many files wait for deletion and the oldest', async () => {
+    const admin = await login('100000000000000431')
+    const none = await get('/admin/ops', admin.cookie)
+    expect(none.json().waitingDeletions).toEqual({ count: 0, oldestAt: null })
+    await db.pool.query(`
+      INSERT INTO blob_deletions (storage_key, attempts, enqueued_at) VALUES
+        ('a', 12, '2026-06-13T09:00:00Z'),
+        ('b', 0, '2026-06-15T11:59:00Z')
+    `)
+    const some = await get('/admin/ops', admin.cookie)
+    expect(some.json().waitingDeletions).toEqual({
+      count: 2,
+      oldestAt: '2026-06-13T09:00:00.000Z',
+    })
+  })
+
+  it('T-59-07 carries photo reads and served bytes on each day', async () => {
+    await db.pool.query(`
+      INSERT INTO ops_counters (day, image_reads, image_bytes_served)
+      VALUES ('2026-06-15', 4, 5000000000)
+    `)
+    const admin = await login('100000000000000431')
+    const response = await get('/admin/ops?range=7d', admin.cookie)
+    expect(response.json().days).toEqual([
+      expect.objectContaining({
+        day: '2026-06-15',
+        imageReads: 4,
+        imageBytesServed: 5_000_000_000,
+      }),
+    ])
+  })
+
+  it('T-60-14 returns the three Discord DM counters of each day', async () => {
+    await db.pool.query(`
+      INSERT INTO ops_counters
+        (day, discord_dm_sent, discord_dm_refused, discord_dm_failed)
+      VALUES ('2026-06-15', 7, 2, 1)
+    `)
+    const admin = await login('100000000000000431')
+    const response = await get('/admin/ops?range=7d', admin.cookie)
+    expect(response.statusCode).toBe(200)
+    expect(response.json().days[0]).toMatchObject({
+      discordDmSent: 7,
+      discordDmRefused: 2,
+      discordDmFailed: 1,
+    })
   })
 
   it('G-3 guards both ops routes', async () => {

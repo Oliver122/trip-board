@@ -74,7 +74,7 @@ test('T-35-01 plan: branches, bases and task after steps', () => {
   assert.deepEqual(
     parts.map((p) => [p.kind, p.branch, p.base]),
     [
-      ['step', 'step-91-alpha-feature', 'main'],
+      ['step', 'step-91-alpha-feature', 'dev'],
       ['step', 'step-93-gamma-feature', 'step-91-alpha-feature'],
       ['task', 'task-fix-toast-spacing', 'step-93-gamma-feature'],
     ],
@@ -186,7 +186,7 @@ test('T-35-03 stack section lists parts, marks the current one and is stable', (
     a.out
       .trimEnd()
       .endsWith(
-        'Merge in order; after the PR below merges, this one retargets to `main`.',
+        'Merge in order; after the PR below merges, this one retargets to `dev`.',
       ),
   )
 })
@@ -199,7 +199,7 @@ test('T-35-03 renderStackSection fills every link when all PRs exist', () => {
       id: '91',
       title: 'A',
       branch: 'step-91-a',
-      base: 'main',
+      base: 'dev',
     },
     {
       n: 2,
@@ -213,4 +213,14 @@ test('T-35-03 renderStackSection fills every link when all PRs exist', () => {
   const text = renderStackSection(parts, 1, ['u1', 'u2'])
   assert.doesNotMatch(text, /not opened/)
   assert.match(text, /\(u2\)/)
+})
+
+test('T-65-10 req:stack gives the first part the base dev', () => {
+  const dir = fixtureDir()
+  const out = run(['91', '93'], { dir })
+  assert.equal(out.code, 0, out.err)
+  const { parts } = JSON.parse(out.out)
+  assert.equal(parts[0].base, 'dev')
+  assert.equal(parts[1].base, parts[0].branch)
+  assert.ok(parts.every((p) => p.base !== 'main'))
 })

@@ -2,7 +2,7 @@ import { defaultSpotListQuery } from '@tripboard/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image as ImageIcon, Map as MapIcon } from 'lucide-react'
-import { Outlet, useMatch, useParams, useSearchParams } from 'react-router'
+import { Outlet, useMatch, useParams } from 'react-router'
 import { usePhoneView } from '../components/phone/use-phone'
 import { ErrorState, LoadingState } from '../components/states'
 import { hoverClass } from '../components/ui/hover'
@@ -10,6 +10,7 @@ import { cn } from '../lib/utils'
 import { MapView } from '../map/MapView'
 import { mapLandColor } from '../map/style'
 import { viewportStorageKey, type ViewportScope } from '../map/viewport'
+import { usePhotoMap } from '../photobook/use-photo-map'
 import { useSession } from '../session'
 import { useDark } from '../theme'
 import { listSpots } from '../spots/client'
@@ -104,14 +105,13 @@ function TripWorkspace() {
   const dark = useDark()
   const { phone, view, setView } = usePhoneView()
   // Below 640 px one view shows at a time; the map stays mounted behind (R-38-02).
-  // The photobook opens as the book; `?view=map` shows the map (R-47-05).
-  const [params, setParams] = useSearchParams()
-  const photoMapShown =
-    photobook != null &&
-    (params.get('view') === 'map' || scene?.placing === true)
+  // The photobook opens as the book at every width, the map on demand (R-56-07).
+  const photoMap = usePhotoMap()
+  const photoMapShown = photobook != null && photoMap.shown
   const mapHidden =
-    phone &&
-    (photobook != null ? !photoMapShown : schedule != null || view === 'list')
+    photobook != null
+      ? !photoMapShown
+      : phone && (schedule != null || view === 'list')
   const routeScope: ViewportScope | null = settings
     ? null
     : schedule
@@ -120,6 +120,11 @@ function TripWorkspace() {
   const heldScope = useRef<ViewportScope>(routeScope ?? 'board')
   if (routeScope) heldScope.current = routeScope
   const scope = heldScope.current
+  // The first view fits the spots (R-42-07), so the map opens once the board or
+  // the schedule, whose file may still be loading (R-74-04), has given them.
+  // From then on it stays.
+  const mapOpen = useRef(false)
+  if (scene || !routeScope || photobook) mapOpen.current = true
   const land = mapLandColor(dark ? 'dark' : 'light')
   const frame = scene?.focus ?? null
 
@@ -142,46 +147,58 @@ function TripWorkspace() {
         className={cn(
           'relative min-h-0 min-w-0 flex-1',
           schedule || photobook ? 'order-2 min-h-[40vh]' : 'order-1',
+          // The lower half, from 1024 px the right 45 %.
+          photobook && 'sm:min-h-0 sm:flex-none sm:basis-1/2 lg:basis-[45%]',
           (settings || mapHidden) && 'invisible absolute inset-0 z-0 min-h-0',
+          // Hidden, the photobook's map already has the area it opens in: it
+          // fits its first view to that, and nothing resizes under a flight.
+          photobook && mapHidden && 'sm:top-1/2 lg:top-0 lg:left-[55%]',
         )}
         style={{ backgroundColor: land }}
         aria-hidden={settings || mapHidden ? true : undefined}
       >
-        <MapView
-          key={trip.id}
-          bbox={trip.region.bbox}
-          spots={scene?.spots ?? []}
-          selectedId={scene?.selectedId ?? null}
-          hoverId={scene?.hoverId ?? null}
-          placing={scene?.placing ?? false}
-          draft={scene?.draft ?? null}
-          highlightIds={scene?.highlightIds ?? []}
-          focus={frame}
-          onSelect={(id) => handlersRef.current.onSelect(id)}
-          onHover={(id) => handlersRef.current.onHover(id)}
-          onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
-          onContextPlace={(lng, lat) =>
-            handlersRef.current.onContextPlace?.(lng, lat) ?? false
-          }
-          onDraftMove={(lng, lat) =>
-            handlersRef.current.onDraftMove?.(lng, lat)
-          }
-          onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
-          viewportScope={scope}
-          viewportStorageKey={viewportStorageKey('board', trip.id)}
-          flyTo={scene?.flyTo ?? null}
-          plan={scene?.plan ?? null}
-          onPlanStop={(linkId, date) =>
-            handlersRef.current.onPlanStop?.(linkId, date)
-          }
-          onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
-          photos={scene?.photos ?? null}
-          onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
-          onPhotoMove={(id, lng, lat) =>
-            handlersRef.current.onPhotoMove?.(id, lng, lat)
-          }
-          onCancelLoad={() => setView('list', { replace: true })}
-        />
+        {mapOpen.current ? (
+          <MapView
+            key={trip.id}
+            bbox={trip.region.bbox}
+            spots={scene?.spots ?? []}
+            selectedId={scene?.selectedId ?? null}
+            hoverId={scene?.hoverId ?? null}
+            placing={scene?.placing ?? false}
+            draft={scene?.draft ?? null}
+            highlightIds={scene?.highlightIds ?? []}
+            focus={frame}
+            onSelect={(id) => handlersRef.current.onSelect(id)}
+            onHover={(id) => handlersRef.current.onHover(id)}
+            onPlace={(lng, lat) => handlersRef.current.onPlace?.(lng, lat)}
+            onContextPlace={(lng, lat) =>
+              handlersRef.current.onContextPlace?.(lng, lat) ?? false
+            }
+            onDraftMove={(lng, lat) =>
+              handlersRef.current.onDraftMove?.(lng, lat)
+            }
+            onViewport={(bounds) => handlersRef.current.onViewport?.(bounds)}
+            viewportScope={scope}
+            viewportStorageKey={viewportStorageKey('board', trip.id)}
+            flyTo={scene?.flyTo ?? null}
+            plan={scene?.plan ?? null}
+            onPlanStop={(linkId, date) =>
+              handlersRef.current.onPlanStop?.(linkId, date)
+            }
+            onFocusDay={(date) => handlersRef.current.onFocusDay?.(date)}
+            onAddToPlan={(spotId) =>
+              handlersRef.current.onAddToPlan?.(spotId) ??
+              Promise.resolve(false)
+            }
+            photos={scene?.photos ?? null}
+            onPhoto={(id) => handlersRef.current.onPhoto?.(id)}
+            onPhotoMove={(id, lng, lat) =>
+              handlersRef.current.onPhotoMove?.(id, lng, lat)
+            }
+            hidden={settings != null || mapHidden}
+            onCancelLoad={() => setView('list', { replace: true })}
+          />
+        ) : null}
         <div
           id="trip-map-overlay"
           className="pointer-events-none absolute inset-0 z-10"
@@ -196,11 +213,15 @@ function TripWorkspace() {
             ? 'relative z-10 w-full flex-1 overflow-auto'
             : phone
               ? mapHidden
-                ? 'relative z-10 w-full flex-1'
+                ? // No z-index on the photobook: its dialogs must cover the
+                  // map's controls and the floating button (R-56-13).
+                  cn('relative w-full flex-1', !photobook && 'z-10')
                 : 'w-full'
-              : schedule || photobook
-                ? 'order-1 max-h-[50vh] w-full lg:max-h-none lg:w-[420px] lg:shrink-0'
-                : 'order-2 w-full sm:w-[280px] sm:shrink-0 lg:w-[360px]',
+              : photobook
+                ? 'relative order-1 w-full flex-1'
+                : schedule
+                  ? 'order-1 max-h-[50vh] w-full lg:max-h-none lg:w-[420px] lg:shrink-0'
+                  : 'order-2 w-full sm:w-[280px] sm:shrink-0 lg:w-[360px]',
         )}
       >
         <Outlet />
@@ -211,26 +232,17 @@ function TripWorkspace() {
           data-testid="photobook-view-toggle"
           className={cn(
             hoverClass.secondary,
-            'fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-foreground shadow-panel',
+            // Centred above the map's attribution, clear of the zoom and locate buttons on the right (R-55 B10).
+            'fixed left-1/2 -translate-x-1/2 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-foreground shadow-panel',
           )}
-          onClick={() =>
-            setParams(
-              (previous) => {
-                const copy = new URLSearchParams(previous)
-                if (params.get('view') === 'map') copy.delete('view')
-                else copy.set('view', 'map')
-                return copy
-              },
-              { replace: true },
-            )
-          }
+          onClick={() => photoMap.setOpen(!photoMap.requested)}
         >
-          {params.get('view') === 'map' ? (
+          {photoMap.requested ? (
             <ImageIcon aria-hidden="true" className="size-4" />
           ) : (
             <MapIcon aria-hidden="true" className="size-4" />
           )}
-          {params.get('view') === 'map'
+          {photoMap.requested
             ? t('photobook.toggleBook')
             : t('photobook.toggleMap')}
         </button>

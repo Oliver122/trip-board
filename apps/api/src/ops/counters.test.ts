@@ -12,6 +12,7 @@ import { buildApp } from '../app.js'
 import { loadConfig, type AppConfig } from '../config.js'
 import { createTestDatabase, type TestDatabase } from '../db/test-db.js'
 import { RequestLimiter } from '../http/limit.js'
+import { OpsCounters } from './counters.js'
 
 const hasDb = Boolean(process.env.DATABASE_URL)
 const now = new Date('2026-06-15T12:00:00.000Z')
@@ -123,6 +124,26 @@ describe.skipIf(!hasDb)('service health counters', () => {
       expect(await row()).toMatchObject({ http_5xx: 1, http_429: 1 })
     })
     await app.close()
+  })
+
+  it('T-60-09 adds the DM outcomes to their day counters', async () => {
+    const ops = new OpsCounters(db.pool)
+    ops.recordDm('sent', now)
+    ops.recordDm('refused', now)
+    ops.recordDm('failed', now)
+    ops.recordDm('failed', now)
+    await ops.flush()
+    ops.recordDm('sent', now)
+    await ops.flush()
+    const result = await db.pool.query(
+      `SELECT discord_dm_sent, discord_dm_refused, discord_dm_failed
+         FROM ops_counters WHERE day = $1`,
+      [today],
+    )
+    expect(result.rows).toEqual([
+      { discord_dm_sent: 2, discord_dm_refused: 1, discord_dm_failed: 2 },
+    ])
+    await db.pool.query('DELETE FROM ops_counters')
   })
 
   it('T-45-07 logs one JSON error line when the flush fails and requests still answer', async () => {

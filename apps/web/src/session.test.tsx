@@ -24,6 +24,10 @@ const me = {
   avatarUrl: null,
   locale: 'en',
   appRole: 'admin',
+  notifyMessages: false,
+  notifyMentions: false,
+  discordNotificationsAvailable: false,
+  compressPhotos: true,
 }
 
 const devUsers = {

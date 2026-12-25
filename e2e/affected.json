@@ -1,0 +1,552 @@
+{
+  "smoke": [
+    "e2e/smoke.spec.ts",
+    "e2e/auth.spec.ts",
+    "e2e/trips.spec.ts",
+    "e2e/map-board.spec.ts",
+    "e2e/spots.spec.ts"
+  ],
+  "entries": [
+    {
+      "paths": ["apps/web/src/admin/**"],
+      "specs": [
+        "e2e/admin.spec.ts",
+        "e2e/admin-kinds.spec.ts",
+        "e2e/admin-storage.spec.ts",
+        "e2e/insights.spec.ts",
+        "e2e/service-health.spec.ts",
+        "e2e/kinds-admin.spec.ts",
+        "e2e/file-size-limit.spec.ts",
+        "e2e/settings.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/api/**"],
+      "specs": [
+        "e2e/images.spec.ts",
+        "e2e/add-photos.spec.ts",
+        "e2e/web-photos.spec.ts",
+        "e2e/photobook-upload.spec.ts",
+        "e2e/live.spec.ts",
+        "e2e/trips.spec.ts",
+        "e2e/comments.spec.ts",
+        "e2e/low-data.spec.ts",
+        "e2e/tile-prefetch.spec.ts"
+      ],
+      "note": "The web API client: every feature that talks to the API through it"
+    },
+    {
+      "paths": ["apps/web/src/comments/**"],
+      "specs": [
+        "e2e/comments.spec.ts",
+        "e2e/delete-icons.spec.ts",
+        "e2e/trip-updates.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/components/**"],
+      "specs": [
+        "e2e/shell.spec.ts",
+        "e2e/polish.spec.ts",
+        "e2e/page-header.spec.ts",
+        "e2e/a11y.spec.ts",
+        "e2e/a11y-low-data.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/low-data.spec.ts",
+        "e2e/delete-icons.spec.ts",
+        "e2e/empty-state.spec.ts",
+        "e2e/settings-page.spec.ts",
+        "e2e/account-and-cards.spec.ts",
+        "e2e/search.spec.ts",
+        "e2e/phone.spec.ts",
+        "e2e/phone-list.spec.ts",
+        "e2e/phone-map.spec.ts",
+        "e2e/phone-more-sheet.spec.ts",
+        "e2e/phone-spot-panel.spec.ts",
+        "e2e/a11y-phone.spec.ts",
+        "e2e/failed-loads.spec.ts"
+      ],
+      "note": "Shared UI: the header, shell, dialogs, phone tab bar"
+    },
+    {
+      "paths": ["apps/web/src/images/**"],
+      "specs": [
+        "e2e/images.spec.ts",
+        "e2e/add-photos.spec.ts",
+        "e2e/web-photos.spec.ts",
+        "e2e/photo-suggestions.spec.ts",
+        "e2e/a11y-photos.spec.ts",
+        "e2e/file-size-limit.spec.ts",
+        "e2e/low-data.spec.ts",
+        "e2e/a11y-low-data.spec.ts",
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/import/**"],
+      "specs": [
+        "e2e/import.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/failed-loads.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/kinds/**"],
+      "specs": [
+        "e2e/kinds.spec.ts",
+        "e2e/kinds-settings.spec.ts",
+        "e2e/kinds-admin.spec.ts",
+        "e2e/kind-catalog.spec.ts",
+        "e2e/kind-selection.spec.ts",
+        "e2e/admin-kinds.spec.ts",
+        "e2e/chips.spec.ts",
+        "e2e/textures.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/lib/**"],
+      "specs": [
+        "e2e/shell.spec.ts",
+        "e2e/low-data.spec.ts",
+        "e2e/a11y-low-data.spec.ts",
+        "e2e/polish.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/import.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/pwa.spec.ts",
+        "e2e/place-link.spec.ts"
+      ],
+      "note": "Small helpers used across the app"
+    },
+    {
+      "paths": ["apps/web/src/list/**"],
+      "specs": [
+        "e2e/votes.spec.ts",
+        "e2e/spots.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/scroll.spec.ts",
+        "e2e/switching.spec.ts",
+        "e2e/search.spec.ts",
+        "e2e/phone-list.spec.ts",
+        "e2e/responsive.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/live/**"],
+      "specs": [
+        "e2e/live.spec.ts",
+        "e2e/trip-updates.spec.ts",
+        "e2e/votes.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/locales/**"],
+      "specs": [
+        "e2e/shell.spec.ts",
+        "e2e/empty-state.spec.ts",
+        "e2e/page-header.spec.ts",
+        "e2e/settings-page.spec.ts",
+        "e2e/account-and-cards.spec.ts",
+        "e2e/a11y.spec.ts"
+      ],
+      "note": "Translations: every page that shows text"
+    },
+    {
+      "paths": ["apps/web/src/map/**"],
+      "specs": [
+        "e2e/map-board.spec.ts",
+        "e2e/map-worker.spec.ts",
+        "e2e/tile-prefetch.spec.ts",
+        "e2e/00-webgl.spec.ts",
+        "e2e/switching.spec.ts",
+        "e2e/phone-map.spec.ts",
+        "e2e/perf.spec.ts",
+        "e2e/place-link.spec.ts",
+        "e2e/textures.spec.ts",
+        "e2e/scroll.spec.ts",
+        "e2e/low-data.spec.ts",
+        "e2e/a11y-low-data.spec.ts",
+        "e2e/pwa.spec.ts",
+        "e2e/photobook.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/schedule-add-from-map.spec.ts",
+        "e2e/entry-colours.spec.ts",
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/failed-loads.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/members/**"],
+      "specs": ["e2e/members.spec.ts", "e2e/members-dialog.spec.ts"]
+    },
+    {
+      "paths": ["apps/web/src/pages/**"],
+      "specs": [
+        "e2e/page-files.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/shell.spec.ts",
+        "e2e/page-header.spec.ts",
+        "e2e/settings-page.spec.ts",
+        "e2e/account-and-cards.spec.ts",
+        "e2e/share.spec.ts",
+        "e2e/empty-state.spec.ts",
+        "e2e/members.spec.ts",
+        "e2e/settings.spec.ts",
+        "e2e/a11y.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/dev-login.spec.ts",
+        "e2e/schedule.spec.ts",
+        "e2e/schedule-days.spec.ts",
+        "e2e/schedule-rows.spec.ts",
+        "e2e/photobook.spec.ts",
+        "e2e/photobook-book.spec.ts",
+        "e2e/photobook-upload.spec.ts",
+        "e2e/photobook-viewer.spec.ts",
+        "e2e/a11y-photobook.spec.ts",
+        "e2e/phone.spec.ts",
+        "e2e/phone-list.spec.ts",
+        "e2e/phone-map.spec.ts",
+        "e2e/phone-more-sheet.spec.ts",
+        "e2e/phone-spot-panel.spec.ts",
+        "e2e/a11y-phone.spec.ts",
+        "e2e/schedule-add-from-map.spec.ts",
+        "e2e/entry-colours.spec.ts",
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/live.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ],
+      "note": "Route pages"
+    },
+    {
+      "paths": ["apps/web/src/photobook/**"],
+      "specs": [
+        "e2e/photobook.spec.ts",
+        "e2e/photobook-book.spec.ts",
+        "e2e/photobook-upload.spec.ts",
+        "e2e/photobook-viewer.spec.ts",
+        "e2e/a11y-photobook.spec.ts",
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/plan/**"],
+      "specs": [
+        "e2e/schedule.spec.ts",
+        "e2e/schedule-days.spec.ts",
+        "e2e/schedule-rows.spec.ts",
+        "e2e/schedule-dates.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/live.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/polish.spec.ts",
+        "e2e/scroll.spec.ts",
+        "e2e/schedule-add-from-map.spec.ts",
+        "e2e/entry-colours.spec.ts",
+        "e2e/a11y-schedule-add.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/share/**"],
+      "specs": [
+        "e2e/share.spec.ts",
+        "e2e/a11y-share.spec.ts",
+        "e2e/place-link.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/spots/**"],
+      "specs": [
+        "e2e/votes.spec.ts",
+        "e2e/comments.spec.ts",
+        "e2e/delete-icons.spec.ts",
+        "e2e/chips.spec.ts",
+        "e2e/search.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/switching.spec.ts",
+        "e2e/phone-spot-panel.spec.ts",
+        "e2e/polish.spec.ts",
+        "e2e/place-link.spec.ts",
+        "e2e/scroll.spec.ts",
+        "e2e/kind-selection.spec.ts",
+        "e2e/photo-suggestions.spec.ts",
+        "e2e/a11y-places.spec.ts",
+        "e2e/responsive.spec.ts",
+        "e2e/import.spec.ts",
+        "e2e/compress-photos.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/trips/**"],
+      "specs": [
+        "e2e/members.spec.ts",
+        "e2e/trip-updates.spec.ts",
+        "e2e/settings.spec.ts",
+        "e2e/empty-state.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/schedule-add-from-map.spec.ts",
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/web/src/*"],
+      "all": true,
+      "note": "App.tsx, main.tsx, styles.css, session, theme: the whole app"
+    },
+    {
+      "paths": ["apps/api/src/activity/**"],
+      "specs": ["e2e/insights.spec.ts", "e2e/trip-updates.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/admin/**"],
+      "specs": [
+        "e2e/admin.spec.ts",
+        "e2e/admin-kinds.spec.ts",
+        "e2e/admin-storage.spec.ts",
+        "e2e/insights.spec.ts",
+        "e2e/service-health.spec.ts",
+        "e2e/kinds-admin.spec.ts",
+        "e2e/file-size-limit.spec.ts",
+        "e2e/settings.spec.ts",
+        "e2e/discord-notifications.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/auth/**"],
+      "specs": [
+        "e2e/auth.spec.ts",
+        "e2e/dev-login.spec.ts",
+        "e2e/shell.spec.ts",
+        "e2e/members.spec.ts",
+        "e2e/share.spec.ts",
+        "e2e/account-and-cards.spec.ts",
+        "e2e/compress-photos.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/comments/**"],
+      "specs": [
+        "e2e/comments.spec.ts",
+        "e2e/delete-icons.spec.ts",
+        "e2e/trip-updates.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/db/**"],
+      "all": true,
+      "note": "Schema, queries and seed data: every spec"
+    },
+    {
+      "paths": ["apps/api/src/export/**"],
+      "specs": ["e2e/export.spec.ts", "e2e/import.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/geocode/**"],
+      "specs": [
+        "e2e/search.spec.ts",
+        "e2e/place-link.spec.ts",
+        "e2e/spots.spec.ts",
+        "e2e/import.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/housekeeping/**"],
+      "specs": ["e2e/cleanup.spec.ts", "e2e/service-health.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/http/**"],
+      "all": true,
+      "note": "Middleware shared by every route: every spec"
+    },
+    {
+      "paths": ["apps/api/src/images/**"],
+      "specs": [
+        "e2e/images.spec.ts",
+        "e2e/add-photos.spec.ts",
+        "e2e/web-photos.spec.ts",
+        "e2e/photo-suggestions.spec.ts",
+        "e2e/a11y-photos.spec.ts",
+        "e2e/file-size-limit.spec.ts",
+        "e2e/photobook-upload.spec.ts",
+        "e2e/photobook-viewer.spec.ts",
+        "e2e/a11y-photobook.spec.ts",
+        "e2e/compress-photos.spec.ts",
+        "e2e/photo-zoom.spec.ts",
+        "e2e/photo-full-picture.spec.ts",
+        "e2e/spot-viewer.spec.ts",
+        "e2e/a11y-photo-viewer.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/kinds/**"],
+      "specs": [
+        "e2e/kinds.spec.ts",
+        "e2e/kinds-settings.spec.ts",
+        "e2e/kinds-admin.spec.ts",
+        "e2e/kind-catalog.spec.ts",
+        "e2e/kind-selection.spec.ts",
+        "e2e/admin-kinds.spec.ts",
+        "e2e/chips.spec.ts",
+        "e2e/textures.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/live/**"],
+      "specs": ["e2e/live.spec.ts", "e2e/trip-updates.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/members/**"],
+      "specs": [
+        "e2e/members.spec.ts",
+        "e2e/members-dialog.spec.ts",
+        "e2e/trip-updates.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/notify/**"],
+      "specs": ["e2e/discord-notifications.spec.ts", "e2e/trip-updates.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/ops/**"],
+      "specs": ["e2e/service-health.spec.ts", "e2e/admin.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/places/**"],
+      "specs": [
+        "e2e/place-link.spec.ts",
+        "e2e/search.spec.ts",
+        "e2e/spots.spec.ts",
+        "e2e/a11y-places.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/plan/**"],
+      "specs": [
+        "e2e/schedule.spec.ts",
+        "e2e/schedule-days.spec.ts",
+        "e2e/schedule-rows.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/live.spec.ts",
+        "e2e/schedule-add-from-map.spec.ts",
+        "e2e/entry-colours.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/spots/**"],
+      "specs": [
+        "e2e/votes.spec.ts",
+        "e2e/comments.spec.ts",
+        "e2e/delete-icons.spec.ts",
+        "e2e/chips.spec.ts",
+        "e2e/search.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/quality.spec.ts",
+        "e2e/switching.spec.ts",
+        "e2e/import.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/kind-selection.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/trips/**"],
+      "specs": [
+        "e2e/members.spec.ts",
+        "e2e/trip-updates.spec.ts",
+        "e2e/settings.spec.ts",
+        "e2e/export.spec.ts",
+        "e2e/home.spec.ts",
+        "e2e/move-trip.spec.ts"
+      ]
+    },
+    {
+      "paths": ["apps/api/src/updates/**"],
+      "specs": ["e2e/trip-updates.spec.ts", "e2e/discord-notifications.spec.ts"]
+    },
+    {
+      "paths": ["apps/api/src/*"],
+      "all": true,
+      "note": "app.ts, server.ts, config.ts: the whole API"
+    },
+    {
+      "paths": ["apps/web/public/**"],
+      "specs": ["e2e/smoke.spec.ts", "e2e/pwa.spec.ts", "e2e/shell.spec.ts"],
+      "note": "Icons, manifest and the service worker"
+    },
+    {
+      "paths": ["e2e/ui-review/**"],
+      "specs": ["e2e/ui-review-checks.spec.ts"],
+      "note": "The UI review checks that the spec runs"
+    },
+    {
+      "paths": ["e2e/fixtures/**"],
+      "specs": [
+        "e2e/textures.spec.ts",
+        "e2e/kind-catalog.spec.ts",
+        "e2e/kinds-admin.spec.ts"
+      ],
+      "note": "Texture fixtures"
+    }
+  ],
+  "noSpecs": [
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.test.mjs",
+    "apps/*/test/**",
+    "apps/web/src/*-lint.ts",
+    "docs/**",
+    "requirements/**",
+    ".claude/**",
+    "**/*.md",
+    "playwright.production.config.ts",
+    ".gitignore",
+    ".prettierrc.json",
+    ".prettierignore",
+    "eslint.config.js",
+    "eslint/**",
+    "apps/*/eslint/**",
+    "knip.jsonc",
+    "apps/*/vitest.config.ts",
+    "Dockerfile",
+    ".dockerignore",
+    "docker-compose.yml",
+    "deploy.env.example",
+    ".env.example",
+    "deploy/**",
+    ".github/dependabot.yml",
+    "scripts/req/**",
+    "scripts/overview/**",
+    "scripts/deadcode/**",
+    "scripts/ui-review/**",
+    "scripts/deploy*.sh",
+    "scripts/host-setup.sh",
+    "scripts/restore.sh",
+    "scripts/write-deploy-env.sh",
+    "scripts/image-smoke.sh",
+    "scripts/image-memory.sh",
+    "scripts/uptime.mjs",
+    "scripts/check-bundle.mjs",
+    "scripts/ci-passed.mjs",
+    "scripts/ci-pr-verified.mjs"
+  ]
+}

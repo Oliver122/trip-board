@@ -149,6 +149,24 @@ export async function openBook(page: Page) {
   await expect(page.getByTestId(`book-photo-${photo.crossing}`)).toBeVisible()
 }
 
+/** Opens the map next to the book; it is closed at first (R-56-07). */
+export async function openMap(page: Page) {
+  const button = page.getByTestId('photobook-map')
+  if ((await button.getAttribute('aria-pressed')) !== 'true') {
+    await button.click()
+  }
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+}
+
+/** Opens the *Not placed yet* row, which is one closed line at first (R-56-12). */
+export async function showUnplaced(page: Page) {
+  const toggle = page.getByTestId('not-placed-toggle')
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
 /**
  * A spare photo in Japan 2026 uploaded by sven. aiko's photo quota is often
  * used up by other specs on the shared database.

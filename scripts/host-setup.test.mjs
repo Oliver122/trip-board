@@ -31,10 +31,15 @@ const written = [
   '/etc/sudoers.d/trip-board-admin',
   '/etc/sudoers.d/trip-board-deploy',
   '/usr/local/bin/trip-board-deploy',
+  '/usr/local/bin/trip-board-backup',
   '/etc/docker/daemon.json',
   '/etc/systemd/journald.conf.d/trip-board.conf',
   '/etc/systemd/system/trip-board-security-updates.service',
   '/etc/systemd/system/trip-board-security-updates.timer',
+  '/etc/systemd/system/trip-board-backup.service',
+  '/etc/systemd/system/trip-board-backup.timer',
+  '/etc/systemd/system/trip-board-backup-check.service',
+  '/etc/systemd/system/trip-board-backup-check.timer',
   '/etc/fail2ban/jail.d/trip-board.local',
 ]
 
@@ -81,9 +86,11 @@ before(
     tmp = mkdtempSync(join(tmpdir(), 'host-setup-'))
     adminKey = makeKey('admin')
     deployKey = makeKey('deploy')
-    // A stub: this test is about host-setup.sh, not about the deploy script.
-    writeFileSync(join(tmp, 'trip-board-deploy'), '#!/bin/bash\necho stub\n')
-    chmodSync(join(tmp, 'trip-board-deploy'), 0o755)
+    // Stubs: this test is about host-setup.sh, not about the two scripts it installs.
+    for (const file of ['trip-board-deploy', 'trip-board-backup']) {
+      writeFileSync(join(tmp, file), '#!/bin/bash\necho stub\n')
+      chmodSync(join(tmp, file), 0o755)
+    }
     copyFileSync(script, join(tmp, 'host-setup.sh'))
     name = `tb50-host-setup-${process.pid}`
     docker([
@@ -281,6 +288,21 @@ test(
       'live-restore': true,
       'no-new-privileges': true,
     })
+    // T-68-01 (R-68-01): a nightly timer runs the backup, an hourly one the check.
+    const unit = (file) => sh(`cat /etc/systemd/system/${file}`).stdout
+    assert.match(
+      unit('trip-board-backup.service'),
+      /^ExecStart=\/usr\/local\/bin\/trip-board-backup run$/m,
+    )
+    assert.match(
+      unit('trip-board-backup.timer'),
+      /^OnCalendar=\*-\*-\* 02:30:00$/m,
+    )
+    assert.match(
+      unit('trip-board-backup-check.service'),
+      /^ExecStart=\/usr\/local\/bin\/trip-board-backup check$/m,
+    )
+    assert.match(unit('trip-board-backup-check.timer'), /^OnCalendar=hourly$/m)
     const jail = sh('cat /etc/fail2ban/jail.d/trip-board.local').stdout
     assert.match(jail, /maxretry = 5/)
     assert.match(jail, /findtime = 10m/)
@@ -310,7 +332,12 @@ exit 0
   docker: `#!/bin/bash
 echo "docker $*" >> /tmp/calls.log
 case $1 in
-  ps) [[ " $* " == *" -q "* ]] || cat /tmp/containers 2>/dev/null ;;
+  ps)
+    if [[ " $* " != *" -q "* ]]; then cat /tmp/containers 2>/dev/null
+    elif [[ -f /tmp/inspect.json ]]; then echo abc123
+    fi
+    ;;
+  inspect) cat /tmp/inspect.json ;;
 esac
 exit 0
 `,
@@ -359,7 +386,9 @@ function runFull(env = {}) {
 const keys = () => ({ ADMIN_SSH_KEY: adminKey, DEPLOY_SSH_KEY: deployKey })
 const calls = () => sh('cat /tmp/calls.log').stdout.trim().split('\n')
 const reset = () =>
-  sh('rm -f /tmp/calls.log /tmp/lose; printf "" > /tmp/containers')
+  sh(
+    'rm -f /tmp/calls.log /tmp/lose /tmp/inspect.json; printf "" > /tmp/containers',
+  )
 const dropLiveRestore = () =>
   sh(
     `python3 -c "import json;p='/etc/docker/daemon.json';d=json.load(open(p));d.pop('live-restore');json.dump(d,open(p,'w'))"`,
@@ -389,6 +418,12 @@ test(
     )
     const systemctl = log.filter((l) => l.startsWith('systemctl'))
     assert.equal(systemctl.at(-1), 'systemctl reload sshd')
+    // T-68-01: the nightly backup and its check are switched on.
+    assert.ok(
+      log.includes(
+        'systemctl enable --now trip-board-backup.timer trip-board-backup-check.timer',
+      ),
+    )
   },
 )
 
@@ -465,5 +500,57 @@ test(
     } finally {
       sh("sed -i '/^Port 2222$/d' /etc/ssh/sshd_config")
     }
+  },
+)
+
+// What `docker inspect` says about one container's published ports.
+function publish(ports) {
+  const container = {
+    Name: '/trip-board-web-1',
+    NetworkSettings: {
+      Ports: Object.fromEntries(
+        ports.map(([inside, HostIp, HostPort]) => [
+          `${inside}/tcp`,
+          [{ HostIp, HostPort }],
+        ]),
+      ),
+    },
+  }
+  writeFileSync(join(tmp, 'inspect.json'), JSON.stringify([container]))
+  const r = sh('cp /work/inspect.json /tmp/inspect.json')
+  assert.equal(r.status, 0, r.stderr)
+}
+
+const site = [
+  [8080, '0.0.0.0', '80'],
+  [8443, '0.0.0.0', '443'],
+]
+
+test(
+  'T-58-01 published ports 80 and 443 pass, also next to loopback ports',
+  { skip, timeout: 120_000 },
+  () => {
+    reset()
+    publish([...site, [5432, '127.0.0.1', '5432'], [9000, '::1', '9000']])
+    const r = runFull(keys())
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.ok(calls().includes('docker inspect abc123'), 'ports were read')
+  },
+)
+
+test(
+  'T-58-01 any other published port fails the run and is named',
+  { skip, timeout: 120_000 },
+  () => {
+    reset()
+    publish([...site, [9001, '0.0.0.0', '8080']])
+    const r = runFull(keys())
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(
+      r.stderr,
+      /trip-board-web-1 publishes 9001\/tcp on 0\.0\.0\.0:8080/,
+    )
+    assert.doesNotMatch(r.stderr, /:(80|443)$/m)
+    reset()
   },
 )

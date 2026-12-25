@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { spotKindRefSchema } from './kinds.js'
 import { displayCategorySchema } from './spots.js'
+import { mentionSchema } from './mentions.js'
 
 export const commentLimits = {
   body: 2000,
@@ -52,6 +53,8 @@ export const commentSchema = z.object({
   author: authorSchema.nullable(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
+  /** R-60-05: `@username` mentions matched against current trip members. */
+  mentions: z.array(mentionSchema),
 })
 
 export type Comment = z.infer<typeof commentSchema>

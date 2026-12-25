@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, testLogin } from './api'
+import { setTheme } from './helpers/theme'
 
 const planner = '100000000000000002'
 
@@ -13,9 +14,9 @@ test('T-34-11 axe finds no serious issues on the spot panel with the suggestion 
   const tripId = await createTrip(page, 'Photos a11y')
   await createSpot(page, tripId, 'Kinkaku-ji', 35.0394, 135.7292)
 
-  for (const theme of ['Dark', 'Light'] as const) {
+  for (const theme of ['dark', 'light'] as const) {
     await page.goto(`/trips/${tripId}`)
-    await page.getByRole('button', { name: theme }).click()
+    await setTheme(page, theme)
     await page
       .getByTestId('spot-list')
       .getByRole('button', { name: /Kinkaku-ji/ })

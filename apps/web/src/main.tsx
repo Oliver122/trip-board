@@ -1,6 +1,9 @@
+// First, before any module that builds a schema (R-63-07).
+import '@tripboard/shared/jitless'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { AppBoundary } from './components/ErrorBoundary'
 import './i18n'
 import './styles.css'
 
@@ -9,7 +12,9 @@ if (!root) throw new Error('Root element missing')
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <AppBoundary>
+      <App />
+    </AppBoundary>
   </StrictMode>,
 )
 

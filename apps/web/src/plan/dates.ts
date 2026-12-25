@@ -1,3 +1,5 @@
+import { shiftDate } from '@tripboard/shared'
+
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function dateAllowed(
@@ -10,18 +12,23 @@ export function dateAllowed(
   return date >= start && date <= last
 }
 
-/** Visit dates that fall outside a bucket after its range changes. */
+/**
+ * Visit dates that fall outside a bucket after its range changes, when the
+ * visits first move by `days` with it (R-81-04).
+ */
 export function clearedVisitCount(
   visits: { visitDate: string | null }[],
   start: string,
   end: string | null,
+  days = 0,
 ): number {
   if (!isoDate.test(start)) return 0
   if (end != null && !isoDate.test(end)) return 0
   const last = end ?? start
   return visits.filter((visit) => {
     if (!visit.visitDate) return false
-    return visit.visitDate < start || visit.visitDate > last
+    const date = shiftDate(visit.visitDate, days)
+    return date < start || date > last
   }).length
 }
 

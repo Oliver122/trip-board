@@ -35,7 +35,9 @@ RUN pnpm --filter @tripboard/api deploy --prod --legacy /out \
     -prune -exec rm -rf {} +
 
 FROM node AS api
-ENV NODE_ENV=production API_HOST=0.0.0.0
+# R-67-06: glibc keeps freed photo buffers in its arenas, so the api crept
+# past its 384 MB after several 50 MP uploads. Large blocks go back to the OS.
+ENV NODE_ENV=production API_HOST=0.0.0.0 MALLOC_MMAP_THRESHOLD_=1048576
 # R-50-04: the base image lags behind Debian's security fixes. CI passes the
 # date, so the build cache cannot keep an old package set for longer than a day.
 ARG OS_UPDATES=unset
@@ -71,6 +73,9 @@ USER root
 ARG OS_UPDATES=unset
 RUN echo "OS updates: ${OS_UPDATES}" && apk upgrade --no-cache
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+# R-58-01: the site, the TLS server and the script that switches TLS on.
+COPY deploy/nginx/site.conf deploy/nginx/tls.conf deploy/nginx/cloudflare-origin-pull-ca.pem deploy/nginx/page-headers.conf /etc/nginx/trip-board/
+COPY --chmod=0755 deploy/nginx/40-trip-board-tls.sh /docker-entrypoint.d/
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 ARG REVISION=unknown
 ARG COMPOSE_SHA256=
@@ -81,6 +86,6 @@ RUN find /usr/share/nginx/html -name '*.map' -delete \
   && printf '%s\n' "${REVISION}" > /usr/share/nginx/html/REVISION \
   && chmod -R a+rX /usr/share/nginx/html
 USER 101
-EXPOSE 8080
+EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/REVISION"]

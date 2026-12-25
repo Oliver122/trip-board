@@ -21,6 +21,14 @@ export const meResponseSchema = z.object({
   avatarUrl: z.string().url().nullable(),
   locale: z.enum(['en', 'de']),
   appRole: z.enum(['user', 'admin']),
+  /** R-60-02: Discord DM for every new comment or update in my trips. */
+  notifyMessages: z.boolean(),
+  /** R-60-02: Discord DM when someone writes `@<my username>`. */
+  notifyMentions: z.boolean(),
+  /** R-60-02: true only when the server has `DISCORD_BOT_TOKEN`. */
+  discordNotificationsAvailable: z.boolean(),
+  /** R-67-20: uploads keep only the 2048 px WebP unless switched off. */
+  compressPhotos: z.boolean(),
 })
 
 export type MeResponse = z.infer<typeof meResponseSchema>
@@ -28,10 +36,16 @@ export type MeResponse = z.infer<typeof meResponseSchema>
 /** `{ ok: true }`: the kind-limit decisions of `/admin` and `GET /test/ping`. */
 export const okReplySchema = z.object({ ok: z.literal(true) })
 
-/** Body of `PATCH /me` (R-53-01). */
+/** Body of `PATCH /me` (R-53-01, R-60-02, R-67-20): at least one key. */
 export const patchMeSchema = z
-  .object({ locale: meResponseSchema.shape.locale })
+  .object({
+    locale: meResponseSchema.shape.locale.optional(),
+    notifyMessages: z.boolean().optional(),
+    notifyMentions: z.boolean().optional(),
+    compressPhotos: z.boolean().optional(),
+  })
   .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'empty' })
 
 export type PatchMeBody = z.infer<typeof patchMeSchema>
 
@@ -70,7 +84,7 @@ export function safeNextPath(input: string | null | undefined): string {
   return value
 }
 
-const inviteCodePattern = /^\/join\/([A-Z0-9]{3}-[A-Z0-9]{4})$/
+const inviteCodePattern = /^\/join\/([A-Z0-9]{3}-(?:[A-Z0-9]{4}|[A-Z0-9]{8}))$/
 
 export function inviteCodeFromPath(path: string): string | null {
   return inviteCodePattern.exec(path)?.[1] ?? null
@@ -211,9 +225,12 @@ export {
   addPlanSpotSchema,
   createPlanEntrySchema,
   normalizePlanDraft,
+  isPlanEntryColor,
   outsideVisitMessage,
   patchPlanEntrySchema,
   patchPlanSpotSchema,
+  planEntryColorCount,
+  planEntryColorSchema,
   planEntryErrors,
   planEntrySchema,
   planEntryTypeSchema,
@@ -232,10 +249,12 @@ export type {
   CreatePlanEntry,
   CreatePlanEntryInput,
   PatchPlanEntry,
+  PatchPlanEntryInput,
   PatchPlanSpot,
   PatchPlanSpotInput,
   PlanDraft,
   PlanEntry,
+  PlanEntryColor,
   PlanEntryType,
   PlanEntryUpdate,
   PlanLink,
@@ -243,7 +262,14 @@ export type {
   SpotDetail,
   SpotPlan,
 } from './plans.js'
-export { colorIndexFor, dayColorCount, planDays } from './plan-days.js'
+export {
+  colorIndexFor,
+  dayColorCount,
+  daysBetween,
+  entryColorIndex,
+  planDays,
+  shiftDate,
+} from './plan-days.js'
 export type { PlanDay, PlanDays, PlanStop } from './plan-days.js'
 export {
   activeFilterCount,
@@ -285,6 +311,10 @@ export {
   quotaSchema,
   webImageErrorCodes,
   webImageLimits,
+  defaultMaxBytes,
+  imageOriginalSchema,
+  imageZoomSchema,
+  uploadOptionFieldsSchema,
 } from './images.js'
 export type {
   ImageFromCommonsBody,
@@ -300,15 +330,33 @@ export type {
   Quota,
   SpotImage,
   WebImageErrorCode,
+  ImageOriginal,
+  ImageZoom,
+  UploadOptionFields,
 } from './images.js'
 export * from './google-maps.js'
 export { liveChangeSchema } from './live.js'
+export { mentionNotifyLimit, mentionSchema, parseMentions } from './mentions.js'
+export type { Mention } from './mentions.js'
+export {
+  createTripUpdateSchema,
+  tripUpdateLimits,
+  tripUpdateListSchema,
+  tripUpdateSchema,
+} from './updates.js'
+export type {
+  CreateTripUpdateBody,
+  TripUpdate,
+  TripUpdateList,
+} from './updates.js'
 export type { LiveChange } from './live.js'
 export * from './places.js'
 export {
   bboxSchema,
   createTripSchema,
+  maxShiftDays,
   patchTripSchema,
+  shiftTripSchema,
   tripListSchema,
   tripRoleSchema,
   tripRoles,
@@ -359,7 +407,9 @@ export {
   adminKindLimitSchema,
   adminMetricsSchema,
   adminOpsSchema,
+  deletionProblemMs,
   adminStatsSchema,
+  adminStorageBackendSchema,
   adminStorageSchema,
   adminTripDetailSchema,
   adminTripListSchema,
@@ -395,6 +445,7 @@ export {
   statsQuerySchema,
   statsRanges,
   storageRankSchema,
+  storageProviders,
   suspendSchema,
   tripListQuerySchema,
   userListQuerySchema,
@@ -421,6 +472,8 @@ export type {
   AdminStats,
   OpenStreams,
   AdminStorage,
+  AdminStorageBackend,
+  StorageProvider,
   AdminTrip,
   AdminTripDetail,
   AdminUser,

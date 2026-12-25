@@ -4,6 +4,7 @@ import {
   adminMetricsSchema,
   adminOpsSchema,
   adminStatsSchema,
+  adminStorageBackendSchema,
   adminStorageSchema,
   adminTripDetailSchema,
   adminKindLimitRequestListSchema,
@@ -80,6 +81,7 @@ import {
   updateQuota,
 } from './users.js'
 import { sendError } from '../http/errors.js'
+import type { StorageProbe } from '../images/storage-backend.js'
 import { idParams, parseParams } from '../http/params.js'
 
 type AdminRoute = {
@@ -103,6 +105,8 @@ type AdminRouteOptions = {
   startedAt: Date
   /** The housekeeping jobs, for `POST /admin/ops/jobs/:job/run` (R-45-10). */
   jobs: HousekeepingJobs
+  /** `GET /admin/storage/backend` (R-59-03, R-59-04). */
+  storageProbe: StorageProbe
 }
 
 export function registerAdminRoutes(
@@ -239,7 +243,14 @@ export function registerAdminRoutes(
   app.get('/admin/storage', async (request, reply) => {
     const user = await admin(request, reply)
     if (!user) return
-    return adminStorageSchema.parse(await readStorage(pool))
+    return adminStorageSchema.parse(await readStorage(pool, now()))
+  })
+
+  // R-59-03, R-59-04: which S3 storage the API uses and whether it answers.
+  app.get('/admin/storage/backend', async (request, reply) => {
+    const user = await admin(request, reply)
+    if (!user) return
+    return adminStorageBackendSchema.parse(await options.storageProbe.check())
   })
 
   app.get('/admin/users', async (request, reply) => {

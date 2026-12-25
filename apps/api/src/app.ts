@@ -9,6 +9,7 @@ import Fastify from 'fastify'
 import type { Pool } from 'pg'
 import { readCookie, SESSION_COOKIE } from './auth/cookies.js'
 import { registerAdminRoutes } from './admin/routes.js'
+import { sessionUserId } from './auth/login.js'
 import { registerAuthRoutes } from './auth/routes.js'
 import { registerExportRoutes } from './export/routes.js'
 import { loadConfig, type AppConfig } from './config.js'
@@ -17,18 +18,26 @@ import { NominatimClient } from './geocode/nominatim.js'
 import { registerGeocodeRoutes } from './geocode/routes.js'
 import { createGeocodeService } from './geocode/store.js'
 import { applySecurityHeaders, blobOrigin } from './http/headers.js'
+import { ipKey } from './http/client-key.js'
 import { RequestLimiter } from './http/limit.js'
 import { TripHub } from './live/hub.js'
-import { isLiveEvents, registerLiveRoutes } from './live/routes.js'
+import { liveEventsRoute, registerLiveRoutes } from './live/routes.js'
 import { registerImageRoutes } from './images/routes.js'
 import type { WebFetchOptions } from './images/web-fetch.js'
 import { registerPlaceRoutes } from './places/routes.js'
 import { registerPlanRoutes } from './plan/routes.js'
 import { UploadLimiter } from './images/limit.js'
 import { createS3Storage, type ObjectStorage } from './images/storage.js'
+import {
+  createStorageProbe,
+  type StorageProbe,
+} from './images/storage-backend.js'
 import { JoinLimiter, joinRateLimit } from './members/limit.js'
 import { registerMemberRoutes } from './members/routes.js'
 import { registerCommentRoutes } from './comments/routes.js'
+import { createDiscordNotifier } from './notify/discord.js'
+import type { Notifier } from './notify/types.js'
+import { registerUpdateRoutes } from './updates/routes.js'
 import { registerKindRoutes } from './kinds/routes.js'
 import { registerSpotRoutes } from './spots/routes.js'
 import { registerTripRoutes } from './trips/routes.js'
@@ -49,6 +58,8 @@ type BuildAppOptions = {
   /** Talks to the Wikimedia Commons API (step 34). */
   commonsFetch?: typeof fetch
   storage?: ObjectStorage
+  /** Reachability of the S3 storage for `GET /admin/storage/backend` (R-59-04). */
+  storageProbe?: StorageProbe
   beforeImageInsert?: () => Promise<void>
   beforeAdminCommit?: () => Promise<void>
   webhookFetch?: typeof fetch
@@ -57,6 +68,8 @@ type BuildAppOptions = {
   /** Pool for the service-health counters; tests pass a failing one (R-45-06). */
   opsPool?: Pool
   logStream?: { write: (message: string) => void }
+  /** Discord DMs for comments and updates; tests pass one with a fake Discord (R-60-09). */
+  notifier?: Notifier
   /** Called for every route the app registers; the contract test lists them (R-53-07). */
   onRoute?: (route: { method: string; url: string }) => void
 }
@@ -75,6 +88,13 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
         ? false
         : { level: 'info' },
     genReqId: () => randomUUID(),
+    // R-55-05: trust that many proxies counted from the socket, so request.ip
+    // is the entry nginx appended, whatever the client sent. Not a plain
+    // number: Fastify 5.12 treats a number as "trust nothing".
+    trustProxy:
+      config.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS
+        : false,
     bodyLimit: fileSizeLimits.default + 2 * 1024 * 1024,
   })
 
@@ -106,9 +126,15 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
       production: config.NODE_ENV === 'production',
       blobOrigin: blobOrigin(config.S3_ENDPOINT),
     })
-    if (isLiveEvents(request.url)) return
+    // R-63-01: by the matched route, never by the text of the URL.
+    if (request.routeOptions.url === liveEventsRoute) return
+    // R-63-02: only a real session gets its own count. A failing lookup falls
+    // back to the address, so /health still answers when the database is down.
     const token = readCookie(request.headers.cookie, SESSION_COOKIE)
-    const key = token ? `user:${token}` : `ip:${request.ip}`
+    const userId = token
+      ? await sessionUserId(pool, token, now()).catch(() => null)
+      : null
+    const key = userId ? `user:${userId}` : `ip:${ipKey(request.ip)}`
     const decision = limiter.check(key, now())
     if (!decision.ok) {
       reply.header('retry-after', String(decision.retryAfter))
@@ -140,6 +166,14 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
   await ops.recordStart(now())
   ops.startTimer()
 
+  // R-60-09: DMs after the write committed; shutdown waits for queued ones.
+  const notifier =
+    options.notifier ??
+    createDiscordNotifier({ pool, config, ops, storage, now })
+  app.addHook('onClose', async () => {
+    await notifier.idle()
+  })
+
   app.get('/health', async (_request, reply) => {
     const dbUp = await pingDatabase(pool)
     const body = healthResponseSchema.parse({
@@ -162,7 +196,8 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
   })
   registerKindRoutes(app, { pool, config, now })
   registerSpotRoutes(app, { pool, config, now })
-  registerCommentRoutes(app, { pool, config, now })
+  registerCommentRoutes(app, { pool, config, now, notifier })
+  registerUpdateRoutes(app, { pool, config, now, notifier })
   registerLiveRoutes(app, { pool, config, now, hub })
   registerPlanRoutes(app, { pool, config, now })
   registerExportRoutes(app, { pool, config, now })
@@ -191,6 +226,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     config,
     now,
     storage,
+    ops,
     limiter: new UploadLimiter(),
     beforeImageInsert: options.beforeImageInsert,
     webFetch: options.webFetch,
@@ -211,6 +247,7 @@ export async function buildApp(pool: Pool, options: BuildAppOptions = {}) {
     hooks: { beforeCommit: options.beforeAdminCommit },
     webhookFetch: options.webhookFetch,
     startedAt,
+    storageProbe: options.storageProbe ?? createStorageProbe(config),
     // Same functions as the timers in server.ts, for "Run now" (R-45-10).
     jobs: housekeepingJobs({
       pool,

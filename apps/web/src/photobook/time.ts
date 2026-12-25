@@ -15,7 +15,16 @@ export function formatTime(takenAt: string, locale: AppLocale): string {
   }).format(wallClock(takenAt))
 }
 
-/** "Mon 13 Apr, 10:15" for the lightbox. */
+/** "13 Apr" / "13. Apr." from `YYYY-MM-DD`, for the day bar (R-56-06). */
+export function formatDayShort(date: string, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(wallClock(`${date}T00:00:00`))
+}
+
+/** "Mon 13 Apr, 10:15" for the viewer. */
 export function formatDateTime(takenAt: string, locale: AppLocale): string {
   return new Intl.DateTimeFormat(intlLocale[locale], {
     weekday: 'short',

@@ -32,11 +32,72 @@ test('T-50-05 the file has the five services and the project name', () => {
   assert.match(text, /^name: trip-board$/m)
 })
 
-test('T-50-05 only web publishes a port: 80:8080', () => {
+// The entries under one four-space key of a service, comments left out.
+const entries = (svc, k) =>
+  (
+    services[svc].match(
+      new RegExp(`^ {4}${k}:\\n((?: {6}.*\\n)*)`, 'm'),
+    )?.[1] ?? ''
+  )
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+
+test('T-50-05 only web publishes ports: 80:8080 and 443:8443', () => {
   for (const n of names) {
     assert.equal(!!key(n, 'ports'), n === 'web', `${n} ports`)
   }
-  assert.match(services.web, /- '80:8080'/)
+  assert.deepEqual(entries('web', 'ports'), ["- '80:8080'", "- '443:8443'"])
+})
+
+test('T-58-01 web mounts the certificate folder read-only and gets WEB_ORIGIN only', () => {
+  assert.deepEqual(entries('web', 'volumes'), [
+    '- /opt/trip-board/tls:/etc/nginx/tls:ro',
+  ])
+  assert.deepEqual(entries('web', 'environment'), [
+    'WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is not set}',
+  ])
+  assert.match(services.web, /^ {4}read_only: true$/m)
+  assert.match(services.web, /^ {4}cap_drop: \[ALL\]$/m)
+})
+
+test('T-60-14 api gets DISCORD_BOT_TOKEN, optional, and web does not', () => {
+  assert.match(
+    services.api,
+    /^ {6}DISCORD_BOT_TOKEN: \$\{DISCORD_BOT_TOKEN:-\}$/m,
+  )
+  assert.doesNotMatch(services.web, /DISCORD_BOT_TOKEN/)
+})
+
+// R-79-01: the API never sees the owner's password.
+test('T-79-02 only migrate logs in as the owner of the database', () => {
+  const url = (svc) => services[svc].match(/^ {6}DATABASE_URL: (.*)$/m)?.[1]
+  assert.match(url('api'), /^postgres:\/\/tripboard_api:\$\{API_DB_PASSWORD:\?/)
+  assert.match(
+    url('migrate'),
+    /^postgres:\/\/tripboard:\$\{POSTGRES_PASSWORD:\?/,
+  )
+  assert.doesNotMatch(services.api, /POSTGRES_PASSWORD/)
+  assert.doesNotMatch(services.web, /_PASSWORD/)
+  assert.match(
+    services.migrate,
+    /^ {6}API_DB_PASSWORD: \$\{API_DB_PASSWORD:\?/m,
+  )
+})
+
+// R-79-04. The stores name no network, so they stay on `default`: a renamed
+// one would cut the running api off while `migrate` runs.
+test('T-79-02 web shares a network with api only', () => {
+  assert.match(text, /^networks:\n {2}front:\n {2}default:\n$/m)
+  assert.equal(key('web', 'networks')[1].trim(), '[front]')
+  assert.equal(key('api', 'networks')[1].trim(), '[front, default]')
+  for (const n of ['migrate', 'postgres', 'minio']) {
+    assert.equal(key(n, 'networks'), null, n)
+  }
+})
+
+test('T-55-06 the api trusts exactly one proxy hop', () => {
+  assert.match(services.api, /^ {6}TRUST_PROXY_HOPS: '1'$/m)
 })
 
 test('T-50-05 every service has restart, healthcheck and the journald driver', () => {
@@ -107,5 +168,13 @@ test('T-50-05 wiring: images, volumes, waits and no env_file', () => {
     /^volumes:\n {2}tripboard-postgres:\n {2}tripboard-minio:\n$/m,
   )
   assert.match(text, /@postgres:5432\/tripboard/)
-  assert.match(text, /S3_ENDPOINT: http:\/\/minio:9000/)
+  // R-59-09: MinIO is the default, another provider overrides both.
+  assert.match(
+    services.api,
+    /S3_ENDPOINT: \$\{S3_ENDPOINT:-http:\/\/minio:9000\}/,
+  )
+  assert.match(
+    services.api,
+    /S3_SECRET_KEY: \$\{S3_SECRET_KEY:-\$\{MINIO_ROOT_PASSWORD:\?/,
+  )
 })

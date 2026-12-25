@@ -103,7 +103,25 @@ test('T-51-01 the production build draws the map from one bundled worker', async
     },
   )
 
-  await page.goto(japan)
+  // T-63-07: nothing the map page does may break the policy nginx sends. The
+  // console also reports what happens inside the worker.
+  const cspErrors: string[] = []
+  context.on('console', (message) => {
+    if (/content security policy/i.test(message.text()))
+      cspErrors.push(message.text())
+  })
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(window, { __csp: seen })
+    document.addEventListener('securitypolicyviolation', (event) =>
+      seen.push(`${event.violatedDirective} ${event.blockedURI}`),
+    )
+  })
+
+  const first = await page.goto(japan)
+  expect(await first!.headerValue('content-security-policy')).toContain(
+    "default-src 'self'",
+  )
   await page.waitForFunction(
     () => !!(window as unknown as { __tripboardMap?: unknown }).__tripboardMap,
     undefined,
@@ -139,6 +157,11 @@ test('T-51-01 the production build draws the map from one bundled worker', async
       .first(),
   ).toBeVisible()
 
+  expect(
+    await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp),
+  ).toEqual([])
+  expect(cspErrors).toEqual([])
+
   expect([...workerUrls]).toHaveLength(1)
   const worker = responses.filter((r) => workerUrls.has(r.url()))
   expect(worker.map((r) => r.status())).toEqual([200])
@@ -159,7 +182,11 @@ test('T-51-01 the production build draws the map from one bundled worker', async
 
   // The test-only login stays unregistered in production. The app's Origin
   // keeps the origin check from being what answers.
-  const login = await context.request.post(`${origin}/api/test/login`, {
+  // Node does not know the --host-resolver-rules of the browser, so the call
+  // goes to the mapped address itself.
+  const direct = new URL(origin)
+  direct.hostname = '127.0.0.1'
+  const login = await context.request.post(`${direct.origin}/api/test/login`, {
     headers: { Origin: origin },
     data: {},
   })

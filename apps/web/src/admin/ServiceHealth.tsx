@@ -1,7 +1,8 @@
-import type {
-  AdminOps,
-  HousekeepingJobName,
-  JobStatus,
+import {
+  deletionProblemMs,
+  type AdminOps,
+  type HousekeepingJobName,
+  type JobStatus,
 } from '@tripboard/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -141,6 +142,12 @@ export function ServiceHealth({ range }: { range: DashboardRange }) {
               ]}
             />
           </InsightChart>
+          <DmChart days={ops.days} locale={locale} />
+          <WaitingDeletions
+            waiting={ops.waitingDeletions}
+            now={now}
+            locale={locale}
+          />
           {runError ? (
             <ErrorNotice>{t('admin.dashboard.health.runFailed')}</ErrorNotice>
           ) : null}
@@ -238,5 +245,125 @@ export function ServiceHealth({ range }: { range: DashboardRange }) {
         </>
       )}
     </section>
+  )
+}
+
+/** R-78-05: photo files that wait for deletion; a problem after 24 hours. */
+function WaitingDeletions({
+  waiting: { count, oldestAt },
+  now,
+  locale,
+}: {
+  waiting: AdminOps['waitingDeletions']
+  now: number
+  locale: ReturnType<typeof activeLocale>
+}) {
+  const { t } = useTranslation()
+  const problem =
+    oldestAt != null && now - new Date(oldestAt).getTime() > deletionProblemMs
+  return (
+    <p
+      data-testid="ops-deletions"
+      data-problem={problem ? 'true' : 'false'}
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-border bg-card p-4 text-sm shadow-panel"
+    >
+      <span className="font-medium">
+        {t('admin.dashboard.health.deletions.waiting', {
+          number: formatCount(count, locale),
+        })}
+      </span>
+      {oldestAt ? (
+        <span>
+          {t('admin.dashboard.health.deletions.oldest', {
+            when: relativeTime(oldestAt, locale, now),
+          })}
+        </span>
+      ) : null}
+      {problem ? (
+        <span className="rounded-full border border-danger px-2 py-0.5 text-xs font-semibold text-danger">
+          {t('admin.dashboard.health.deletions.problem')}
+        </span>
+      ) : null}
+    </p>
+  )
+}
+
+/** R-60-10: Discord DMs per day by outcome. */
+function DmChart({
+  days,
+  locale,
+}: {
+  days: AdminOps['days']
+  locale: ReturnType<typeof activeLocale>
+}) {
+  const { t } = useTranslation()
+  const title = t('admin.dashboard.health.dm.chart')
+  const series = [
+    {
+      key: 'sent',
+      field: 'discordDmSent',
+      color: 'var(--cat-planned)',
+    },
+    {
+      key: 'refused',
+      field: 'discordDmRefused',
+      color: 'var(--cat-maybe)',
+    },
+    { key: 'failed', field: 'discordDmFailed', color: 'var(--danger)' },
+  ] as const
+
+  if (!days.some((day) => series.some((item) => day[item.field] > 0))) {
+    return (
+      <section
+        data-testid="chart-dm"
+        aria-labelledby="chart-dm-title"
+        className="rounded-card border border-border bg-card p-4 shadow-panel"
+      >
+        <h2 id="chart-dm-title" className="mb-3 font-semibold">
+          {title}
+        </h2>
+        <p className="text-muted">{t('admin.dashboard.health.dm.empty')}</p>
+      </section>
+    )
+  }
+
+  return (
+    <InsightChart
+      testId="chart-dm"
+      title={title}
+      points={days.length}
+      columns={[
+        { key: 'day', label: t('admin.dashboard.day') },
+        ...series.map((item) => ({
+          key: item.key,
+          label: t(`admin.dashboard.health.dm.${item.key}`),
+        })),
+      ]}
+      rows={days.map((day) => ({
+        key: day.day,
+        cells: [
+          formatDate(day.day, locale),
+          ...series.map((item) => formatCount(day[item.field], locale)),
+        ],
+      }))}
+    >
+      <MultiLineChart
+        series={series.map((item) => ({
+          color: item.color,
+          values: days.map((day) => day[item.field]),
+        }))}
+      />
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {series.map((item) => (
+          <li key={item.key} className="flex items-center gap-2">
+            <span
+              className="size-3 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            {t(`admin.dashboard.health.dm.${item.key}`)}
+          </li>
+        ))}
+      </ul>
+    </InsightChart>
   )
 }

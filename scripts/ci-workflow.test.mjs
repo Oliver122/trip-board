@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { URL, fileURLToPath } from 'node:url'
@@ -21,7 +22,10 @@ test('T-36-02 workflow_dispatch is a trigger', () => {
 
 test('T-36-02 pr-verified runs only on push, reads actions, exposes verified', () => {
   const j = job('pr-verified')
-  assert.match(j, /if: github\.event_name == 'push'/)
+  assert.match(
+    j,
+    /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/,
+  )
   assert.match(j, /actions: read/)
   assert.match(j, /outputs:\n\s+verified:/)
 })
@@ -31,6 +35,7 @@ test("T-36-02 test jobs skip when verified == 'true' and run on dispatch", () =>
     const j = job(name)
     assert.match(j, /needs\.pr-verified\.outputs\.verified != 'true'/, name)
     assert.match(j, /needs: .*pr-verified/, name)
+
     // a skipped pr-verified (pull request, dispatch) must not skip the job
     assert.match(j, /!cancelled\(\)/, name)
   }
@@ -38,7 +43,7 @@ test("T-36-02 test jobs skip when verified == 'true' and run on dispatch", () =>
 
 test('T-36-02 ci-passed needs pr-verified and uploads tested-tree on pull requests only', () => {
   const j = job('ci-passed')
-  assert.match(j, /needs: \[pr-verified,/)
+  assert.match(j, /needs: \[plan, pr-verified,/)
   assert.match(j, /EVENT_NAME: \$\{\{ github\.event_name \}\}/)
   const upload = j.slice(j.indexOf('upload-artifact'))
   assert.match(upload, /name: tested-tree-/)
@@ -56,21 +61,6 @@ test('T-36-02 deploy keeps main-only conditions and runs after dispatch', () => 
   // skipped every verified deploy; only ci-passed's own result may decide.
   assert.match(j, /!cancelled\(\) && needs\.ci-passed\.result == 'success'/)
   assert.doesNotMatch(j, /if: \$\{\{ success\(\)/)
-})
-
-test('e2e runs every shard once: two for chromium, three for firefox, four for webkit (C-OPS-21)', () => {
-  const shards = {}
-  for (const [, project, , shard] of job('e2e').matchAll(
-    /- project: (\w+)\n\s+browser: (\w+)\n(?:\s+shard: (\S+)\n)?/g,
-  )) {
-    ;(shards[project] ??= []).push(shard ?? 'all')
-  }
-  assert.deepEqual(shards, {
-    chromium: ['1/2', '2/2'],
-    firefox: ['1/3', '2/3', '3/3'],
-    webkit: ['1/4', '2/4', '3/4', '4/4'],
-    mobile: ['all'],
-  })
 })
 
 test('T-51-01 build job opens the production build in a browser after the start check', () => {
@@ -151,7 +141,7 @@ test('T-49-01 build job migrates with the built CLI and checks the production st
 
 test('T-50-01 image job runs after static, and on a verified push when static is skipped (R-50-03)', () => {
   const j = job('image')
-  assert.match(j, /needs: \[pr-verified, static\]/)
+  assert.match(j, /needs: \[plan, pr-verified, static\]/)
   assert.match(j, /timeout-minutes: \d+/)
   const cond = j.match(/if: (.*)/)[1]
   assert.match(cond, /!cancelled\(\)/)
@@ -189,6 +179,47 @@ test('T-50-01 nothing is pushed on pull requests and the push comes last, after 
   assert.match(j, /manifest inspect "\$image:\$GITHUB_SHA"/)
 })
 
+test('T-50-01 a failed image push is tried three times, and :<sha> is pushed last', () => {
+  const step = job('image').split('name: Push the images')[1]
+  const script = step.split('run: |\n')[1].replace(/^ {10}/gm, '')
+  // `fails` pushes fail before the first one works; `present` is on GHCR.
+  const run = (fails, present = '') => {
+    const stub = `
+      fails=${fails}
+      sleep() { :; }
+      docker() {
+        case "$1" in
+          manifest) [ "$3" = "${present}" ] ;;
+          push)
+            echo "push $2"
+            if [ "$fails" -gt 0 ]; then fails=$((fails - 1)); return 1; fi ;;
+        esac
+      }
+    `
+    const r = spawnSync('bash', ['-e', '-c', stub + script], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        API_IMAGE: 'api',
+        WEB_IMAGE: 'web',
+        GITHUB_SHA: 'abc',
+      },
+    })
+    return { status: r.status, pushes: r.stdout.match(/^push .*$/gm) ?? [] }
+  }
+  const all = ['push api:main', 'push api:abc', 'push web:main', 'push web:abc']
+  assert.deepEqual(run(0), { status: 0, pushes: all })
+  assert.deepEqual(run(2), {
+    status: 0,
+    pushes: ['push api:main', 'push api:main', ...all],
+  })
+  assert.deepEqual(run(3), {
+    status: 1,
+    pushes: ['push api:main', 'push api:main', 'push api:main'],
+  })
+  assert.deepEqual(run(0, 'api:abc'), { status: 0, pushes: all.slice(2) })
+})
+
 test('T-50-03 Trivy writes the table to the summary before the gate, and the gate ignores unfixed findings (R-50-04)', () => {
   const j = job('image')
   assert.match(j, /GITHUB_STEP_SUMMARY/)
@@ -212,6 +243,14 @@ test('T-50-04 the image job runs the smoke test on the built images', () => {
   const j = job('image')
   assert.match(j, /IMAGE_TAG: \$\{\{ github\.sha \}\}/)
   assert.match(j, /run: bash scripts\/image-smoke\.sh/)
+  // 80 and 443 can be taken on a runner; compose.test.mjs checks the real ports.
+  assert.match(j, /SMOKE_PORT: '18080'\n\s+SMOKE_TLS_PORT: '18443'/)
+})
+
+test('T-69-02 the image job restores a dump before the images are pushed', () => {
+  const j = job('image')
+  const at = j.indexOf('run: bash scripts/image-restore.sh')
+  assert.ok(at > 0 && at < j.indexOf('name: Log in to GHCR'))
 })
 
 test('T-50-01 third-party actions of the image job are pinned by commit SHA', () => {
@@ -225,7 +264,7 @@ test('T-50-01 third-party actions of the image job are pinned by commit SHA', ()
 })
 
 test('T-50-01 ci-passed needs the image job', () => {
-  assert.match(job('ci-passed'), /needs: \[pr-verified, static, image,/)
+  assert.match(job('ci-passed'), /needs: \[plan, pr-verified, static, image,/)
 })
 
 test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-50-08)', () => {
@@ -235,17 +274,91 @@ test('T-50-03 deploy job installs no node tooling and runs the image deploy (R-5
   assert.ok(at('write-deploy-env.sh') < at('deploy.sh "$GITHUB_SHA"'))
   assert.ok(at('deploy.sh "$GITHUB_SHA"') < at('deploy-health.sh'))
   assert.match(j, /POSTGRES_PASSWORD: \$\{\{ secrets\.POSTGRES_PASSWORD \}\}/)
+  // R-79-05
+  assert.match(j, /API_DB_PASSWORD: \$\{\{ secrets\.API_DB_PASSWORD \}\}/)
   assert.match(
     j,
     /MINIO_ROOT_PASSWORD: \$\{\{ secrets\.MINIO_ROOT_PASSWORD \}\}/,
   )
   assert.match(j, /GHCR_READ_TOKEN: \$\{\{ secrets\.GHCR_READ_TOKEN \}\}/)
-  assert.doesNotMatch(
-    j,
-    /DATABASE_URL|S3_ENDPOINT|S3_SECRET_KEY|WEB_PORT|API_PORT|DEPLOY_PATH/,
-  )
+  assert.doesNotMatch(j, /DATABASE_URL|WEB_PORT|API_PORT|DEPLOY_PATH/)
+  // R-59-09: another S3 provider is chosen with these two.
+  assert.match(j, /S3_ENDPOINT: \$\{\{ vars\.S3_ENDPOINT \}\}/)
+  assert.match(j, /S3_SECRET_KEY: \$\{\{ secrets\.S3_SECRET_KEY \}\}/)
   assert.match(
     j,
     /if: always\(\)\n\s+run: rm -f "\$RUNNER_TEMP\/server\.env" "\$RUNNER_TEMP\/deploy_key"/,
   )
+})
+
+test('T-65-04 the triggers include dev and main pushes', () => {
+  assert.match(text, /^ {2}push:\n {4}branches: \[main, dev\]$/m)
+})
+
+test('T-65-04 plan is the first job and e2e takes its matrix from it', () => {
+  assert.match(text, /^jobs:\n(?: {2}#.*\n)*? {2}plan:\n/m)
+  const j = job('plan')
+  assert.match(j, /fetch-depth: 0/)
+  assert.match(j, /run: node scripts\/ci-plan\.mjs/)
+  assert.match(j, /matrix: \$\{\{ steps\.plan\.outputs\.matrix \}\}/)
+  const e2e = job('e2e')
+  assert.match(
+    e2e,
+    /matrix: \$\{\{ fromJson\(needs\.plan\.outputs\.matrix\) \}\}/,
+  )
+  assert.match(e2e, /needs: \[plan, /)
+  assert.match(e2e, /--pass-with-no-tests \$SPECS/)
+  assert.doesNotMatch(e2e, /- project: /)
+})
+
+test('T-65-04 static and build do not depend on the mode, image does', () => {
+  for (const name of ['static', 'build']) {
+    assert.doesNotMatch(job(name), /needs\.plan|mode/, name)
+  }
+  const image = job('image')
+  assert.match(image, /needs: \[plan, /)
+  assert.match(image, /needs\.plan\.outputs\.image == 'true'/)
+})
+
+test('T-65-04 image push, login and deploy are limited to main', () => {
+  const image = job('image')
+  const guarded = [
+    ...image.matchAll(/- name: (Log in to GHCR|Push the images)\n\s+if: (.*)/g),
+  ]
+  assert.equal(guarded.length, 2)
+  for (const [, , cond] of guarded) {
+    assert.match(cond, /github\.ref == 'refs\/heads\/main'/)
+  }
+  assert.match(job('deploy'), /github\.ref == 'refs\/heads\/main'/)
+})
+
+test('T-65-04 tested-tree is uploaded only by a pull request run in full mode', () => {
+  const j = job('ci-passed')
+  const steps = j.slice(j.indexOf('Record the tested tree'))
+  const conds = [...steps.matchAll(/if: (\$\{\{ success\(\).*\}\})/g)]
+  assert.equal(conds.length, 2)
+  for (const [, cond] of conds) {
+    assert.match(cond, /github\.event_name == 'pull_request'/)
+    assert.match(cond, /needs\.plan\.outputs\.mode == 'full'/)
+  }
+  assert.match(j, /REF: \$\{\{ github\.ref \}\}/)
+})
+
+test('T-65-04 a push run is never cancelled, a pull request run is', () => {
+  assert.match(
+    text,
+    /^concurrency:\n {2}group: ci-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m,
+  )
+})
+
+test('T-65-04 every Dependabot entry has target-branch dev (R-65-07)', () => {
+  const file = fs.readFileSync(
+    fileURLToPath(new URL('../.github/dependabot.yml', import.meta.url)),
+    'utf8',
+  )
+  const entries = file.split(/^ {2}- package-ecosystem: /m).slice(1)
+  assert.equal(entries.length, 4)
+  for (const entry of entries) {
+    assert.match(entry, /^ {4}target-branch: dev$/m, entry.split('\n')[0])
+  }
 })

@@ -367,12 +367,17 @@ export async function seedDatabase(
     // sessions is fresh and geocode has no row ("Not yet run").
     await client.query('DELETE FROM ops_counters')
     await client.query(`
-      INSERT INTO ops_counters (day, http_5xx, http_429, api_starts)
+      INSERT INTO ops_counters
+        (day, http_5xx, http_429, api_starts, image_reads, image_bytes_served)
       SELECT
         ((now() AT TIME ZONE 'UTC')::date - offs),
         CASE offs WHEN 3 THEN 3 WHEN 11 THEN 1 ELSE 0 END,
         CASE offs WHEN 5 THEN 4 WHEN 12 THEN 2 WHEN 20 THEN 1 ELSE 0 END,
-        CASE WHEN offs % 7 = 0 THEN 2 WHEN offs % 4 = 1 THEN 1 ELSE 0 END
+        CASE WHEN offs % 7 = 0 THEN 2 WHEN offs % 4 = 1 THEN 1 ELSE 0 END,
+        -- R-59-05: 0-2 reads of a seeded photo a day, so the 30-day traffic
+        -- is a few times the stored bytes, like the ratio a small site sees.
+        (offs * 7 + offs / 4) % 3,
+        (offs * 7 + offs / 4) % 3 * (SELECT COALESCE(round(avg(bytes)), 250000)::bigint FROM images)
       FROM generate_series(0, 29) AS offs
     `)
     await client.query('DELETE FROM job_runs')

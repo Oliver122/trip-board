@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures'
 import { expectNoSeriousViolations } from './a11y'
 import { api, testLogin } from './api'
 import { expectHover } from './hover'
+import { setTheme } from './helpers/theme'
 
 const japanTrip = '/trips/10000000-0000-0000-0000-000000000001'
 const shibuya = '20000000-0000-0000-0000-000000000001'
@@ -330,7 +331,7 @@ test('T-20-16 main flows with errors stay accessible in both themes', async ({
   await page.setViewportSize({ width: 1280, height: 800 })
   await login(page, sven)
   await setLocale(page, 'en')
-  await page.getByRole('button', { name: 'Light' }).click()
+  await setTheme(page, 'light')
 
   await page.goto('/trips')
   await expectNoSeriousViolations(page)
@@ -339,14 +340,14 @@ test('T-20-16 main flows with errors stay accessible in both themes', async ({
   await expect(page.getByText('Enter a name.')).toBeVisible()
   await expectNoSeriousViolations(page)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
   await page.getByRole('button', { name: 'New trip' }).click()
   await page.getByRole('button', { name: 'Create trip' }).click()
   await expect(page.getByText('Enter a name.')).toBeVisible()
   await expectNoSeriousViolations(page)
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Light' }).click()
+  await setTheme(page, 'light')
   await page.goto(japanTrip)
   await expect(
     page.getByRole('heading', { name: 'Things to do' }),
@@ -356,7 +357,10 @@ test('T-20-16 main flows with errors stay accessible in both themes', async ({
   await expect(page.getByRole('dialog', { name: 'Members' })).toBeVisible()
   await expectNoSeriousViolations(page)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Dark' }).click()
+  await setTheme(page, 'dark')
+  await expect(
+    page.getByRole('heading', { name: 'Things to do' }),
+  ).toBeVisible()
   await expectNoSeriousViolations(page)
   await page.getByRole('button', { name: /^Members/ }).click()
   await expect(page.getByRole('dialog', { name: 'Members' })).toBeVisible()
@@ -365,7 +369,8 @@ test('T-20-16 main flows with errors stay accessible in both themes', async ({
   await page.goto(`${japanTrip}/schedule`)
   await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible()
   await expectNoSeriousViolations(page)
-  await page.getByRole('button', { name: 'Light' }).click()
+  await setTheme(page, 'light')
+  await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible()
   await expectNoSeriousViolations(page)
 })
 

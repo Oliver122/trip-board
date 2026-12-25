@@ -1,4 +1,6 @@
-import { LocateFixed, Minus, Plus } from 'lucide-react'
+import { LocateButton } from './LocateButton'
+import { locateZoom } from './locate'
+import { Minus, Plus } from 'lucide-react'
 import { hoverClass } from '../components/ui/hover'
 import { cn } from '../lib/utils'
 import { setWorkerUrl, type Map as MaplibreMap } from 'maplibre-gl'
@@ -37,8 +39,10 @@ import {
   nextProblem,
   type MapProblem,
 } from './mapError'
+import { useTilePrefetch } from './tile-prefetch-controller'
 import { Pin } from './Pin'
 import { PhotoLayer } from './PhotoLayer'
+import { PlanAddPopup } from './PlanAddPopup'
 import { PlanLayer, PlanOverlay, useDayCardsSetting } from './PlanLayer'
 import { mapLandColor, mapStyle } from './style'
 import {
@@ -80,9 +84,11 @@ export function TripMap({
   plan = null,
   onPlanStop,
   onFocusDay,
+  onAddToPlan,
   photos = null,
   onPhoto,
   onPhotoMove,
+  hidden = false,
 }: {
   bbox: LngLatBounds
   spots: MapSpot[]
@@ -112,10 +118,17 @@ export function TripMap({
   plan?: PlanMapScene | null
   onPlanStop?: (linkId: string, date: string) => void
   onFocusDay?: (date: string | null) => void
+  /** The popup's button: true when the spot was added or moved (R-64-05). */
+  onAddToPlan?: (spotId: string) => Promise<boolean>
   /** The photobook's photo markers; null everywhere else (R-47-07). */
   photos?: PhotoMapScene | null
   onPhoto?: (id: string) => void
   onPhotoMove?: (id: string, lng: number, lat: number) => void
+  /**
+   * R-61-04: the map is invisible, on the settings tab or as the closed
+   * photobook map.
+   */
+  hidden?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const dark = useDark()
@@ -133,6 +146,9 @@ export function TripMap({
   const workerFailedMap = useRef<MaplibreMap | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(false)
+  // The instance of the latest `load`; a remount brings a new one.
+  const [prefetchMap, setPrefetchMap] = useState<MaplibreMap | null>(null)
+  useTilePrefetch(prefetchMap, hidden)
   const [camera, setCamera] = useState({ bounds: bbox, zoom: 4 })
   const style = useMemo(
     () => mapStyle(locale, dark ? 'dark' : 'light'),
@@ -153,6 +169,45 @@ export function TripMap({
       ),
     [spots, camera, undatedIds],
   )
+  // R-64-01: the spot whose add popup is open, one at a time.
+  const [popupSpotId, setPopupSpotId] = useState<string | null>(null)
+  const [popupBusy, setPopupBusy] = useState(false)
+  const popupBusyRef = useRef(false)
+  const onAddToPlanRef = useRef(onAddToPlan)
+  onAddToPlanRef.current = onAddToPlan
+  const popupSpot = popupSpotId
+    ? (spots.find((spot) => spot.id === popupSpotId) ?? null)
+    : null
+  const canAdd = plan?.add != null && !placing
+  // The popup goes with the plan scene (tab change), a new-spot placement and
+  // the spot itself (deleted, or dated by someone else) (R-64-06).
+  const popupGone =
+    popupSpotId != null &&
+    (!canAdd || !popupSpot || !plan?.undatedSpotIds.includes(popupSpotId))
+  useEffect(() => {
+    if (popupGone) setPopupSpotId(null)
+  }, [popupGone])
+  const closePopup = useCallback((spotId: string, restoreFocus: boolean) => {
+    setPopupSpotId((current) => (current === spotId ? null : current))
+    if (!restoreFocus) return
+    const pin = containerRef.current?.querySelector<HTMLElement>(
+      `[data-testid="pin-${spotId}"]`,
+    )
+    pin?.focus()
+  }, [])
+  async function addFromPopup(spotId: string) {
+    if (popupBusyRef.current) return
+    popupBusyRef.current = true
+    setPopupBusy(true)
+    try {
+      const done = (await onAddToPlanRef.current?.(spotId)) ?? false
+      if (done)
+        setPopupSpotId((current) => (current === spotId ? null : current))
+    } finally {
+      popupBusyRef.current = false
+      setPopupBusy(false)
+    }
+  }
   const wide = useMediaQuery('(min-width: 1024px)')
   const [dayCards, setDayCards] = useDayCardsSetting()
   const onPlanStopRef = useRef(onPlanStop)
@@ -438,6 +493,7 @@ export function TripMap({
             setProblem((current) => (current === 'worker' ? null : current))
           }
           setLoaded(true)
+          setPrefetchMap(map)
           if (scopeRef.current === openingScope.current) {
             commitViewport(map, scopeRef.current)
           }
@@ -454,8 +510,12 @@ export function TripMap({
           commitViewport(event.target, eventScope)
         }}
         onClick={(event) => {
-          if (!placing || !onPlace) return
           const target = event.originalEvent.target
+          const onControl =
+            target instanceof Element &&
+            target.closest('button, [role="dialog"]') != null
+          if (popupSpotId && !onControl) setPopupSpotId(null)
+          if (!placing || !onPlace) return
           if (target instanceof Element && target.closest('button')) return
           onPlace(event.lngLat.lng, event.lngLat.lat)
         }}
@@ -545,13 +605,37 @@ export function TripMap({
                 }
                 hover={item.spot.id === hoverId}
                 testId={`pin-${item.spot.id}`}
-                onClick={() => onSelect(item.spot.id)}
+                onClick={() => {
+                  if (plan) {
+                    if (canAdd) setPopupSpotId(item.spot.id)
+                    return
+                  }
+                  onSelect(item.spot.id)
+                }}
                 onMouseEnter={() => onHover(item.spot.id)}
                 onMouseLeave={() => onHover(null)}
               />
             </Marker>
           ),
         )}
+        {plan?.add && popupSpot && !popupGone ? (
+          <Marker
+            key={`add-popup-${popupSpot.id}`}
+            longitude={popupSpot.lng}
+            latitude={popupSpot.lat}
+            anchor="bottom"
+            offset={[0, -22]}
+            style={{ zIndex: 6 }}
+          >
+            <PlanAddPopup
+              spotTitle={popupSpot.title}
+              target={plan.add(popupSpot.id)}
+              busy={popupBusy}
+              onAdd={() => void addFromPopup(popupSpot.id)}
+              onClose={(restoreFocus) => closePopup(popupSpot.id, restoreFocus)}
+            />
+          </Marker>
+        ) : null}
         {plan ? (
           <PlanLayer
             plan={plan}
@@ -637,24 +721,16 @@ export function TripMap({
         >
           <Minus aria-hidden="true" className="size-4" />
         </Button>
-        <Button
-          variant="outline"
-          className="size-11 px-0"
-          aria-label={t('board.locate')}
-          onClick={() => {
-            if (!navigator.geolocation) return
-            navigator.geolocation.getCurrentPosition((position) => {
-              withMap((map) => {
-                map.easeTo({
-                  center: [position.coords.longitude, position.coords.latitude],
-                  zoom: Math.max(map.getZoom(), 12),
-                })
-              })
-            })
-          }}
-        >
-          <LocateFixed aria-hidden="true" className="size-4" />
-        </Button>
+        <LocateButton
+          onPosition={({ lng, lat }) =>
+            withMap((map) =>
+              map.easeTo({
+                center: [lng, lat],
+                zoom: locateZoom(map.getZoom()),
+              }),
+            )
+          }
+        />
       </div>
       <p className="absolute bottom-2 left-3 z-10 m-0 rounded bg-card/90 px-1.5 py-0.5 text-[11px] text-muted">
         <a

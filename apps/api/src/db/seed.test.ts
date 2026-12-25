@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { loadConfig } from '../config.js'
+import { testBucket } from '../images/test-bucket.js'
 import { createS3Storage } from '../images/storage.js'
 import { createTestDatabase, type TestDatabase } from './test-db.js'
 import { seedCounts, seedDatabase, seedIds } from './seed.js'
@@ -76,7 +77,7 @@ describe.skipIf(!hasDb)('seed', () => {
       DATABASE_URL: db.url,
       NODE_ENV: 'test',
       WEB_ORIGIN: 'http://127.0.0.1:5180',
-      S3_BUCKET: 'tripboard-seed-test',
+      S3_BUCKET: testBucket('tripboard-seed-test'),
     })
     const storage = createS3Storage(config)
     await seedDatabase(db.pool, { storage })
@@ -244,5 +245,21 @@ describe.skipIf(!hasDb)('seed', () => {
        FROM ops_counters`,
     )
     expect(Number(days.rows[0]?.failures)).toBeGreaterThan(0)
+    // R-59-05: every seeded read is one average seeded photo, and the 30-day
+    // traffic is a few times the stored bytes.
+    const traffic = await db.pool.query<{ days: string; ratio: string }>(
+      `SELECT
+         count(*) FILTER (
+           WHERE image_reads BETWEEN 0 AND 2
+             AND image_bytes_served =
+               image_reads * (SELECT round(avg(bytes))::bigint FROM images)
+         ) AS days,
+         sum(image_bytes_served)::float8 /
+           (SELECT sum(bytes) FROM images) AS ratio
+       FROM ops_counters`,
+    )
+    expect(Number(traffic.rows[0]?.days)).toBe(seedCounts.opsCounters)
+    expect(Number(traffic.rows[0]?.ratio)).toBeGreaterThan(1)
+    expect(Number(traffic.rows[0]?.ratio)).toBeLessThan(20)
   })
 })

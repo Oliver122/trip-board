@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures'
+import { expectNoSeriousViolations } from './a11y'
 import { api, apiResponse, testLogin } from './api'
 import { waitForMapLoaded } from './map'
 
@@ -91,6 +92,38 @@ test('T-19-10 saving over someone else opens a conflict and use mine wins', asyn
   await owner.getByTestId('conflict-mine').click()
   await expect(owner.getByTestId('conflict-dialog')).toHaveCount(0)
   await expect(owner.getByTestId(`card-${spotId}`)).toContainText('Sven title')
+  await close()
+})
+
+test('T-75-06 saving trip settings over a rename opens the conflict dialog and use theirs shows the new name', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(60_000)
+  const { owner, guest, tripId, close } = await pair(browser, page)
+  const newName = `Renamed ${Date.now()}`
+  await owner.goto(`/trips/${tripId}/settings`)
+  await guest.goto(`/trips/${tripId}/settings`)
+  const name = (of: Page) =>
+    of.getByRole('textbox', { name: 'Name', exact: true })
+  await owner.getByLabel('Start date').fill('2026-04-01')
+  await name(guest).fill(newName)
+  await guest.getByRole('button', { name: 'Save', exact: true }).click()
+
+  // the live update has arrived: the heading is new, the form is not
+  await expect(owner.getByRole('heading', { name: newName })).toBeVisible()
+  await expect(name(owner)).not.toHaveValue(newName)
+  await expect(owner.getByLabel('Start date')).toHaveValue('2026-04-01')
+  await owner.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const conflict = owner.getByTestId('conflict-dialog')
+  await expect(conflict).toContainText('Aiko')
+  await expect(conflict).toContainText(newName)
+  await expectNoSeriousViolations(owner)
+  await owner.getByTestId('conflict-theirs').click()
+  await expect(conflict).toHaveCount(0)
+  await expect(name(owner)).toHaveValue(newName)
+  await expect(owner.getByLabel('Start date')).toHaveValue('')
   await close()
 })
 

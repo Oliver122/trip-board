@@ -2,10 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
+# A running push run (dev or main) is never cancelled. Of the pushes waiting
+# behind it GitHub keeps only the newest pending one. Pull request runs cancel.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -16,10 +18,33 @@ permissions:
   pull-requests: write
 
 jobs:
+  # R-65-03: decides which e2e jobs run. Only a pull request to a branch other
+  # than main gets the reduced `affected` mode; everything else runs in full.
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      image: ${{ steps.plan.outputs.image }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-plan.mjs
+
   # Only on main: proves the pushed commit is what a green pull request run
   # already tested, so the test jobs below can be skipped (scripts/ci-pr-verified.mjs).
   pr-verified:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -28,7 +53,7 @@ jobs:
     outputs:
       verified: ${{ steps.verify.outputs.verified }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -66,7 +91,7 @@ jobs:
       AUTH_SECRET: ci-auth-secret-value
       REQUIRE_DB: '1'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -76,7 +101,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - run: pnpm db:migrate
       - run: pnpm db:check
       - run: pnpm lint
@@ -129,7 +154,7 @@ jobs:
       S3_ACCESS_KEY: tripboard
       S3_SECRET_KEY: tripboard-secret
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -182,48 +207,16 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
-    needs: pr-verified
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.pr-verified.outputs.verified != 'true' }}
+    needs: [plan, pr-verified]
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Every browser is split over separate runners, so a slow runner or
-          # package download stays far from the 30-minute limit. WebKit is the
-          # slowest and gets four. Software WebGL fills both vCPUs, so Firefox
-          # runs one worker per job and gets a third shard.
-          - project: chromium
-            browser: chromium
-            shard: 1/2
-          - project: chromium
-            browser: chromium
-            shard: 2/2
-          - project: firefox
-            browser: firefox
-            shard: 1/3
-          - project: firefox
-            browser: firefox
-            shard: 2/3
-          - project: firefox
-            browser: firefox
-            shard: 3/3
-          - project: webkit
-            browser: webkit
-            shard: 1/4
-          - project: webkit
-            browser: webkit
-            shard: 2/4
-          - project: webkit
-            browser: webkit
-            shard: 3/4
-          - project: webkit
-            browser: webkit
-            shard: 4/4
-          # Under a minute of tests: not split.
-          - project: mobile
-            browser: chromium
+      # From scripts/ci-plan.mjs: the ten jobs of a full run (Chromium in two
+      # shards, Firefox in three, WebKit in four, mobile in one) or the few
+      # of an affected run. `specs` is empty for all specs.
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     services:
       postgres:
         image: postgres:16
@@ -248,7 +241,7 @@ jobs:
       AUTH_SECRET: ci-auth-secret-value
       REQUIRE_DB: '1'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Nothing here comes from Microsoft's repository, and its 403 fails apt-get update.
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
@@ -287,14 +280,23 @@ jobs:
         run: pnpm --filter @tripboard/web build
       - run: pnpm db:seed
       - name: Run Playwright
+        env:
+          SPECS: ${{ matrix.specs }}
         run: |
           project="${{ matrix.project }}"
           shard="${{ matrix.shard }}"
           args=("--project=$project")
+          # e2e-report merges every blob into one folder: keep the names apart
+          export PLAYWRIGHT_BLOB_FILE_NAME="report-$project.zip"
           if [ -n "$shard" ]; then
             args+=("--shard=$shard")
-            # e2e-report merges every blob into one folder: keep the names apart
             export PLAYWRIGHT_BLOB_FILE_NAME="report-$project-${shard%/*}.zip"
+          fi
+          if [ -n "$SPECS" ]; then
+            # The specs may hold no test for this project (a mobile job).
+            # Unquoted on purpose: one argument per spec.
+            # shellcheck disable=SC2206
+            args+=(--pass-with-no-tests $SPECS)
           fi
           if [ "$project" = "firefox" ]; then
             export LIBGL_ALWAYS_SOFTWARE=1
@@ -306,16 +308,16 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: blob-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', strategy.job-index) || '' }}
+          name: blob-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: blob-report/
           retention-days: 1
 
   e2e-report:
-    if: ${{ !cancelled() && needs.pr-verified.outputs.verified != 'true' }}
-    needs: [pr-verified, e2e]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.pr-verified.outputs.verified != 'true' }}
+    needs: [plan, pr-verified, e2e]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -345,8 +347,8 @@ jobs:
   # them to GHCR. Runs on a verified push to main too (static is skipped then),
   # because the deploy pulls the images of this commit.
   image:
-    if: ${{ !cancelled() && (needs.static.result == 'success' || (needs.static.result == 'skipped' && needs.pr-verified.outputs.verified == 'true')) }}
-    needs: [pr-verified, static]
+    if: ${{ !cancelled() && needs.plan.outputs.image == 'true' && (needs.static.result == 'success' || (needs.static.result == 'skipped' && needs.pr-verified.outputs.verified == 'true')) }}
+    needs: [plan, pr-verified, static]
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     permissions:
@@ -358,7 +360,7 @@ jobs:
       # Pull requests build the merge commit; nothing is pushed from there.
       IMAGE_TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Hash the Compose file and take the date
         id: compose
@@ -442,8 +444,19 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           skip-setup-trivy: true
+      # Ports 80 and 443 can be taken on a runner: that stopped the deploy of
+      # step 58. Ports below 32768 are not handed out for outgoing connections.
       - name: Smoke test the images
+        env:
+          SMOKE_PORT: '18080'
+          SMOKE_TLS_PORT: '18443'
         run: bash scripts/image-smoke.sh
+      # T-67-05: two 50-megapixel originals within the api's 384 MB.
+      - name: Check the memory of photo processing
+        run: bash scripts/image-memory.sh
+      # T-69-02: a deploy's dump brings the data back as docs/SERVER_MOVE.md says.
+      - name: Restore the dump of a deploy
+        run: bash scripts/image-restore.sh
       # Only after the scan and the smoke test passed, and only on main.
       - name: Log in to GHCR
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
@@ -455,30 +468,41 @@ jobs:
       - name: Push the images
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Oliver122/trip-board' }}
         run: |
+          # GHCR sometimes ends an upload with an error such as "unknown blob".
+          push() {
+            for try in 1 2 3; do
+              docker push "$1" && return
+              [ "$try" = 3 ] || sleep $((try * 15))
+            done
+            echo "::error::$1 could not be pushed in 3 tries."
+            return 1
+          }
           for image in "$API_IMAGE" "$WEB_IMAGE"; do
             # A :<sha> tag is never overwritten: a re-run keeps the first push.
             if docker manifest inspect "$image:$GITHUB_SHA" >/dev/null 2>&1; then
               echo "$image:$GITHUB_SHA already exists, not pushed again."
               continue
             fi
-            docker push "$image:$GITHUB_SHA"
+            # :<sha> goes last, so a re-run that finds it has nothing left to do.
             docker tag "$image:$GITHUB_SHA" "$image:main"
-            docker push "$image:main"
+            push "$image:main"
+            push "$image:$GITHUB_SHA"
           done
 
   ci-passed:
     if: always()
-    needs: [pr-verified, static, image, build, e2e, e2e-report]
+    needs: [plan, pr-verified, static, image, build, e2e, e2e-report]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Require every check to succeed
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           NEEDS: ${{ toJson(needs) }}
         run: node scripts/ci-passed.mjs
       - name: Record the tested tree
-        if: ${{ success() && github.event_name == 'pull_request' }}
+        if: ${{ success() && github.event_name == 'pull_request' && needs.plan.outputs.mode == 'full' }}
         id: tree
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
@@ -486,7 +510,7 @@ jobs:
           echo "{\"tree\":\"$tree\",\"pr\":${{ github.event.pull_request.number }}}" > tested-tree/tested-tree.json
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
-        if: ${{ success() && github.event_name == 'pull_request' }}
+        if: ${{ success() && github.event_name == 'pull_request' && needs.plan.outputs.mode == 'full' }}
         with:
           name: tested-tree-${{ github.event.pull_request.number }}-${{ steps.tree.outputs.tree }}
           path: tested-tree/
@@ -512,6 +536,7 @@ jobs:
       DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
       AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      API_DB_PASSWORD: ${{ secrets.API_DB_PASSWORD }}
       MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
       GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
       ADMIN_DISCORD_IDS: ${{ vars.ADMIN_DISCORD_IDS }}
@@ -519,11 +544,14 @@ jobs:
       NOMINATIM_BASE_URL: ${{ vars.NOMINATIM_BASE_URL }}
       NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
       COMMONS_BASE_URL: ${{ vars.COMMONS_BASE_URL }}
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
       S3_BUCKET: ${{ vars.S3_BUCKET }}
       S3_REGION: ${{ vars.S3_REGION }}
       S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+      S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Write the server .env
         run: bash scripts/write-deploy-env.sh
       - name: Deploy

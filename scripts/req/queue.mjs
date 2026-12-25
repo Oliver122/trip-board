@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Merge queue for the integration watchdog (step 54, scripts/req/integrate.mjs):
-// order of the pull requests, mechanical conflicts and check results.
+// order of the pull requests, mechanical conflicts and check results. Steps
+// are merged into `dev` (step 65); `main` only gets release candidates.
 //
 //   pnpm req:queue                    -> JSON {queue, held} of all ready PRs
 //   pnpm req:queue 54 55 '#61'        -> only these steps and PR numbers
@@ -16,17 +17,23 @@ const LOCALE = /^apps\/web\/src\/locales\/[^/]+\/[^/]+\.json$/
 
 const stepOf = (branch) => branch.match(/^step-(\d\d)-/)?.[1] ?? null
 
+// Before the switch-over origin/dev does not exist: nothing may be touched.
+export class MissingDev extends Error {
+  message =
+    'origin/dev not found: create dev (README, Switch-over) and git fetch'
+}
+
+export const isCandidate = (branch) => /^rc-/.test(branch)
+
 // prs: `gh pr list` rows. Returns the PRs in merge order and the ones that
 // cannot be merged now, each with a reason.
 //   only        step numbers and '#<pr>' to limit the queue to ([] = all)
 //   dependsOf   (pr) -> step numbers its step file depends on
-//   onMain      (step) -> true when main has that step
-//   baseMerged  (branch) -> true when main contains that branch
+//   onDev       (step) -> true when dev has that step
+//   baseMerged  (branch) -> true when dev contains that branch
 // `needs` of a queued PR are the open PRs that must be merged before it.
-export function buildQueue(
-  prs,
-  { owner, only, dependsOf, onMain, baseMerged },
-) {
+// A PR based on `main` or `dev` needs no other PR: the watchdog moves it to dev.
+export function buildQueue(prs, { owner, only, dependsOf, onDev, baseMerged }) {
   const held = []
   const hold = (pr, reason) =>
     held.push({ pr: pr.number, branch: pr.headRefName, reason })
@@ -37,8 +44,10 @@ export function buildQueue(
 
   let open = prs.filter(wanted).sort((a, b) => a.number - b.number)
   open = open.filter((pr) => {
+    // Only the user merges a release candidate.
+    if (isCandidate(pr.headRefName)) hold(pr, 'is a release candidate')
     // The repository is public: never merge somebody else's work unasked.
-    if (pr.isCrossRepository) hold(pr, 'comes from a fork')
+    else if (pr.isCrossRepository) hold(pr, 'comes from a fork')
     else if (pr.author.login !== owner) hold(pr, `author is not ${owner}`)
     else if (pr.isDraft) hold(pr, 'is a draft')
     else return true
@@ -51,7 +60,7 @@ export function buildQueue(
   for (const pr of open) {
     const needs = new Set()
     let missing = null
-    if (pr.baseRefName !== 'main') {
+    if (pr.baseRefName !== 'main' && pr.baseRefName !== 'dev') {
       const below = byBranch.get(pr.baseRefName)
       if (below) needs.add(below.number)
       else if (!baseMerged(pr.baseRefName))
@@ -60,8 +69,8 @@ export function buildQueue(
     for (const step of dependsOf(pr)) {
       const other = byStep.get(step)
       if (other && other !== pr) needs.add(other.number)
-      else if (!other && !onMain(step))
-        missing ??= `depends on step ${step}, which is not on main`
+      else if (!other && !onDev(step))
+        missing ??= `depends on step ${step}, which is not on dev`
     }
     if (missing) hold(pr, missing)
     else left.set(pr.number, { pr, needs })
@@ -192,6 +201,11 @@ function run(cmd, args, cwd) {
 // `exec(cmd, args) -> stdout` throws on failure; injectable for tests.
 export function readQueue(only, exec = run) {
   exec('git', ['fetch', '--quiet', 'origin'])
+  try {
+    exec('git', ['rev-parse', '--verify', '--quiet', 'origin/dev'])
+  } catch {
+    throw new MissingDev()
+  }
   const fields =
     'number,title,url,headRefName,baseRefName,isDraft,isCrossRepository,author'
   const prs = JSON.parse(
@@ -205,7 +219,7 @@ export function readQueue(only, exec = run) {
   return buildQueue(prs, {
     owner: owner.login,
     only,
-    onMain: (step) => Boolean(stepFile('origin/main', step)),
+    onDev: (step) => Boolean(stepFile('origin/dev', step)),
     dependsOf: (pr) => {
       const step = stepOf(pr.headRefName)
       const ref = `origin/${pr.headRefName}`
@@ -220,7 +234,7 @@ export function readQueue(only, exec = run) {
           'merge-base',
           '--is-ancestor',
           `origin/${branch}`,
-          'origin/main',
+          'origin/dev',
         ])
         return true
       } catch {
@@ -236,7 +250,13 @@ function main(only) {
     console.error(`not a step number or #<pr>: ${bad.join(', ')}`)
     return 1
   }
-  console.log(JSON.stringify(readQueue(only), null, 2))
+  try {
+    console.log(JSON.stringify(readQueue(only), null, 2))
+  } catch (error) {
+    if (!(error instanceof MissingDev)) throw error
+    console.error(error.message)
+    return 1
+  }
   return 0
 }
 

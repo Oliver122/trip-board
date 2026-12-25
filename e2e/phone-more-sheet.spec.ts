@@ -27,7 +27,6 @@ test('T-42-17 the More sheet has setting rows and keeps the bottom bar', async (
   // Rows start at the 16 px edge and show their value.
   const rows = [
     sheet.getByRole('link', { name: /^Settings/ }),
-    sheet.getByRole('button', { name: /^Theme/ }),
     sheet.getByRole('button', { name: /^Low data/ }),
   ]
   for (const row of rows) {
@@ -36,9 +35,8 @@ test('T-42-17 the More sheet has setting rows and keeps the bottom bar', async (
     const text = await row.locator('span').first().boundingBox()
     expect(text?.x).toBeGreaterThanOrEqual(16)
   }
-  await expect(sheet.getByRole('button', { name: /^Theme/ })).toContainText(
-    'System',
-  )
+  // T-62-01: no Theme row
+  await expect(sheet.getByRole('button', { name: /^Theme/ })).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: /^Low data/ })).toContainText(
     'Auto',
   )
@@ -49,13 +47,6 @@ test('T-42-17 the More sheet has setting rows and keeps the bottom bar', async (
   expect((sheetBox?.y ?? 0) + (sheetBox?.height ?? 0)).toBeLessThanOrEqual(
     (barBox?.y ?? 0) + 1,
   )
-
-  // Theme opens three options and switches to dark.
-  await sheet.getByRole('button', { name: /^Theme/ }).click()
-  await expect(sheet.getByRole('radio')).toHaveCount(3)
-  await sheet.getByRole('radio', { name: 'Dark' }).check()
-  await expect(page.locator('html')).toHaveClass(/dark/)
-  await sheet.getByRole('radio', { name: 'System' }).check()
 
   // Low data opens Auto / On / Off with the explanation and switches on.
   await sheet.getByRole('button', { name: /^Low data/ }).click()
@@ -82,14 +73,14 @@ test('T-42-17 the account page shows theme and language as rows', async ({
 }) => {
   await login(page, freshUser())
   await page.goto('/account')
-  const theme = page.getByTestId('storage-meter')
-  await expect(theme).toHaveCount(1)
+  await expect(page.getByTestId('storage-meter')).toHaveCount(1)
   const language = page.getByRole('group', { name: 'Language' })
   const themeGroup = page.getByRole('group', { name: 'Theme' })
   await expect(language).toBeVisible()
   await expect(themeGroup).toBeVisible()
+  // T-62-04: rows, their labels on one edge with the card title
   const heading = await page
-    .getByRole('heading', { name: 'Account & settings' })
+    .getByRole('heading', { name: 'Appearance' })
     .boundingBox()
   const label = await page.getByText('Language', { exact: true }).boundingBox()
   expect(label?.x).toBe(heading?.x)

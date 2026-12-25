@@ -22,7 +22,9 @@
     "membersAnd": "und",
     "membersMore": "und {{count}} weitere",
     "admin": "Admin",
-    "devLogin": "Dev-Anmeldung"
+    "devLogin": "Dev-Anmeldung",
+    "logoutError": "Abmelden fehlgeschlagen. Versuche es erneut.",
+    "localeError": "Die Sprache konnte nicht gespeichert werden. Versuche es erneut."
   },
   "toast": {
     "close": "Schließen"
@@ -31,7 +33,11 @@
     "loading": "Wird geladen…",
     "empty": "Hier ist noch nichts.",
     "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "pageError": "Diese Seite konnte nicht geladen werden.",
+    "appError": "Etwas ist schiefgelaufen",
+    "appErrorHint": "Die Seite kann nicht angezeigt werden. Lade sie neu, um weiterzumachen.",
+    "reload": "Neu laden"
   },
   "ui": {
     "close": "Schließen",
@@ -45,7 +51,8 @@
       "all": "Alle",
       "clear": "Leeren",
       "more": "{{first}} +{{count}}"
-    }
+    },
+    "copyFailed": "Kopieren nicht möglich. Markiere den Text und kopiere ihn selbst."
   },
   "confirm": {
     "discardTitle": "Änderungen verwerfen?",
@@ -54,12 +61,6 @@
     "clearStayAction": "Ändern",
     "deleteCommentTitle": "Kommentar löschen?",
     "deleteAction": "Löschen"
-  },
-  "home": {
-    "placeholder": "Platzhalter. Die Karte kommt in einem späteren Schritt.",
-    "healthOk": "API ok",
-    "healthDown": "API ausgefallen",
-    "healthUnreachable": "API nicht erreichbar"
   },
   "login": {
     "title": "Anmelden",
@@ -104,7 +105,8 @@
     },
     "errors": {
       "load": "Reisen konnten nicht geladen werden.",
-      "save": "Die Reise konnte nicht gespeichert werden."
+      "save": "Die Reise konnte nicht gespeichert werden.",
+      "delete": "Die Reise konnte nicht gelöscht werden. Versuche es erneut."
     },
     "fields": {
       "empty": "Gib einen Namen ein.",
@@ -115,7 +117,22 @@
       "invalid_date": "Gib ein echtes Datum ein.",
       "required": "Wähle eine Region."
     },
-    "actionsFor": "Aktionen für {{name}}"
+    "actionsFor": "Aktionen für {{name}}",
+    "move": {
+      "open": "Reise verschieben…",
+      "title": "Reise verschieben",
+      "start": "Neues Startdatum",
+      "range": "Neuer Zeitraum: {{range}}",
+      "entries_one": "{{count}} Eintrag wird verschoben",
+      "entries_other": "{{count}} Einträge werden verschoben",
+      "visits_one": "{{count}} Besuch mit Datum wird verschoben",
+      "visits_other": "{{count}} Besuche mit Datum werden verschoben",
+      "stays_one": "{{count}} Aufenthalt wird verschoben",
+      "stays_other": "{{count}} Aufenthalte werden verschoben",
+      "submit": "Reise verschieben",
+      "changed": "Die Reise wurde inzwischen geändert. Prüfe die neuen Daten.",
+      "error": "Die Reise konnte nicht verschoben werden."
+    }
   },
   "board": {
     "title": "Karte",
@@ -200,7 +217,8 @@
       "datetime": "Datum / Uhrzeit",
       "category": "Kategorie",
       "az": "A–Z",
-      "newest": "Neueste"
+      "newest": "Neueste",
+      "votes": "Meistgewünscht"
     },
     "spotTitle": "Titel",
     "address": "Adresse",
@@ -247,6 +265,7 @@
     "imageError": "Das Bild konnte nicht hochgeladen werden.",
     "tileError": "Die Kartenkacheln konnten nicht geladen werden.",
     "workerError": "Die Karte konnte nicht geladen werden.",
+    "importLoadError": "Der Import konnte nicht geladen werden.",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "locate": "Meinen Standort zeigen",
@@ -256,7 +275,14 @@
     "attributionOfm": "OpenFreeMap",
     "pickOnMap": "Auf Karte wählen",
     "usePoint": "Diesen Punkt verwenden",
-    "pickHint": "Karte so verschieben, dass das Kreuz auf dem Ort liegt"
+    "pickHint": "Karte so verschieben, dass das Kreuz auf dem Ort liegt",
+    "locateInsecure": "Dein Standort funktioniert nur über eine sichere Verbindung (HTTPS).",
+    "locateDenied": "Erlaube den Standortzugriff in deinem Browser.",
+    "locateFailed": "Dein Standort konnte nicht ermittelt werden.",
+    "deleteError": "Der Ort konnte nicht gelöscht werden. Versuche es erneut.",
+    "importError": "Die Orte konnten nicht importiert werden. Versuche es erneut.",
+    "imagesLoadError": "Die Fotos konnten nicht geladen werden.",
+    "imageDeleteError": "Das Foto konnte nicht gelöscht werden. Versuche es erneut."
   },
   "schedule": {
     "title": "Zeitplan",
@@ -297,6 +323,7 @@
     "down": "Runter",
     "remove": "Entfernen",
     "drag": "{{spot}} ziehen, um die Reihenfolge zu ändern",
+    "moveVisits": "Besuche mitverschieben",
     "clearWarning_one": "{{count}} Besuchsdatum wird gelöscht",
     "clearWarning_other": "{{count}} Besuchsdaten werden gelöscht",
     "loadError": "Der Zeitplan konnte nicht geladen werden.",
@@ -333,7 +360,20 @@
     "movedTo": "Verschoben nach {{day}}, Stopp {{stop}}",
     "movedToAnyDay": "Verschoben nach {{entry}}, ohne Tag",
     "moveError": "Der Besuch konnte nicht verschoben werden.",
-    "dropHere": "Auf {{day}} ablegen"
+    "dropHere": "Auf {{day}} ablegen",
+    "color": "Farbe",
+    "colorAuto": "Automatisch",
+    "colorNames": {
+      "1": "Rot",
+      "2": "Orange",
+      "3": "Ocker",
+      "4": "Grün",
+      "5": "Petrol",
+      "6": "Blau",
+      "7": "Lila",
+      "8": "Pink"
+    },
+    "colorMarker": "Farbe: {{color}}"
   },
   "members": {
     "title": "Mitglieder",
@@ -373,7 +413,9 @@
     "expiresIn_other": "läuft in {{count}} Tagen ab",
     "expired": "Diese Einladung ist abgelaufen. Bitte den Reise-Owner um einen neuen Link.",
     "singleUse": "Jeder Link funktioniert für eine Person",
-    "used": "Diese Einladung wurde bereits verwendet. Bitte den Reise-Owner um einen neuen Link."
+    "used": "Diese Einladung wurde bereits verwendet. Bitte den Reise-Owner um einen neuen Link.",
+    "createError": "Die Einladung konnte nicht erstellt werden. Versuche es erneut.",
+    "revokeError": "Die Einladung konnte nicht widerrufen werden. Versuche es erneut."
   },
   "join": {
     "title": "Reise beitreten",
@@ -384,13 +426,12 @@
     "unknown": "Dieser Einladungslink ist ungültig.",
     "loadError": "Diese Einladung konnte nicht geladen werden.",
     "joinError": "Der Reise konnte nicht beigetreten werden.",
-    "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link."
+    "unknownHint": "Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
+    "rateLimited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
   },
   "account": {
     "title": "Konto & Einstellungen",
-    "settings": "Einstellungen",
     "listFollowsMap": "Liste folgt der Karte",
-    "signedIn": "Angemeldet als {{name}}",
     "storage": "Speicher",
     "quota": "{{used}}/{{max}} · {{usedMb}} MB von {{maxMb}} MB",
     "quotaLoading": "Speicher wird geladen",
@@ -408,7 +449,35 @@
     "requestError": "Die Anfrage konnte nicht gesendet werden.",
     "requestInvalid": "Gib eine Bildanzahl oder eine Speichermenge ein.",
     "plusImages": "+{{count}} Bilder",
-    "plusMb": "+{{count}} MB"
+    "plusMb": "+{{count}} MB",
+    "notifications": {
+      "title": "Discord-Benachrichtigungen",
+      "messages": "Nachrichten",
+      "messagesHint": "Eine DM bei neuen Kommentaren und Updates in meinen Reisen",
+      "mentions": "Erwähnungen",
+      "mentionsHint": "Eine DM, wenn jemand @{{username}} schreibt",
+      "help": "Dafür musst du einen Discord-Server mit dem Trip-Board-Bot teilen.",
+      "unavailable": "Discord-Benachrichtigungen sind auf diesem Server nicht eingerichtet.",
+      "saveError": "Die Einstellung konnte nicht gespeichert werden. Bitte versuch es erneut."
+    },
+    "cards": {
+      "profile": "Profil",
+      "nav": "Einstellungsbereiche",
+      "appearance": "Darstellung",
+      "appearanceHint": "Wie Trip Board aussieht und welche Sprache es spricht.",
+      "language": "Sprache",
+      "languageHint": "Menüs, Schaltflächen und Meldungen.",
+      "theme": "Farbschema",
+      "themeHint": "System folgt deinem Gerät.",
+      "mapData": "Karte & Daten",
+      "mapDataHint": "Wie viel die App lädt und wie Liste und Karte zusammenspielen.",
+      "listFollowsMapHint": "Nur die Orte im sichtbaren Kartenausschnitt zeigen.",
+      "discordHint": "Direktnachrichten vom Trip-Board-Bot.",
+      "storageHint": "Dein Fotospeicher und wie du mehr bekommst.",
+      "googleMaps": "Google Maps",
+      "profileHint": "Das Konto, mit dem du angemeldet bist.",
+      "username": "@{{username}}"
+    }
   },
   "admin": {
     "label": "Admin",
@@ -630,6 +699,18 @@
           "activity": "Aktivitätsprotokoll",
           "blobs": "Verwaiste Bilder",
           "metrics": "Tagesmetriken"
+        },
+        "deletions": {
+          "waiting": "Fotodateien, die auf das Löschen warten: {{number}}",
+          "oldest": "Älteste eingereiht: {{when}}",
+          "problem": "Problem: älter als 24 Stunden"
+        },
+        "dm": {
+          "chart": "Discord-DMs pro Tag",
+          "empty": "Keine Discord-DMs in diesem Zeitraum.",
+          "sent": "Gesendet",
+          "refused": "Abgelehnt",
+          "failed": "Fehlgeschlagen"
         }
       }
     },
@@ -648,11 +729,13 @@
       "actions": {
         "user": {
           "login": "{{actor}} hat sich angemeldet",
-          "locale_update": "{{actor}} hat die Sprache auf {{locale}} geändert"
+          "locale_update": "{{actor}} hat die Sprache auf {{locale}} geändert",
+          "notifications_update": "{{actor}} hat die Discord-Benachrichtigungen geändert"
         },
         "trip": {
           "create": "{{actor}} hat {{trip}} erstellt",
           "update": "{{actor}} hat {{trip}} aktualisiert",
+          "shift": "{{actor}} hat {{trip}} um {{days}} Tag(e) verschoben",
           "delete": "{{actor}} hat {{trip}} gelöscht",
           "transfer": "{{actor}} hat {{trip}} übertragen"
         },
@@ -693,6 +776,10 @@
         "quota": {
           "request": "{{actor}} hat mehr Speicher angefragt"
         },
+        "vote": {
+          "add": "{{actor}} will zu {{spot}} in {{trip}}",
+          "remove": "{{actor}} will nicht mehr zu {{spot}} in {{trip}}"
+        },
         "comment": {
           "create": "{{actor}} hat {{spot}} in {{trip}} kommentiert",
           "update": "{{actor}} hat einen Kommentar zu {{spot}} in {{trip}} bearbeitet",
@@ -705,6 +792,9 @@
           "delete": "{{actor}} hat die Art {{name}} aus {{trip}} gelöscht",
           "deleteMoved": "{{actor}} hat die Art {{name}} aus {{trip}} gelöscht und {{moved}} Spots nach {{movedTo}} verschoben",
           "limit_request": "{{actor}} hat {{count}} Arten für {{trip}} angefragt"
+        },
+        "update": {
+          "create": "{{actor}} hat ein Update an {{trip}} gesendet"
         }
       }
     },
@@ -729,7 +819,35 @@
       "biggestUsers": "Größte Nutzer",
       "biggestTrips": "Größte Reisen",
       "emptyUsers": "Noch kein Bildspeicher.",
-      "emptyTrips": "Keine Reise speichert Bilder."
+      "emptyTrips": "Keine Reise speichert Bilder.",
+      "backend": {
+        "title": "Fotospeicher",
+        "refresh": "Aktualisieren",
+        "loadError": "Der Fotospeicher konnte nicht geprüft werden.",
+        "provider": "Anbieter",
+        "endpoint": "Endpunkt",
+        "bucket": "Bucket",
+        "region": "Region",
+        "reachable": "Erreichbar · {{latency}} ms",
+        "denied": "Erreichbar · keine Berechtigung, den Bucket zu prüfen",
+        "unreachable": "Nicht erreichbar · {{error}}",
+        "providers": {
+          "b2": "Backblaze B2",
+          "r2": "Cloudflare R2",
+          "aws": "Amazon S3",
+          "minio": "MinIO (lokal)",
+          "s3": "S3-kompatibel"
+        }
+      },
+      "traffic": {
+        "title": "Fotoverkehr",
+        "photos": "Ausgelieferte Fotos",
+        "bytes": "Ausgelieferte Datenmenge",
+        "empty": "Keine Fotos in diesem Zeitraum ausgeliefert",
+        "loadError": "Der Fotoverkehr konnte nicht geladen werden.",
+        "served": "In den letzten 30 Tagen ausgeliefert: {{bytes}}",
+        "servedRatio": "In den letzten 30 Tagen ausgeliefert: {{bytes}} · {{ratio}} × des Speicherbestands"
+      }
     },
     "spark": {
       "title": "Aktivität (30 Tage)",
@@ -746,7 +864,8 @@
       "clear": "Standard verwenden",
       "saved": "Grenze für Arten gespeichert."
     },
-    "phoneTitle": "Admin-Bereich"
+    "phoneTitle": "Admin-Bereich",
+    "moreError": "Weitere Einträge konnten nicht geladen werden. Versuche es erneut."
   },
   "live": {
     "changed": "{{name}} hat diesen Ort geändert",
@@ -796,7 +915,14 @@
     "saveError": "Dein Kommentar konnte nicht gespeichert werden. Bitte versuch es erneut.",
     "loadError": "Die Kommentare konnten nicht geladen werden.",
     "editLabel": "Kommentar bearbeiten",
-    "hint": "Strg + Enter sendet"
+    "hint": "Strg + Enter sendet",
+    "deleteError": "Der Kommentar konnte nicht gelöscht werden. Versuche es erneut."
+  },
+  "votes": {
+    "want": "Da will ich hin",
+    "count_one": "{{count}} will hin",
+    "count_other": "{{count}} wollen hin",
+    "saveError": "Deine Stimme konnte nicht gespeichert werden. Bitte versuche es erneut."
   },
   "news": {
     "overflow": "99+",
@@ -811,7 +937,22 @@
     "tripNew_one": "{{count}} neuer Kommentar",
     "tripNew_other": "{{count}} neue Kommentare",
     "tabTitle": "({{count}}) {{trip}} · {{app}}",
-    "loadError": "Neuigkeiten konnten nicht geladen werden."
+    "loadError": "Neuigkeiten konnten nicht geladen werden.",
+    "markError": "Es konnte nicht alles als gelesen markiert werden. Versuche es erneut.",
+    "updates": {
+      "title": "Updates",
+      "empty": "Noch keine Updates",
+      "loadError": "Die Updates konnten nicht geladen werden.",
+      "showAll": "Alle anzeigen",
+      "showFewer": "Weniger anzeigen",
+      "compose": "Update senden",
+      "label": "Update an die Reise",
+      "placeholder": "Schreib ein Update an alle in der Reise",
+      "send": "Senden",
+      "counter": "{{count}} / 1000",
+      "sendError": "Dein Update konnte nicht gesendet werden. Bitte versuch es erneut.",
+      "former": "Ehemaliges Mitglied"
+    }
   },
   "kinds": {
     "title": "Spot-Arten",
@@ -1077,13 +1218,23 @@
     "card": "{{day}} · {{stops}}",
     "cardAction": "auf der Karte zeigen",
     "dayCards": "Tageskarten",
-    "hint": "Gib Besuchen einen Tag, um deine Route auf der Karte zu sehen"
+    "hint": "Gib Besuchen einen Tag, um deine Route auf der Karte zu sehen",
+    "popupLabel": "{{spot}} zum Plan hinzufügen",
+    "addTo": "Zu {{entry}} hinzufügen",
+    "addToDay": "Zu {{entry}}, {{day}} hinzufügen",
+    "moveTo": "Auf {{day}} verschieben",
+    "alreadyIn": "Schon in {{entry}}",
+    "openEntryHint": "Öffne einen Eintrag in der Liste, um diesen Ort hinzuzufügen.",
+    "noEntriesHint": "Lege zuerst einen Abschnitt oder Einzeltermin an.",
+    "added": "{{spot}} zu {{entry}} hinzugefügt",
+    "addedDay": "{{spot}} zu {{entry}}, {{day}} hinzugefügt",
+    "movedSpot": "{{spot}} auf {{day}} verschoben",
+    "closePopup": "Schließen"
   },
   "photobook": {
     "cluster": "{{count}} Fotos",
     "toggleMap": "Karte",
     "toggleBook": "Buch",
-    "title": "Fotobuch",
     "loadError": "Das Fotobuch konnte nicht geladen werden.",
     "empty": "Noch keine Fotos — zieh deine Reisefotos hierher",
     "noDate": "Ohne Datum",
@@ -1091,8 +1242,6 @@
     "markerLabel": "Foto {{time}}, {{place}}",
     "notPlacedShort": "nicht platziert",
     "notPlaced": "Noch nicht platziert",
-    "notPlacedHint": "Diese Fotos haben keinen Ort. Setze sie auf die Karte oder wähle einen Spot.",
-    "openPhoto": "Foto öffnen",
     "placeOnMap": "Auf Karte platzieren",
     "pickSpot": "Spot wählen",
     "placingHint": "Klicke dorthin, wo das Foto entstanden ist",
@@ -1106,13 +1255,10 @@
     "uploader": "Hinzugefügt von",
     "uploaderGone": "Unbekannt",
     "caption": "Bildunterschrift",
-    "captionSave": "Bildunterschrift speichern",
     "delete": "Foto löschen",
     "spotPickerTitle": "Spot wählen",
     "spotPickerSearch": "Spots suchen",
     "spotPickerEmpty": "Kein Spot passt.",
-    "dropLabel": "Zieh deine Reisefotos hierher oder wähle Dateien",
-    "dropHint": "Bis zu {{max}} Fotos auf einmal",
     "tooMany": "Es wurden nur die ersten {{max}} Fotos übernommen.",
     "upload": {
       "reading": "Fotos werden gelesen…",
@@ -1124,9 +1270,64 @@
       "done": "Hochgeladen",
       "failed": "Fehlgeschlagen",
       "start": "Hochladen",
-      "clear": "Liste leeren",
       "withSkipped": " · {{count}} übersprungen",
-      "fileSize": " · {{size}}"
+      "fileSize": " · {{size}}",
+      "progress": "{{current}} von {{total}} wird hochgeladen",
+      "added_one": "{{count}} Foto hinzugefügt",
+      "added_other": "{{count}} Fotos hinzugefügt",
+      "busy": "Warte, bis dieser Upload fertig ist, und füge dann weitere Fotos hinzu."
+    },
+    "days": "Tage",
+    "addPhotos": "Fotos hinzufügen",
+    "dropOverlay": "Fotos hier ablegen",
+    "cover": {
+      "photos_one": "{{count}} Foto",
+      "photos_other": "{{count}} Fotos",
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "places_one": "{{count}} Ort",
+      "places_other": "{{count}} Orte"
+    },
+    "withoutPlace_one": "{{count}} Foto ohne Ort",
+    "withoutPlace_other": "{{count}} Fotos ohne Ort",
+    "showUnplaced": "Anzeigen",
+    "hideUnplaced": "Ausblenden",
+    "deleteTitle": "Dieses Foto löschen?",
+    "deleteMessage": "Es wird für alle entfernt, auch aus der Galerie seines Spots.",
+    "viewer": {
+      "previous": "Zurück",
+      "next": "Weiter",
+      "counter": "{{position}} / {{total}}",
+      "announce": "{{position}} von {{total}}: {{label}}",
+      "showOnMap": "Auf der Karte zeigen",
+      "editCaption": "Bildunterschrift bearbeiten",
+      "addCaption": "Bildunterschrift hinzufügen",
+      "save": "Speichern"
     }
+  },
+  "mentions": {
+    "listLabel": "Reisemitglieder zum Erwähnen"
+  },
+  "compress": {
+    "label": "Fotos komprimieren",
+    "hint": "Spart Speicher. Ausschalten, um Originale mit vollem Zoom zu behalten.",
+    "originalsSize": "Originale: {{size}}",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "zoom": {
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "level": "{{level}} %",
+    "announce": "Zoom {{level}} %",
+    "loadingDetail": "Volle Auflösung wird geladen",
+    "detailFailed": "Volle Auflösung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "loadFullDetail": "Volle Auflösung laden ({{size}})"
+  },
+  "photoViewer": {
+    "title": "Foto",
+    "fullPicture": "Ganzes Bild",
+    "exitFullPicture": "Ganzes Bild beenden",
+    "downloadOriginal": "Original herunterladen ({{size}})"
   }
 }

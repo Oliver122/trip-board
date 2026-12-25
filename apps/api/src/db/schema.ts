@@ -14,6 +14,7 @@ import {
   pgTable,
   pgView,
   primaryKey,
+  smallint,
   text,
   time,
   timestamp,
@@ -77,6 +78,11 @@ export const users = pgTable(
       mode: 'date',
     }),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }),
+    // Step 60: Discord DM opt-ins, both off until the user turns them on.
+    notifyMessages: boolean('notify_messages').notNull().default(false),
+    notifyMentions: boolean('notify_mentions').notNull().default(false),
+    // Step 67: uploads keep only the 2048 px WebP unless switched off.
+    compressPhotos: boolean('compress_photos').notNull().default(true),
   },
   (table) => [
     unique('users_discord_id_key').on(table.discordId),
@@ -224,7 +230,7 @@ export const tripInvites = pgTable(
     unique('trip_invites_code_key').on(table.code),
     check(
       'trip_invites_code_check',
-      sql`${table.code} ~ '^[A-Z0-9]{3}-[A-Z0-9]{4}$'`,
+      sql`${table.code} ~ '^[A-Z0-9]{3}-([A-Z0-9]{4}|[A-Z0-9]{8})$'`,
     ),
     check(
       'trip_invites_role_check',
@@ -486,6 +492,7 @@ export const planEntries = pgTable(
     }),
     createdAt: timestamps.createdAt,
     updatedAt: timestamps.updatedAt,
+    color: smallint('color'),
   },
   (table) => [
     unique('plan_entries_trip_id_id_key').on(table.tripId, table.id),
@@ -494,6 +501,10 @@ export const planEntries = pgTable(
       sql`char_length(btrim(${table.title})) BETWEEN 1 AND 120`,
     ),
     check('plan_entries_info_check', sql`char_length(${table.info}) <= 2000`),
+    check(
+      'plan_entries_color_check',
+      sql`${table.color} IS NULL OR ${table.color} BETWEEN 1 AND 8`,
+    ),
     check(
       'plan_entries_type_dates_check',
       sql`(${table.type} = 'single' AND (${table.endDate} IS NULL OR ${table.endDate} = ${table.startDate})) OR (${table.type} = 'bucket' AND ${table.endDate} IS NOT NULL AND ${table.endDate} >= ${table.startDate})`,
@@ -578,6 +589,18 @@ export const images = pgTable(
     takenAt: timestamp('taken_at', { mode: 'string' }),
     placeSource: text('place_source'),
     caption: text('caption'),
+    // Step 67: the kept original, the zoom file and the web mark.
+    originalKey: text('original_key'),
+    originalBytes: integer('original_bytes'),
+    originalMime: text('original_mime'),
+    zoomKey: text('zoom_key'),
+    zoomBytes: integer('zoom_bytes'),
+    fullWidth: integer('full_width'),
+    fullHeight: integer('full_height'),
+    fromWeb: boolean('from_web').notNull().default(false),
+    totalBytes: bigint('total_bytes', { mode: 'number' }).generatedAlwaysAs(
+      sql`bytes::bigint + COALESCE(original_bytes, 0) + COALESCE(zoom_bytes, 0)`,
+    ),
   },
   (table) => [
     unique('images_storage_key_key').on(table.storageKey),
@@ -614,6 +637,30 @@ export const images = pgTable(
     ),
     check('images_credit_check', sql`char_length(${table.credit}) <= 300`),
     check('images_license_check', sql`char_length(${table.license}) <= 100`),
+    check('images_original_bytes_check', sql`${table.originalBytes} > 0`),
+    check(
+      'images_original_mime_check',
+      sql`${table.originalMime} IN ('image/jpeg', 'image/png', 'image/webp', 'image/heic')`,
+    ),
+    check('images_zoom_bytes_check', sql`${table.zoomBytes} > 0`),
+    check('images_full_width_check', sql`${table.fullWidth} > 0`),
+    check('images_full_height_check', sql`${table.fullHeight} > 0`),
+    check(
+      'images_original_check',
+      sql`num_nulls(${table.originalKey}, ${table.originalBytes}, ${table.originalMime}) IN (0, 3)`,
+    ),
+    check(
+      'images_zoom_check',
+      sql`num_nulls(${table.zoomKey}, ${table.zoomBytes}, ${table.fullWidth}, ${table.fullHeight}) IN (0, 4)`,
+    ),
+    check(
+      'images_from_web_files_check',
+      sql`NOT ${table.fromWeb} OR (${table.originalKey} IS NULL AND ${table.zoomKey} IS NULL)`,
+    ),
+    check(
+      'images_from_web_spot_check',
+      sql`NOT ${table.fromWeb} OR ${table.spotId} IS NOT NULL`,
+    ),
     index('images_spot_idx').on(table.spotId, table.sortOrder),
     index('images_uploaded_by_idx').on(table.uploadedBy),
   ],
@@ -670,6 +717,30 @@ export const spotCommentReads = pgTable(
   ],
 )
 
+export const spotVotes = pgTable(
+  'spot_votes',
+  {
+    tripId: uuid('trip_id').notNull(),
+    spotId: uuid('spot_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spotId, table.userId] }),
+    foreignKey({
+      columns: [table.tripId, table.spotId],
+      foreignColumns: [spots.tripId, spots.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tripId, table.userId],
+      foreignColumns: [tripMembers.tripId, tripMembers.userId],
+    }).onDelete('cascade'),
+    index('spot_votes_member_idx').on(table.tripId, table.userId),
+  ],
+)
+
 export const blobDeletions = pgTable('blob_deletions', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   storageKey: text('storage_key').notNull(),
@@ -678,6 +749,9 @@ export const blobDeletions = pgTable('blob_deletions', {
     .defaultNow(),
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
+  nextTryAt: timestamp('next_try_at', { withTimezone: true, mode: 'date' })
+    .notNull()
+    .defaultNow(),
 })
 
 export const geocodeCache = pgTable(
@@ -711,7 +785,7 @@ export const appSettings = pgTable(
     defaultMaxImages: integer('default_max_images').notNull().default(100),
     defaultMaxBytes: bigint('default_max_bytes', { mode: 'number' })
       .notNull()
-      .default(209715200),
+      .default(2147483648),
     dbCapacityBytes: bigint('db_capacity_bytes', { mode: 'number' })
       .notNull()
       .default(1073741824),
@@ -724,7 +798,7 @@ export const appSettings = pgTable(
     defaultMaxKinds: integer('default_max_kinds').notNull().default(12),
     defaultMaxFileBytes: bigint('default_max_file_bytes', { mode: 'number' })
       .notNull()
-      .default(10485760),
+      .default(26214400),
     updatedBy: uuid('updated_by').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -921,6 +995,13 @@ export const opsCounters = pgTable('ops_counters', {
   http5xx: integer('http_5xx').notNull().default(0),
   http429: integer('http_429').notNull().default(0),
   apiStarts: integer('api_starts').notNull().default(0),
+  imageReads: bigint('image_reads', { mode: 'number' }).notNull().default(0),
+  imageBytesServed: bigint('image_bytes_served', { mode: 'number' })
+    .notNull()
+    .default(0),
+  discordDmSent: integer('discord_dm_sent').notNull().default(0),
+  discordDmRefused: integer('discord_dm_refused').notNull().default(0),
+  discordDmFailed: integer('discord_dm_failed').notNull().default(0),
 })
 
 export const jobRuns = pgTable('job_runs', {
@@ -1001,5 +1082,73 @@ export const kindLimitRequests = pgTable(
       .on(table.tripId)
       .where(sql`${table.status} = 'pending'`),
     index('kind_limit_requests_status_idx').on(table.status, table.createdAt),
+  ],
+)
+
+/** Step 60: a short message to the whole trip, shown in the News panel. */
+export const tripUpdates = pgTable(
+  'trip_updates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'trip_updates_body_check',
+      sql`char_length(btrim(${table.body})) BETWEEN 1 AND 1000`,
+    ),
+    index('trip_updates_trip_time_idx').on(
+      table.tripId,
+      table.createdAt.desc(),
+      table.id,
+    ),
+    index('trip_updates_author_time_idx').on(
+      table.authorId,
+      table.tripId,
+      table.createdAt,
+    ),
+  ],
+)
+
+/** Step 60: last Messages DM per user and thread (10-minute guard). */
+export const notificationSends = pgTable(
+  'notification_sends',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    threadKey: text('thread_key').notNull(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    spotId: uuid('spot_id').references(() => spots.id, {
+      onDelete: 'cascade',
+    }),
+    sentAt: timestamp('sent_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.threadKey] }),
+    check(
+      'notification_sends_thread_key_check',
+      sql`${table.threadKey} ~ '^(spot|updates):[0-9a-f-]{36}$'`,
+    ),
+    check(
+      'notification_sends_check',
+      sql`(${table.spotId} IS NULL) = (${table.threadKey} LIKE 'updates:%')`,
+    ),
+    index('notification_sends_trip_idx').on(table.tripId),
+    index('notification_sends_spot_idx').on(table.spotId),
   ],
 )

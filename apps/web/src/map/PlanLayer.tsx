@@ -157,7 +157,7 @@ export function PlanLayer({
                   'scale-125 ring-[3px] ring-white',
               )}
               style={{
-                backgroundColor: dayColorVar(day.colorIndex),
+                backgroundColor: dayColorVar(stop.colorIndex),
                 opacity: dimmed(day.date) ? dimmedOpacity : 1,
               }}
               onClick={() => onPlanStop(stop.linkId, day.date)}
