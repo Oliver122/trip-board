@@ -67,17 +67,30 @@ vi.mock('../comments/client', () => ({
 vi.mock('../spots/client', async (original) => ({
   ...(await original<typeof import('../spots/client')>()),
   getSpot: vi.fn(),
+  updateSpot: vi.fn(),
 }))
+vi.mock('../trips/client', () => ({ getTrip: async () => ({}) }))
 vi.mock('../spots/SpotList', () => ({
   SpotList: ({ onSelect }: { onSelect: (id: string) => void }) => (
     <input aria-label="open-s2" onClick={() => onSelect('s2')} />
   ),
 }))
 vi.mock('../spots/SpotPanel', () => ({
-  SpotPanel: ({ spot, onClose }: { spot: Spot; onClose: () => void }) => (
-    <section aria-label={`panel-${spot.id}`}>
-      <SpotDiscussion key={spot.id} spot={spot} onToast={() => undefined} />
+  SpotPanel: ({
+    spot,
+    onClose,
+    onSubmit,
+  }: {
+    spot: Spot | null
+    onClose: () => void
+    onSubmit: () => void
+  }) => (
+    <section aria-label={`panel-${spot?.id ?? 'new'}`}>
+      {spot ? (
+        <SpotDiscussion key={spot.id} spot={spot} onToast={() => undefined} />
+      ) : null}
       <input aria-label="close-panel" onClick={onClose} />
+      <input aria-label="save-spot" onClick={onSubmit} />
     </section>
   ),
 }))
@@ -158,6 +171,43 @@ describe('leaving a spot with a comment edit', () => {
     fireEvent.click(screen.getByTestId('confirm-accept'))
     await waitFor(() => expect(panel('s2')).not.toBeNull())
     expect(editField()).toBeNull()
+  })
+
+  it('T-76-03 a changed edit asks before *Add new* opens an empty panel', async () => {
+    const overlay = document.createElement('div')
+    overlay.id = 'trip-map-overlay'
+    document.body.append(overlay)
+    try {
+      await openEdit('Very nice')
+      fireEvent.click(screen.getByTestId('add-new'))
+      await question()
+      expect(panel('new')).toBeNull()
+      fireEvent.click(screen.getByTestId('confirm-accept'))
+      await waitFor(() => expect(panel('new')).not.toBeNull())
+    } finally {
+      cleanup()
+      overlay.remove()
+    }
+  })
+
+  it('T-76-03 saving the spot keeps a changed edit for the next time', async () => {
+    vi.mocked(spotsClient.updateSpot).mockResolvedValue(
+      spot('s1') as unknown as Spot,
+    )
+    await openEdit('Very nice')
+    fireEvent.click(screen.getByLabelText('save-spot'))
+    await waitFor(() => expect(panel('s1')).toBeNull())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    render(
+      <ConfirmProvider>
+        <SpotDiscussion
+          spot={spot('s1') as unknown as Spot}
+          onToast={() => undefined}
+        />
+      </ConfirmProvider>,
+    )
+    await waitFor(() => expect(editField()).toHaveValue('Very nice'))
   })
 
   it('T-76-03 an unchanged edit closes at once', async () => {
