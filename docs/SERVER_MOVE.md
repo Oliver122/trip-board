@@ -239,7 +239,7 @@ Do not delete the old tree until the container setup has run for a few days.
 
 ## 8. Go back after a bad migration
 
-Each deploy saves the database just before its migrations, in `/var/lib/trip-board/dumps/<time>-<commit running before>.dump` (UTC time, readable by root only). The last 5 are kept. They lie on the same disk as the database, so they help against a bad release and not against a lost server.
+Each deploy saves the database just before its migrations, in `/var/lib/trip-board/dumps/<time>-<commit running before>.dump` (UTC time, readable by root only). The last 5 are kept. They lie on the same disk as the database, so they help against a bad release and not against a lost server; the nightly backup in [`BACKUP.md`](BACKUP.md) is for that.
 
 ### Update the deploy script once
 
