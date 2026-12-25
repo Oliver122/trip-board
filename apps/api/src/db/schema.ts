@@ -725,6 +725,9 @@ export const blobDeletions = pgTable('blob_deletions', {
     .defaultNow(),
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
+  nextTryAt: timestamp('next_try_at', { withTimezone: true, mode: 'date' })
+    .notNull()
+    .defaultNow(),
 })
 
 export const imageUploads = pgTable('image_uploads', {

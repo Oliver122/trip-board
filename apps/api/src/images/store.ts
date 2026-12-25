@@ -502,7 +502,7 @@ export async function storeImage(
 
 /**
  * Removes the files of a failed upload (R-67-03). A file keeps its record, so
- * the hourly clean-up deletes it (R-87-04), when removing it fails or when its
+ * the blobs job deletes it later (R-87-04), when removing it fails or when its
  * transfer failed and may still arrive. Without a record the photo was saved
  * after all (only the reply to the commit was lost) and its files stay.
  */

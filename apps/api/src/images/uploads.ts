@@ -52,8 +52,8 @@ export async function queueStaleUploads(
       WHERE started_at < $1::timestamptz - interval '1 hour'
       RETURNING storage_key
     )
-    INSERT INTO blob_deletions (storage_key)
-    SELECT storage_key FROM stale
+    INSERT INTO blob_deletions (storage_key, enqueued_at, next_try_at)
+    SELECT storage_key, $1, $1 FROM stale
     `,
     [now],
   )

@@ -51,6 +51,17 @@ export async function snapshotYesterday(pool: Pool, now: Date): Promise<void> {
   await snapshotDay(pool, yesterdayUtc(now))
 }
 
+/** Whether yesterday (UTC) has no metrics row yet (R-78-02). */
+export async function yesterdayMissing(
+  pool: Pool,
+  now: Date,
+): Promise<boolean> {
+  const found = await pool.query('SELECT 1 FROM metrics_daily WHERE day = $1', [
+    yesterdayUtc(now),
+  ])
+  return found.rowCount === 0
+}
+
 /** Fills days that have no metrics row, from the earliest user or event through yesterday. */
 export async function backfillMetrics(pool: Pool, now: Date): Promise<number> {
   let created = 0
